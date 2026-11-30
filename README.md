@@ -4898,3 +4898,538 @@ flowchart TB
 ### Summary: Architectural Patterns, Microservices, and Cloud-Native Architecture
 
 Architecture is **boundaries you can operate**, not a logo slide. **N-tier** is processes; **layers** are dependency direction ([hexagonal](https://alistair.cockburn.us/hexagonal-architecture/) ports face inward). Default **modular monolith**; **microservices** ([Fowler](https://martinfowler.com/articles/microservices.html)) when a cut has its **own data, SLO, and on-call** — not when you have [Kubernetes](https://kubernetes.io/). **SOA** put intelligence in the ESB; microservices keep **dumb pipes**. A **distributed monolith** is many processes with one blast radius — a mesh will not save it. **Discovery** is [Kubernetes](https://kubernetes.io/) DNS / [Consul](https://www.consul.io/) / [Cloud Map](https://aws.amazon.com/cloud-map/); a **mesh** ([Istio](https://istio.io/), [Linkerd](https://linkerd.io/), [Envoy](https://www.envoyproxy.io/), [Cilium](https://cilium.io/)) owns mTLS and retries. Every sync hop gets **timeout, retry budget, circuit breaker, bulkhead** ([Resilience4j](https://resilience4j.readme.io/), sidecar outlier detection). **EDA** is commands in, versioned events out (outbox); choreograph notifications, orchestrate money ([Temporal](https://temporal.io/), [Step Functions](https://aws.amazon.com/step-functions/)). **Event sourcing** is the log as record ([EventStoreDB](https://www.eventstore.com/), [Axon](https://axoniq.io/)); **CQRS** is two models and a lag SLO. **Big data:** batch vs stream ([Spark](https://spark.apache.org/), [Flink](https://flink.apache.org/), [Beam](https://beam.apache.org/)); **Lambda vs Kappa**; lake / warehouse / lakehouse ([Iceberg](https://iceberg.apache.org/), [Delta Lake](https://delta.io/), [Snowflake](https://www.snowflake.com/), [BigQuery](https://cloud.google.com/bigquery)); MapReduce as the shuffle you still draw. **Cloud-native** ([CNCF](https://www.cncf.io/), [Twelve-Factor](https://12factor.net/)): containers ([Docker](https://www.docker.com/), [containerd](https://containerd.io/)), orchestration ([Kubernetes](https://kubernetes.io/), [Amazon EKS](https://aws.amazon.com/eks/), [GKE](https://cloud.google.com/kubernetes-engine), [AKS](https://azure.microsoft.com/products/kubernetes-service), [Amazon ECS](https://aws.amazon.com/ecs/)), **stateless** processes, **managed** stores by default. Draw the cut in [Excalidraw](https://excalidraw.com/). Next is **Distributed Systems**.
+
+## Distributed Systems
+
+Architectural Patterns, Microservices, and Cloud-Native Architecture gave you **boundaries you can operate**. This chapter is what those boundaries **do on a network that lies**: clocks that drift, nodes that pause instead of dying, majorities that split, locks that expire while a GC runs, and "exactly-once" that is an **effect you design**, not a broker checkbox. We stay tools-heavy. There are no [CodeSandboxes](https://codesandbox.io/). You practice by drawing the **failure** in [Excalidraw](https://excalidraw.com/) first — who can be wrong at the same time, who still writes, what a retry does — then naming a product ([etcd](https://etcd.io/), [Apache ZooKeeper](https://zookeeper.apache.org/), [Apache Cassandra](https://cassandra.apache.org/), [Google Spanner](https://cloud.google.com/spanner)) only when the choice is the failure mode. The next chapter is Algorithms and Data Structures for System Design — consistent hashing, Bloom filters, and the sketches this chapter's gossip and quorum will point at.
+
+A distributed system is **several computers that do not share memory or a clock**, coordinating over a network that can delay, duplicate, reorder, or drop. That is not "we have [Kubernetes](https://kubernetes.io/)." A modular monolith on one VM is a process. Two replicas of that monolith plus a primary and a replica of [PostgreSQL](https://www.postgresql.org/) is already distributed — and already has a split-brain story if you promote the wrong node.
+
+```mermaid
+flowchart TB
+  client[Client]
+  subgraph dcA [Site A]
+    a1[Service]
+    a2[(Store)]
+  end
+  subgraph dcB [Site B]
+    b1[Service]
+    b2[(Store)]
+  end
+  client --> a1
+  client --> b1
+  a1 --> a2
+  b1 --> b2
+  a1 <-.lossy wire.-> b1
+  a2 <-.replication.-> b2
+```
+
+*The wire is not a method call. Every dashed arrow can be slow, gone, or a ghost of a request that already landed. Draw **partial failure** before you draw the happy path.*
+
+Databases and Storage already gave you **CAP** and **PACELC**, **quorum** `N`/`W`/`R`, **2PC vs sagas**, and **single-leader vs leaderless**. Message Queues already gave you **at-least-once** and "exactly-once is an effect." API Design already gave you **idempotency keys**. This chapter is the **physics** those knobs sit on: why timeouts exist, why a lock needs a fencing token, why two datacenters and a majority is a trap. Do not recite CAP as a personality. Name the partition.
+
+### Why Distributed Systems Fail Differently
+
+A single process fails **all at once**. You get a crash, a 500, an empty box. A distributed system fails **in pieces**: one node is fine, one is slow, one is partitioned and still thinks it is the leader, one delivered your request twice. The dangerous state is not "down." It is **wrong and still accepting writes**.
+
+```mermaid
+flowchart LR
+  c[Client]
+  a[A: healthy]
+  b[B: hung]
+  d[C: dead]
+  c --> a
+  c --> b
+  c --> d
+```
+
+*A is serving. B still holds connections and a lock. C is gone. The client, the load balancer, and B's peers each see a different world. That is partial failure — the default, not an edge case.*
+
+The **[fallacies of distributed computing](https://en.wikipedia.org/wiki/Fallacies_of_distributed_computing)** (Deutsch / Rotem-Gal-Oz) are the lies a monolith-shaped brain still tells:
+
+| Fallacy | What you design instead |
+| --- | --- |
+| The network is reliable | Timeouts, retries with jitter (Message Queues), idempotency |
+| Latency is zero | Budgets, async forks, "this hop is 2 ms in-AZ and 80 ms cross-region" |
+| Bandwidth is infinite | Payloads, pagination, "do not replicate the blob, replicate the pointer" |
+| The network is secure | mTLS, the mesh from last chapter — not this chapter's topic, but not free |
+| Topology does not change | Service discovery, membership, "the peer you have is already gone" |
+| There is one administrator | Versions, compatible contracts, two teams shipping on different days |
+| Transport cost is zero | Cross-AZ and cross-region **are** the bill |
+| The network is homogeneous | Heterogeneous MTU, jitter, and "the other DC's [NTP](https://www.ntp.org/) is lying" |
+
+**Crash-stop vs crash-pause vs Byzantine.** Crash-stop: the node is gone; you detect it (eventually) and replace it. Crash-pause: [GC](https://openjdk.org/groups/hotspot/), a VM freeze, a stalled disk — the node is silent, then continues with a lock it still believes it holds. **Byzantine**: the node **lies** (wrong bytes, malicious, bit-rot you did not checksum). Most product systems assume **crash-pause** and checksum the wire (Networking). Byzantine agreement ([PBFT](https://www.usenix.org/legacy/events/osdi99/full_papers/castro/castro_html/castro.html), blockchains) is a different product. Do not put "BFT" on a checkout sketch because you watched a consensus talk.
+
+```mermaid
+stateDiagram-v2
+  [*] --> Up
+  Up --> Slow: pause / GC / NIC
+  Up --> Gone: crash / kill
+  Slow --> Up: resumes, maybe stale
+  Gone --> [*]
+  Up --> Lying: Byzantine
+```
+
+*Slow-then-resume is how split brain and lost locks happen. Gone is the easy case. Lying is rare in this book's default designs — unless you skipped checksums.*
+
+**[FLP](https://groups.csail.mit.edu/tds/papers/Lynch/jacm85.pdf)** (Fischer, Lynch, Paterson): in a fully asynchronous network, **no deterministic consensus protocol** can guarantee progress if even one process may crash. That is why [Raft](https://raft.github.io/) has **election timeouts** and why real systems add **randomization and clocks**. Consensus is possible in practice because we **cheat FLP** with timers. The cheat fails when the timer is a lie (next heading) or the network is more async than you budgeted.
+
+**How you practice partial failure** (tools, not folklore):
+
+**[Jepsen](https://jepsen.io/)** ([Aphyr](https://aphyr.com/))
+
+- **Primary function:** partition, clock-skew, and crash tests against a real cluster; linearizability / isolation checkers ([Elle](https://github.com/jepsen-io/elle), [Knossos](https://github.com/jepsen-io/knossos)).
+- **When we send you here:** you run a datastore or a queue and need to know what it **actually** does in a split — [Jepsen analyses](https://jepsen.io/analyses) already exist for [MongoDB](https://www.mongodb.com/), [PostgreSQL](https://www.postgresql.org/), [Apache Kafka](https://kafka.apache.org/), [Redis](https://redis.io/), [etcd](https://etcd.io/), [CockroachDB](https://www.cockroachlabs.com/), [Apache Cassandra](https://cassandra.apache.org/). Read the one for your engine before you quote the marketing.
+- **What it is not:** not a load test. Not [Chaos Mesh](https://chaos-mesh.org/). Jepsen asks **correctness**. Chaos asks **whether you notice**.
+
+**[Chaos Mesh](https://chaos-mesh.org/)**, **[LitmusChaos](https://litmuschaos.io/)**, **[AWS Fault Injection Service](https://aws.amazon.com/fis/)**, **[Gremlin](https://www.gremlin.com/)**, **[Chaos Monkey](https://netflix.github.io/chaosmonkey/)** — inject kill, delay, partition **in your** estate. Use them when you have SLOs and dashboards (Observability later) that should fire. Killing random Pods on day one of a modular monolith teaches you [Kubernetes](https://kubernetes.io/) restarts, not distributed invariants.
+
+**[Toxiproxy](https://github.com/Shopify/toxiproxy)** and **[tc-netem](https://man7.org/linux/man-pages/man8/tc-netem.8.html)** — latency, jitter, and reset on a **specific** hop. When the bug is "the other AZ is 12 ms and we assumed 1 ms," this is the tool, not a mesh retry.
+
+**Working rule:** design for **partial failure and crash-pause**, not for a clean crash. If you cannot say what happens when **one** replica is slow and **one** is partitioned, you do not have a distributed design — you have a diagram of the happy path. Prove the sad path with [Jepsen](https://jepsen.io/) (if you own the store) or with a partition test you actually ran.
+
+### Clocks, Time, and Ordering
+
+There is **no shared now**. Each machine has a **physical clock** that drifts. The network reorders. A thing that happened **causally first** can get a **later** wall-clock timestamp. If your design needs "last write wins" across nodes, you have an **ordering** problem, not a `NOW()` problem.
+
+```mermaid
+sequenceDiagram
+  participant A as Node A
+  participant B as Node B
+  Note over A,B: A's clock is 20ms ahead
+  A->>B: set x=1 at T=100
+  B->>A: set x=2 at T=90
+  Note over A,B: Wall clock says A is last. Causality says they are concurrent or B lost.
+```
+
+*Physical time is not happens-before. If two writes are concurrent, a timestamp is a **tie-break you chose**, not physics.*
+
+**Physical clocks you will actually run:**
+
+**[NTP](https://www.ntp.org/)** / **[chrony](https://chrony-project.org/)**
+
+- **Primary function:** step or slew the OS clock toward a source ([NTP pool](https://www.ntppool.org/), a local GPS, the cloud operator's time).
+- **When we send you here:** every VM and node. [chrony](https://chrony-project.org/) is the default that copes with VMs better than classic [`ntpd`](https://www.ntp.org/documentation/4.2.8-series/ntpd/). Cloud: [Amazon Time Sync Service](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/set-time.html) (the [169.254.169.123](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/configure-ec2-ntp.html) endpoint), [Google NTP](https://developers.google.com/time/smear) (leap smear), [Azure time sync](https://learn.microsoft.com/en-us/azure/virtual-machines/linux/time-sync).
+- **What it is not:** not a causality tracker. Not "synchronized enough for last-write-wins across continents" unless you have a bound you can **name**.
+
+**[PTP](https://linuxptp.sourceforge.net/)** ([IEEE 1588](https://standards.ieee.org/ieee/1588/6825/)) — microseconds when the NIC and the switch play along. HPC, trading, [AWS Time Sync over PTP](https://aws.amazon.com/about-aws/whats-new/2024/11/amazon-time-sync-service-ptp-ec2/). Not your default API estate.
+
+**Leap seconds.** The earth vs atomic time. [Google leap smearing](https://developers.google.com/time/smear) and AWS smear so your `59` does not happen twice. If you parse logs across a leap and a non-smear client, you will invent an incident. Prefer **monotonic** clocks for timeouts (`CLOCK_MONOTONIC`) and **UTC with a documented smear** for stamps you store.
+
+**TrueTime and commit wait.** [Google TrueTime](https://cloud.google.com/spanner/docs/true-time-external-consistency) (in [Spanner](https://cloud.google.com/spanner), paper: [OSDI 2012](https://static.googleusercontent.com/media/research.google.com/en//archive/spanner-osdi2012.pdf)) does not give a magic accurate clock. It gives an **interval** `[earliest, latest]` and **waits** until the interval is past before a commit is visible — so external consistency holds. You cannot bolt TrueTime onto [PostgreSQL](https://www.postgresql.org/) by installing [NTP](https://www.ntp.org/). You **buy** the system that waits.
+
+**Logical clocks** exist because physical clocks are not causality:
+
+- **[Lamport clocks](https://lamport.azurewebsites.net/pubs/time-clocks.pdf):** one integer per node; increment on event; `max(local, received)+1` on receive. `L(a) < L(b)` is **necessary** for `a → b`, not sufficient. Concurrent events can look ordered.
+- **Vector clocks:** a vector, one entry per node. Partial order: you can **detect concurrency** (incomparable vectors). [Riak](https://riak.com/) siblings and some [Apache Cassandra](https://cassandra.apache.org/) paths used this family. Cost: the vector is `O(nodes)` or `O(actors)` — you need a way to prune.
+- **Version vectors / dotted version vectors:** the same idea on **keys**, not whole nodes — the practical replica-store shape.
+- **[Hybrid logical clocks](https://cse.buffalo.edu/tech-reports/2014-04.pdf)** (Kulkarni / Demirbas; used in [CockroachDB](https://www.cockroachlabs.com/blog/hybrid-logical-clocks/), [MongoDB cluster time](https://www.mongodb.com/docs/manual/core/read-isolation-consistency-recency/#std-label-cluster-time)): pack **physical time + logical counter**. You get roughly wall-clock order **and** happens-before inside a bound. You still need NTP that is not insane; HLC does not forgive a node whose CMOS battery died in 2014.
+
+```mermaid
+flowchart TB
+  subgraph physical [Physical]
+    ntp[NTP / chrony / PTP]
+    tt[TrueTime interval + wait]
+  end
+  subgraph logical [Logical]
+    lamport[Lamport clock]
+    vector[Vector clock]
+    hlc[Hybrid logical clock]
+  end
+  ntp --> hlc
+  lamport --> vector
+```
+
+*Timeouts and SLOs use **monotonic** time. "Who wrote last?" uses **causality** (vector / HLC / a real transaction). TrueTime is a **wait**, not a better `date`.*
+
+**Happens-before** (`→`, Lamport): `a → b` if they are on the same thread in order, or `a` is a send and `b` is the matching receive, or transitivity. If neither `a → b` nor `b → a`, they are **concurrent**. Concurrent writes need a **conflict rule** (last-write-wins, merge, CRDT, "ask the user") — Multi-Datacenter Designs and Design Google Docs (later) are where that rule becomes the product.
+
+**IDs are not time.** [UUID v1](https://www.rfc-editor.org/rfc/rfc9562) embeds a clock and a MAC. [Snowflake](https://blog.twitter.com/engineering/en_us/a/2010/announcing-snowflake)-style IDs embed a timestamp plus worker bits — Unique ID Generator (later) will spend a heading on drift and datacenter IDs. Do not use `ORDER BY created_at` across nodes as a **causal** order. Do not use a snowflake as a transaction.
+
+**Working rule:** **monotonic** clocks for timeouts and leases. **Causality** (or a single-leader log) for "what happened first." Wall-clock last-write-wins is a **policy** you can name, with a skew SLO — not physics. If two regions write the same key, draw the conflict. [NTP](https://www.ntp.org/) is hygiene; it is not consensus.
+
+### Consensus and Leader Election
+
+**Consensus** means a set of nodes **agree on a value** (or on the next entry in a **log**) such that they never flip a decided value, even when some nodes crash and the network delays. **Leader election** is consensus about **who may write**. A failover that two nodes both win is not election; it is split brain (a later heading).
+
+```mermaid
+flowchart TB
+  c[Client write]
+  L[Leader]
+  f1[Follower]
+  f2[Follower]
+  c --> L
+  L --> f1
+  L --> f2
+  f1 -->|ack majority| L
+  f2 -->|ack majority| L
+  L -->|commit| c
+```
+
+*The leader proposes. A **majority** persists the log entry. Then the leader acks the client. That is Raft-shaped replication. A minority cannot silently become a second leader.*
+
+**Why you cannot skip this.** Single-leader databases, [Kubernetes](https://kubernetes.io/) control planes, and lock services all need **one** writer for a given replica group. Without consensus you have "whoever is reachable," which is two primaries after a partition.
+
+**[Paxos](https://lamport.azurewebsites.net/pubs/paxos-simple.pdf)** ([Lamport, Paxos Made Simple](https://lamport.azurewebsites.net/pubs/paxos-simple.pdf)) is the classic: prepare/promise, accept, learn. Correct, awkward to implement. **Multi-Paxos** / **[EPaxos](https://www.cs.cmu.edu/~dga/papers/epaxos-sosp2013.pdf)** variants keep a stable leader or commute commutative commands. You will almost never implement Paxos. You will **buy** a Paxos/Raft box.
+
+**[Raft](https://raft.github.io/)** ([Ongaro and Ousterhout, USENIX ATC 2014](https://raft.github.io/raft.pdf); [the secret lives of data](https://thesecretlivesofdata.com/raft/) visualization)
+
+- **Terms** (monotonic election epochs), **leader**, **log**, **commit index**.
+- Election: timeout, vote for the candidate with the **up-to-date log**, majority wins.
+- Safety: a committed entry in term T is in every later leader's log.
+- Membership changes are a protocol, not an `/etc/hosts` edit.
+
+**[Zab](https://zookeeper.apache.org/doc/current/zookeeperInternals.html)** is [Apache ZooKeeper](https://zookeeper.apache.org/)'s atomic broadcast: a leader (epoch) and a log, different messages than Raft, same **job**. **[Viewstamped Replication](https://hdl.handle.net/1721.1/71763)** is the other ancestor. On a sketch, write **majority log + single leader**. The paper name is for the vendor, not the whiteboard.
+
+```mermaid
+stateDiagram-v2
+  [*] --> Follower
+  Follower --> Candidate: election timeout
+  Candidate --> Leader: majority votes
+  Candidate --> Follower: saw higher term
+  Leader --> Follower: saw higher term
+```
+
+*Raft roles. The important transition is Leader → Follower when a **higher term** appears — that is how a partitioned leader **steps down** instead of dual-writing.*
+
+**Products that *are* consensus** (you call them; you do not reimplement Raft):
+
+**[etcd](https://etcd.io/)**
+
+- **Primary function:** [Raft](https://raft.github.io/) replicated KV; leases, watches, transactions. [Kubernetes](https://kubernetes.io/) stores cluster state here. API: [etcd API](https://etcd.io/docs/latest/learning/api/).
+- **When we send you here:** [Kubernetes](https://kubernetes.io/) (you usually take [Amazon EKS](https://aws.amazon.com/eks/) / [GKE](https://cloud.google.com/kubernetes-engine) / [AKS](https://azure.microsoft.com/products/kubernetes-service) so **they** run etcd), [Patroni](https://patroni.readthedocs.io/) DCS, a small coordination plane you refuse to put in [Redis](https://redis.io/).
+- **What it is not:** not a product database. Not a lock that is safe **without** fencing on the resource you protect (Distributed Locks, next). Not a good idea as a 50 GB application store.
+
+**[Apache ZooKeeper](https://zookeeper.apache.org/)**
+
+- **Primary function:** Zab-replicated tree of znodes; ephemeral nodes, sequential nodes, watches. [Apache Curator](https://curator.apache.org/) is the Java recipes layer (locks, leaders) you actually want instead of raw ZooKeeper.
+- **When we send you here:** [Apache Kafka](https://kafka.apache.org/) *before* [KRaft](https://kafka.apache.org/documentation/#kraft), [Apache Hadoop](https://hadoop.apache.org/) / [HDFS](https://hadoop.apache.org/docs/current/hadoop-project-dist/hadoop-hdfs/HdfsDesign.html) NameNode HA, [Apache Solr](https://solr.apache.org/) / [ClickHouse](https://clickhouse.com/) Keeper-shaped estates that already have it.
+- **What it is not:** not a KV cache. Session timeouts **are** the membership. A GC pause longer than `sessionTimeout` is a **lost ephemeral node** — crash-pause again.
+
+**[Consul](https://www.consul.io/)** ([HashiCorp](https://www.hashicorp.com/))
+
+- **Primary function:** Raft for the **servers** (KV, catalog, sessions); **gossip** ([Serf](https://www.serf.io/)) for LAN/WAN membership of **agents**. Last chapter used Consul as discovery; this chapter: the KV and sessions are a **coordination** service.
+- **When we send you here:** mixed VMs, [Nomad](https://www.nomadproject.io/), you already run Consul. Sessions + KV locks with a **lock-delay** still need fencing on the resource.
+- **What it is not:** not [etcd](https://etcd.io/). Raft is the servers; gossip is how agents find them. Do not put application data in the KV because it is "strongly consistent."
+
+**[Apache Kafka KRaft](https://kafka.apache.org/documentation/#kraft)** — Kafka's metadata quorum is **Raft**, replacing ZooKeeper. Brokers still replicate **partitions** with Kafka's ISR protocol (a quorum-shaped replica set, not a Raft log per topic). Do not say "Kafka is Raft" on the data path.
+
+**Datastores that run Raft (or Paxos) *per shard*:** [CockroachDB](https://www.cockroachlabs.com/) (Raft per range), [TiKV](https://tikv.org/) / [TiDB](https://www.pingcap.com/tidb/), [YugabyteDB](https://www.yugabyte.com/), [MongoDB replica sets](https://www.mongodb.com/docs/manual/replication/) (their Raft-based elections), [Google Spanner](https://cloud.google.com/spanner) (Paxos per group + TrueTime), [FoundationDB](https://www.foundationdb.org/) (recovery / coordinators). [Patroni](https://patroni.readthedocs.io/) is **not** Postgres-Raft; it is Postgres + a DCS ([etcd](https://etcd.io/) / [Consul](https://www.consul.io/) / [ZooKeeper](https://zookeeper.apache.org/)) so **one** primary is elected and the old one is **fenced** (`pg_rewind`, `rewind`, a slot). [rqlite](https://rqlite.io/) is SQLite + Raft for tiny coordination, not OLTP at fleet scale.
+
+**Leader election without a log** (leases, Kubernetes): [Kubernetes Lease](https://kubernetes.io/docs/concepts/architecture/leases/) / [controller-runtime leader election](https://pkg.go.dev/sigs.k8s.io/controller-runtime/pkg/leaderelection) uses the API server (which uses etcd). Fine for **controllers** ("only one reconciler"). Not fine as the lock around **money** unless the resource itself rejects stale holders (fencing).
+
+**Working rule:** if **one** writer must exist, buy a **majority log** ([etcd](https://etcd.io/), [ZooKeeper](https://zookeeper.apache.org/), Raft-per-range SQL) and **fence** the loser. Do not elect a leader with a [Redis](https://redis.io/) `SET NX` and a TTL. Do not implement Raft. Do not run a 2-node "cluster" and call it consensus — a majority of 2 is 2, which is both nodes, which is not a partition story.
+
+### Quorum, Gossip, and Membership
+
+**Quorum** is overlap: you write `W` replicas, read `R`, and `R + W > N` so a read meets at least one fresh write. Databases already used this for leaderless stores. This heading is the **fleet** version: sloppy quorums, how nodes **find out who is alive**, and gossip as the infection that carries membership and hints — **not** a Raft substitute.
+
+```mermaid
+flowchart LR
+  subgraph n [N = 3 replicas]
+    r1[R1]
+    r2[R2]
+    r3[R3]
+  end
+  w[W = 2 write]
+  r[R = 2 read]
+  w --> r1
+  w --> r2
+  r --> r2
+  r --> r3
+```
+
+*`R + W > N` means the read set and the write set **intersect**. `W = 1, R = 1` is fast and can miss. `W = ALL` waits for the dead node. Pick `N` odd for the same reason Raft does.*
+
+**Strict vs sloppy.** Dynamo ([DeCandia et al., SOSP 2007](https://www.allthingsdistributed.com/files/amazon-dynamo-sosp2007.pdf); [Amazon DynamoDB](https://aws.amazon.com/dynamodb/) is the managed descendant, not a 1:1 clone): if the "right" replicas are down, a **sloppy quorum** writes to **witnesses** and **hinted handoff** ships the data home later. Availability goes up; the invariant becomes **eventual** plus repair. [Apache Cassandra](https://cassandra.apache.org/) `ONE` / `QUORUM` / `LOCAL_QUORUM` / `EACH_QUORUM` / `ALL` is this knob. `LOCAL_QUORUM` is the multi-DC working default (a later heading): majority **in this rack/DC**, not on the planet.
+
+**Read repair and anti-entropy.** A read that sees mismatch **fixes** the stale replica (read repair). Background **anti-entropy** compares replica contents without waiting for a read — [Merkle trees](https://en.wikipedia.org/wiki/Merkle_tree) (Algorithms later) so you do not send the whole SSTable. [Cassandra repair](https://cassandra.apache.org/doc/latest/cassandra/operating/repair.html), [Riak](https://riak.com/) historically, Dynamo-style stores. If you never repair, "eventual" is "never."
+
+**Gossip** is epidemic rumor: each node periodically talks to a random peer and **merges** state (membership, token ring, schema version, load). There is **no leader**. Convergence is probabilistic and **fast enough** for "who is in the cluster," not for "this debit committed."
+
+```mermaid
+flowchart TB
+  a[A] -.-> b[B]
+  a -.-> c[C]
+  b -.-> d[D]
+  c -.-> e[E]
+  d -.-> e
+```
+
+*After a few rounds everyone has the rumor. That is membership and hints. It is not a commit.*
+
+**[SWIM](https://www.cs.cornell.edu/projects/Quicksilver/public_pdfs/SWIM.pdf)** (Das, Gupta, Motivala): **ping**, **indirect ping** through a witness, **ack**, then **suspect** → **confirm** dead. Failure detection is **not** "we missed one heartbeat." Indirect ping is how you distinguish "B is dead" from "the path A→B is dead."
+
+```mermaid
+sequenceDiagram
+  participant A as A
+  participant B as B
+  participant C as C
+  A->>B: ping
+  Note over A,B: timeout
+  A->>C: ping-req B
+  C->>B: ping
+  B-->>C: ack
+  C-->>A: ack
+  Note over A: B is alive; A-B path is the problem
+```
+
+*SWIM-shaped suspicion. Without the indirect hop you kill nodes because of a NIC. With it you still need a timeout — FLP did not go away.*
+
+**[Phi accrual failure detector](https://dspace.jaist.ac.jp/dspace/bitstream/10119/4784/1/IS-RR-2004-010.pdf)** (Hayashibara, Défago, Yared, Katayama, SRDS 2004): output a **suspicion score** Φ from heartbeat inter-arrival, not a boolean. [Akka](https://akka.io/) / [Apache Pekko](https://pekko.apache.org/) cluster popularized this in the JVM. Use it when RTT variance is high (cloud). A fixed 1 s timeout in a multi-tenant AZ will flap.
+
+**Membership tools you will name:**
+
+**[Apache Cassandra](https://cassandra.apache.org/) gossip** + token ring (consistent hashing — next chapter). Seeds are **introducers**, not Raft leaders. Schema agreement is gossip + a version; a split can disagree on DDL until you fix it.
+
+**[Consul](https://www.consul.io/) / [Serf](https://www.serf.io/) / [memberlist](https://github.com/hashicorp/memberlist)** ([HashiCorp](https://www.hashicorp.com/)) — SWIM-ish gossip for agents; **Raft** still owns the consistent catalog. Two mechanisms, two jobs. [Nomad](https://www.nomadproject.io/) uses the same family.
+
+**[Redis Cluster](https://redis.io/docs/latest/operate/oss_and_stack/management/scaling/)** — gossip for slots and node health; **not** a linearizable commit log. Failover is its own state machine. A minority partition that thinks it is the cluster is a **split** you configure (`cluster-require-full-coverage`, replica-priority, [sentinel](https://redis.io/docs/latest/operate/oss_and_stack/management/sentinel/) vs Cluster).
+
+**[Amazon DynamoDB](https://aws.amazon.com/dynamodb/)** — you do not gossip; AWS does. You pick **keys**, **capacity**, and (on global tables) a **conflict** rule. The paper is how you **think**; the product is how you **run**.
+
+**Working rule:** **quorum** is for **data overlap**. **Gossip** is for **who is here**. **Raft** is for **this log is decided**. Do not gossip a debit. Do not Raft your 400-node membership table. `LOCAL_QUORUM` in two DCs is a **local** majority — say whether a **global** read must see it (usually no; that is `EACH_QUORUM` / a transaction).
+
+### Distributed Locks and Coordination
+
+A **distributed lock** is a promise: **at most one** holder may act on a resource. The promise is a **lie** unless the resource **refuses stale holders**. TTLs expire. GC pauses. The network duplicates the "I still hold it" heartbeat. [Martin Kleppmann, How to do distributed locking](https://martin.kleppmann.com/2016/02/08/how-to-do-distributed-locking.html) is the piece we want you to have read: a [Redis](https://redis.io/) lock that vanishes while you work will let a second client in; your write still lands.
+
+```mermaid
+sequenceDiagram
+  participant A as Client A
+  participant L as Lock service
+  participant S as Storage
+  participant B as Client B
+  A->>L: acquire
+  L-->>A: token 1
+  Note over A: pause longer than TTL
+  B->>L: acquire
+  L-->>B: token 2
+  B->>S: PUT value token=2
+  S-->>B: ok
+  A->>S: PUT value token=1
+  S-->>A: reject stale token
+```
+
+*Fencing. Storage knows the token must **increase**. A's late write dies. Without that check, the lock service cannot save you — A still has a live TCP connection to S.*
+
+**Fencing tokens.** Every grant is a **monotonic** number ([ZooKeeper](https://zookeeper.apache.org/) sequential znode, [etcd](https://etcd.io/) revision, a [PostgreSQL](https://www.postgresql.org/) sequence). The **resource** (object version, compare-and-swap, fenced disk, [STONITH](https://clusterlabs.org/projects/pacemaker/doc/2.1/Pacemaker_Explained/html/fencing.html)) accepts **only** the newest token. If you cannot change the resource to check a token, you **do not have a lock**. You have a polite gentlemen's agreement.
+
+**What people buy:**
+
+**[Redis](https://redis.io/) `SET key NX PX ttl`** and **[Redlock](https://redis.io/docs/latest/develop/clients/patterns/distributed-locks/)** ([antirez](https://redis.io/docs/latest/develop/clients/patterns/distributed-locks/))
+
+- **Primary function:** a fast mutex in memory. [Redlock](https://redis.io/docs/latest/develop/clients/patterns/distributed-locks/): several independent [Redis](https://redis.io/) nodes, majority, unique token, TTL.
+- **When we send you here:** **best-effort** mutual exclusion where a double action is **annoying** (dedup a non-money job, single-flight a cache fill) **and** the work is idempotent anyway.
+- **What it is not:** not a correctness lock for money, inventory, or unique side effects. Kleppmann's critique still stands: pause + TTL + no fencing at the resource = two holders. [antirez's reply](https://antirez.com/news/101) does not give you fencing. **[Redisson](https://redisson.org/)** lock APIs are still [Redis](https://redis.io/). Treat them as **performance**, not **safety**, unless the storage CAS is the real lock.
+
+**[etcd](https://etcd.io/) leases and [lock API](https://etcd.io/docs/latest/dev-guide/api_concurrency_reference_v3/)** / **[ZooKeeper](https://zookeeper.apache.org/) ephemeral sequential znodes** + **[Apache Curator](https://curator.apache.org/) recipes** / **[Consul](https://www.consul.io/) [sessions](https://developer.hashicorp.com/consul/docs/automate/session)**
+
+- **Primary function:** a consistent store holds the lock key; liveness is a **session/lease**. Curator's `InterProcessMutex` is the ZooKeeper-shaped default in JVM estates.
+- **When we send you here:** leader election for a **job runner**, a scheduler, a singleton consumer **plus** a fencing token you pass to the thing you mutate.
+- **What they are not:** not "safe because Raft" if the database you then `UPDATE` ignores the token. Session timeout vs GC is still crash-pause.
+
+**[Google Chubby](https://research.google/pubs/the-chubby-lock-service-for-loosely-coupled-distributed-systems/)** (paper) is the ancestor story: coarse locks, Paxos, used to elect and to store small files. You cannot buy Chubby. You buy ZooKeeper / etcd / [Spanner](https://cloud.google.com/spanner) instead.
+
+**Database as lock:** [PostgreSQL advisory locks](https://www.postgresql.org/docs/current/explicit-locking.html#ADVISORY-LOCKS), `SELECT … FOR UPDATE`, a `version` column CAS. These are **excellent** inside **one** primary. They are not a fleet lock across two databases. A CAS (`UPDATE … WHERE version = ?`) **is** a fencing check. Prefer it over Redis when the row is the resource.
+
+**[ShedLock](https://github.com/lukas-krecan/ShedLock)** — JDBC / Mongo / etc. so **scheduled jobs** do not run twice. Fine for "one cron among replicas." Not a money lock.
+
+```mermaid
+flowchart TB
+  q{Would two holders corrupt?}
+  q -->|no, wasted work only| hint[Redis SET NX as a hint]
+  q -->|yes| f{Can the resource check a token?}
+  f -->|yes| fence[etcd / ZooKeeper / row CAS plus fencing]
+  f -->|no| cannot[You cannot lock. Make the effect idempotent.]
+```
+
+*If the resource cannot reject a stale token, the lock service is a rumor. Draw the check on the storage box, not on the lock box.*
+
+**Coordination, not locks.** Often you wanted:
+
+- **Idempotency** (next heading) instead of exclusion.
+- **A lease on occupancy** ("this worker owns partition 7 until epoch 9") with the **partition itself** fenced — [Kafka consumer groups](https://kafka.apache.org/documentation/#intro_consumers), [Kubernetes Lease](https://kubernetes.io/docs/concepts/architecture/leases/).
+- **A queue** so only one consumer sees the message (Message Queues) — still at-least-once, still idempotent handlers.
+- **A single-leader datastore** so the "lock" is "the primary."
+
+**Working rule:** a lock **without a fencing token checked by the resource** is a hint. Use [Redis](https://redis.io/) for hints. Use [etcd](https://etcd.io/) / [ZooKeeper](https://zookeeper.apache.org/) / a row CAS for **coordination**. If two holders would **corrupt**, make the **write** conditional (`IF token >= …`, `IF version = …`). If you cannot, you cannot lock.
+
+### Split Brain and Network Partitions
+
+**Split brain** is two (or more) sides of a partition that **both** think they are primary and **both** accept writes. You now have two histories. Merging them is a **product** problem (last-write-wins, "the other side is discarded," CRDT). Preventing them is a **majority + fencing** problem.
+
+```mermaid
+flowchart TB
+  subgraph left [Partition left]
+    L1[Primary?]
+    c1[Clients]
+    c1 --> L1
+  end
+  subgraph right [Partition right]
+    L2[Primary?]
+    c2[Clients]
+    c2 --> L2
+  end
+  L1 -.->|partition| L2
+```
+
+*The wire between them is gone. If both still take writes, you have split brain. If one **stops** (majority lost) and the other **fences** the first ([STONITH](https://clusterlabs.org/projects/pacemaker/doc/2.1/Pacemaker_Explained/html/fencing.html), token, revoked lease), you have a cluster.*
+
+**CAP, applied.** Databases already defined it. In a **partition**, a node that keeps serving **linearizable** reads/writes must be in a **majority** (or you gave up C). A node that keeps serving **without** a majority gave up C (it is available and possibly wrong). "We are AP" means **this side will diverge**. Write that on the sketch. PACELC's "else" still matters when the link is healthy: sync replication vs lag.
+
+**Even replica counts.** Two nodes: majority is 2. Any partition that isolates one node **stops writes** if you are honest, or **dual-writes** if you are not. Three nodes (or two plus a **witness** / tie-breaker) is the minimum that can lose **one** and still decide. Five if you want to lose two. [Raft](https://raft.github.io/) and quorum stores want **odd** voting members. A two-AZ "HA pair" with no witness is a coin flip.
+
+**Fencing the loser ([STONITH](https://clusterlabs.org/projects/pacemaker/doc/2.1/Pacemaker_Explained/html/fencing.html)).** **Shoot The Other Node In The Head**: power-off, port-disable, revoke the disk, revoke the lease, so the **old** primary cannot write even if it wakes. [Pacemaker](https://clusterlabs.org/pacemaker/) / [Corosync](https://corosync.github.io/corosync/) estates still use this vocabulary. [Patroni](https://patroni.readthedocs.io/) fences with `pg_rewind` and by refusing to start a primary that lost the DCS lock. Cloud: disable the [ENI](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/using-eni.html), quarantine the instance, [AWS FIS](https://aws.amazon.com/fis/) is how you **test** it. A leader election that does not **invalidate** the old leader's writes is theater.
+
+```mermaid
+flowchart TB
+  p{Has majority of voters?}
+  p -->|yes| lead[Become / stay primary]
+  p -->|no| ro[Read-only or stop]
+  lead --> fence[Fence previous epoch]
+  fence --> serve[Accept writes]
+```
+
+*Election is half. **Fence the previous epoch** is the other half. Kubernetes does this with resource versions; databases with timeline IDs ([PostgreSQL timeline](https://www.postgresql.org/docs/current/continuous-archiving.html)).*
+
+**[Kubernetes](https://kubernetes.io/) is not immune.** Two control planes that do not share etcd, or a stale kubelet that still has a volume attached, is split brain for **that** object. [PersistentVolume](https://kubernetes.io/docs/concepts/storage/persistent-volumes/) attach is a fencing story ([CSI](https://kubernetes-csi.github.io/docs/) + the cloud API). Do not run two etcd clusters and "merge later."
+
+**What you do with divergence you already allowed** (multi-leader, AP):
+
+- **Last-write-wins** — a clock policy. You accepted lost updates.
+- **Siblings / vector clocks** — the application merges ([Riak](https://riak.com/) style).
+- **CRDT** (Multi-Datacenter Designs; Design Google Docs later) — merge is the datatype.
+- **Discard a side** — RPO you chose in Disaster Recovery: the isolated AZ's writes **die** when you fail back.
+
+**Working rule:** **odd voters**, **majority to write**, **fence the old epoch**. Two nodes is not HA; it is a standoff. If you chose AP on purpose, name the **merge**. If you cannot name it, you wanted CP and a 503.
+
+### Idempotency, Dedup, and Exactly-Once Illusions
+
+Networks **retry**. Clients **retry**. Brokers **redeliver**. That is **at-least-once** (Message Queues). **Exactly-once delivery** — every message, one time, forever, across crashes and partitions — is not a thing you get from a checkbox. **Exactly-once effect** is: the **user-visible state** changes once, because the **handler is idempotent** (or a transaction folds retries into one commit).
+
+```mermaid
+flowchart LR
+  c[Client]
+  api[API]
+  dedup[(Idempotency key store)]
+  db[(Record)]
+  c -->|POST key=K| api
+  api --> dedup
+  dedup -->|new| db
+  dedup -->|seen| replay[Replay first response]
+  c -->|retry same K| api
+```
+
+*The second POST is not a second charge. It is a lookup. API Design already required the key. This chapter: the store must **survive** the same failures as the record, or you will double-apply after the dedup TTL.*
+
+```mermaid
+flowchart LR
+  retry[At-least-once retry]
+  key[Idempotency key / unique constraint]
+  outbox[Outbox event id]
+  eos[Kafka EOS / Flink checkpoint]
+  effect[Exactly-once effect]
+  retry --> key --> effect
+  retry --> outbox --> effect
+  eos --> effect
+```
+
+*Retries are the given. The effect is a **key**, an **outbox**, or a **sink that joins the checkpoint**. Kafka EOS without an idempotent sink stops at the topic.*
+
+**Delivery vs effect vs the log.**
+
+| Phrase | Honest meaning | Dishonest meaning |
+| --- | --- | --- |
+| At-most-once | Fire and forget; loss is allowed | "We never duplicate" (you also lose) |
+| At-least-once | Retry until ack; **duplicates happen** | "The broker is exactly-once" |
+| Exactly-once **delivery** | Usually marketing | A TCP fairy |
+| Exactly-once **effect** | Idempotent write, or a txn that includes the offset | "We turned on [Kafka EOS](https://kafka.apache.org/documentation/#semantics)" without an idempotent sink |
+
+**Idempotency keys** (API Design): the client supplies `Idempotency-Key` (the [Stripe-shaped header](https://docs.stripe.com/api/idempotent_requests) is the industry pattern — copy the **contract**, not a payments case study). The server stores **key → request hash → response** with a TTL **longer than the client's retry window**. Same key + same body = replay. Same key + different body = **409**. The store is [Redis](https://redis.io/) only if losing it is acceptable; for money it is a **row next to the ledger** (Payment Systems later).
+
+**Dedup windows.** Consumers store `event_id` (or producer id + sequence) they have applied. A **finite** TTL means a **late** duplicate can re-apply — size the window to **retention + retry**, or store keys **forever** for money. [Apache Kafka](https://kafka.apache.org/) [idempotent producer](https://kafka.apache.org/documentation/#semantics) dedups **inside a session** to a partition (PID + sequence). It does **not** dedup your HTTP handler.
+
+**Transactional outbox** (Databases): the record and the "I published" bit commit **together**. Retries of the publisher insert the same event id; downstream dedups. Dual-write (DB then queue) is how you get **lost** or **double** events.
+
+**[Kafka exactly-once semantics](https://kafka.apache.org/documentation/#semantics)** (idempotent producer + transactions + `read_committed`)
+
+- **Primary function:** a consumer-transform-produce loop can commit **offsets and output records** in one Kafka transaction so **restart** does not double-write **to Kafka**.
+- **When we send you here:** Kafka-to-Kafka pipelines, [Kafka Streams](https://kafka.apache.org/documentation/streams/) `exactly_once_v2`, [Apache Flink](https://flink.apache.org/) [Kafka sinks with checkpoints](https://nightlies.apache.org/flink/flink-docs-stable/docs/connectors/datastream/kafka/).
+- **What it is not:** not exactly-once **to [PostgreSQL](https://www.postgresql.org/) or a webhook** unless that sink is idempotent or in the same transaction (it is not). [Flink](https://flink.apache.org/) "exactly-once" is **checkpoint + two-phase commit into supporting sinks**. Your handler still needs a key.
+
+**Working rule:** assume **at-least-once**. Make the **effect** idempotent: a key, a CAS, a unique constraint, an outbox event id. Put the dedup store where the **money** lives, not in a 24-hour [Redis](https://redis.io/) TTL unless losing it is a no-op. "Exactly-once" on a slide without a sink story is an illusion — say **effect** and name the key.
+
+### Multi-Datacenter Designs
+
+A second datacenter is not a replica in another rack. It is **latency you cannot wish away** (tens of milliseconds), a **partition** you **will** see (Disaster Recovery already named RPO/RTO), and a **quorum placement** problem: where do the voters live, and what happens when the ocean is gone?
+
+```mermaid
+flowchart TB
+  subgraph dc1 [DC / region A]
+    aW[Voters]
+    aS[Services]
+  end
+  subgraph dc2 [DC / region B]
+    bW[Voters]
+    bS[Services]
+  end
+  subgraph dc3 [DC / region C or witness]
+    cW[Voters]
+  end
+  aS --> aW
+  bS --> bW
+  aW --- bW
+  bW --- cW
+  cW --- aW
+```
+
+*Three sites of voters so a **majority survives** losing one region. Two regions at 50/50 is split brain waiting for a timeout. A witness / tie-breaker in a third AZ or region is the boring fix.*
+
+**The shapes** (Large-Scale Systems already used the words; this is the **data**):
+
+| Shape | Writes | Reads | Failure | You must name |
+| --- | --- | --- | --- | --- |
+| **Active-passive** | One region | Often both (stale OK or not) | Promote; RPO = replication lag | Fencing the old primary |
+| **Active-active, partitioned keys** | Each key has a **home** | Local if you stayed home | Fail a key's home | Sticky routing, reshard |
+| **Active-active, same keys** | Both regions | Both | Merge | Conflict rule (LWW, CRDT, abort) |
+| **Geo-consensus** | A majority of regions | Linearizable if you wait | Loses a region if 3+ voters | Commit latency ≈ cross-region RTT |
+
+**Quorum geography.** `LOCAL_QUORUM` ([Apache Cassandra](https://cassandra.apache.org/), [Amazon DynamoDB](https://aws.amazon.com/dynamodb/) eventual/global tables vs transactions) commits in **this** region; other regions catch up. **Global** linearizability ([Spanner](https://cloud.google.com/spanner) commit wait, [CockroachDB](https://www.cockroachlabs.com/) [multi-region](https://www.cockroachlabs.com/docs/stable/multiregion-overview) surviving / voting replicas, [YugabyteDB](https://www.yugabyte.com/) geo-partitioning) waits for a **cross-region** majority unless you pin voters. That wait **is** the PACELC latency. Do not put all Raft voters in one AZ and call it multi-region HA — you built a remote **cache** of the primary region.
+
+**Products that mean this heading:**
+
+**[Google Spanner](https://cloud.google.com/spanner)** / **[CockroachDB](https://www.cockroachlabs.com/)** / **[YugabyteDB](https://www.yugabyte.com/)** — SQL + per-range consensus + (Spanner) TrueTime. Use when **external consistency** across regions is the product and you will **pay** the RTT.
+
+**[Amazon Aurora Global Database](https://aws.amazon.com/rds/aurora/global-database/)** — one **writer** region, secondaries replicate; promote on disaster. Active-passive with a vendor failover. Cross-region writes still funnel to the writer.
+
+**[Amazon DynamoDB global tables](https://aws.amazon.com/dynamodb/global-tables/)** / **[Azure Cosmos DB](https://azure.microsoft.com/products/cosmos-db)** multi-region / **[Cassandra](https://cassandra.apache.org/) [NetworkTopologyStrategy](https://cassandra.apache.org/doc/latest/cassandra/architecture/dynamo.html#networktopologystrategy)** — write locally, replicate asynchronously (or with a consistency you pick per request). Conflict: LWW by default on many of these. **Say it.**
+
+**[Apache Kafka](https://kafka.apache.org/) [MirrorMaker 2](https://kafka.apache.org/documentation/#georeplication)** / **[Confluent Cluster Linking](https://docs.confluent.io/platform/current/multi-dc-deployments/cluster-linking/index.html)** / **[Amazon MSK Replicator](https://aws.amazon.com/msk/features/msk-replicator/)** — **offset namespaces differ** across clusters; consumers are **not** automatically failover-safe. Design **who** consumes in the second region (active-passive consumers, or a dedicated DR application). Byte-for-byte topic mirrors are not a stretched cluster.
+
+**CRDTs** ([Shapiro et al.](https://inria.hal.science/inria-00555588/document), [crdt.tech](https://crdt.tech/)) — types that **merge** concurrent writes (G-Counter, OR-Set, LWW-Register). Use when **active-active same key** is required and lost updates are not acceptable. They are not a database. They are a **datatype** you store in [Redis Enterprise Active-Active](https://redis.io/docs/latest/operate/rs/databases/active-active/), [Riak](https://riak.com/), or an app ([Automerge](https://automerge.org/), [Yjs](https://yjs.dev/) — Design Google Docs later). Bloom filters and HyperLogLog (next chapter) are **sketches**, not CRDTs — do not mix the words. An LWW register **is** last-write-wins with a clock. An OR-Set is not.
+
+```mermaid
+flowchart LR
+  subgraph pinned [Home region]
+    k1[Key homed in A]
+  end
+  subgraph geo [Geo majority]
+    r1[Vote A]
+    r2[Vote B]
+    r3[Vote C]
+  end
+  subgraph aa [Active-active LWW]
+    w1[Write A]
+    w2[Write B]
+    w1 -.->|async| w2
+  end
+```
+
+*Three honest pictures. Pin the key, wait for a geo quorum, or merge. A fourth picture — "both write, we will know" — is split brain.*
+
+**Working rule:** **two regions** get a **witness** or they get **active-passive**. **Three** voting regions get CP geo-SQL if the RTT is worth it. **Active-active same key** gets a **merge rule** you can say in one sentence. Cross-region **sync** is a latency budget, not a checkbox. Draw voters on the map in [Excalidraw](https://excalidraw.com/) — if they all sit in one blob, you do not have multi-region.
+
+### Summary: Distributed Systems
+
+Distributed systems fail **in pieces**: crash-pause, not a clean crash. The [fallacies](https://en.wikipedia.org/wiki/Fallacies_of_distributed_computing) are the lies; [FLP](https://groups.csail.mit.edu/tds/papers/Lynch/jacm85.pdf) is why you use **timeouts**; [Jepsen](https://jepsen.io/) / [Chaos Mesh](https://chaos-mesh.org/) is how you prove it. **Clocks:** [NTP](https://www.ntp.org/) / [chrony](https://chrony-project.org/) / [Amazon Time Sync](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/set-time.html) are hygiene; [Lamport](https://lamport.azurewebsites.net/pubs/time-clocks.pdf) / vector / [HLC](https://cse.buffalo.edu/tech-reports/2014-04.pdf) / [TrueTime](https://cloud.google.com/spanner/docs/true-time-external-consistency) are **order**; wall-clock LWW is a policy. **Consensus** is a **majority log** ([Raft](https://raft.github.io/), [Paxos](https://lamport.azurewebsites.net/pubs/paxos-simple.pdf)) you **buy** as [etcd](https://etcd.io/), [ZooKeeper](https://zookeeper.apache.org/), [Consul](https://www.consul.io/), [KRaft](https://kafka.apache.org/documentation/#kraft), [CockroachDB](https://www.cockroachlabs.com/), [Spanner](https://cloud.google.com/spanner) — not a [Redis](https://redis.io/) TTL. **Quorum** overlaps reads and writes; **gossip** ([SWIM](https://www.cs.cornell.edu/projects/Quicksilver/public_pdfs/SWIM.pdf), [Cassandra](https://cassandra.apache.org/), [Serf](https://www.serf.io/)) is membership; do not gossip a debit. **Locks** need **fencing tokens** at the resource ([Kleppmann](https://martin.kleppmann.com/2016/02/08/how-to-do-distributed-locking.html)); [Redis](https://redis.io/) is a hint. **Split brain:** odd voters, majority to write, **fence** the old epoch ([Patroni](https://patroni.readthedocs.io/), [STONITH](https://clusterlabs.org/projects/pacemaker/doc/2.1/Pacemaker_Explained/html/fencing.html)). **Exactly-once** is an **effect**: idempotency keys, unique constraints, outbox, [Kafka EOS](https://kafka.apache.org/documentation/#semantics) only as far as [Apache Kafka](https://kafka.apache.org/). **Multi-DC:** witness or passive; geo-Raft if you pay RTT; active-active needs a merge ([CRDT](https://crdt.tech/) or LWW said out loud). Draw the partition in [Excalidraw](https://excalidraw.com/). Next is **Algorithms and Data Structures for System Design**.

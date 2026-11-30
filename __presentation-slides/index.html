@@ -4613,6 +4613,533 @@ flowchart TB
 * Cloud-native: [Twelve-Factor](https://12factor.net/), containers, orchestration, managed stores <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
 * Draw the cut in [Excalidraw](https://excalidraw.com/) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
 * Next: Distributed Systems <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+## Distributed Systems <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+## Distributed Systems <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* Last chapter was **boundaries** — this chapter is what they do on a **lying network** <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* No [CodeSandboxes](https://codesandbox.io/) — draw the **failure** in [Excalidraw](https://excalidraw.com/) first <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Name a product only when it is the failure mode <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Next chapter: Algorithms and Data Structures for System Design <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+## Distributed Systems <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  client[Client]
+  subgraph dcA [Site A]
+    a1[Service]
+    a2[(Store)]
+  end
+  subgraph dcB [Site B]
+    b1[Service]
+    b2[(Store)]
+  end
+  client --> a1
+  client --> b1
+  a1 --> a2
+  b1 --> b2
+  a1 <-.lossy wire.-> b1
+  a2 <-.replication.-> b2
+```
+
+*Several computers, no shared memory, no shared clock. The dashed arrows can delay, drop, or duplicate.*
+
+---
+
+## Distributed Systems <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* Databases already: CAP, PACELC, quorum, 2PC vs sagas <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Queues already: at-least-once; exactly-once is an **effect** <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* APIs already: idempotency keys <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* This chapter is the physics those knobs sit on <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Do not recite CAP as a personality — name the partition <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Why Distributed Systems Fail Differently <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Why Distributed Systems Fail Differently <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  c[Client]
+  a[A: healthy]
+  b[B: hung]
+  d[C: dead]
+  c --> a
+  c --> b
+  c --> d
+```
+
+*Partial failure is the default. The dangerous state is wrong and still accepting writes.*
+
+---
+
+### Why Distributed Systems Fail Differently <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+stateDiagram-v2
+  [*] --> Up
+  Up --> Slow: pause / GC / NIC
+  Up --> Gone: crash
+  Slow --> Up: resumes, maybe stale
+  Gone --> [*]
+  Up --> Lying: Byzantine
+```
+
+*Crash-pause (GC, freeze) is how lost locks happen. Byzantine is a different product.*
+
+---
+
+### Why Distributed Systems Fail Differently <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* The [fallacies of distributed computing](https://en.wikipedia.org/wiki/Fallacies_of_distributed_computing): the network is not reliable, free, or instant <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Latency is not zero; topology changes; there is not one administrator <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [FLP](https://groups.csail.mit.edu/tds/papers/Lynch/jacm85.pdf): no deterministic consensus in a fully async network with one crash <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Real systems cheat FLP with **timeouts and randomization** <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Timeouts fail when the clock is a lie <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Why Distributed Systems Fail Differently <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* [Jepsen](https://jepsen.io/): correctness under partition, skew, crash — read the analysis for your engine <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [Chaos Mesh](https://chaos-mesh.org/), [LitmusChaos](https://litmuschaos.io/), [AWS FIS](https://aws.amazon.com/fis/), [Gremlin](https://www.gremlin.com/), [Chaos Monkey](https://netflix.github.io/chaosmonkey/) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Chaos asks whether you **notice**; Jepsen asks whether you are **correct** <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [Toxiproxy](https://github.com/Shopify/toxiproxy) / [tc-netem](https://man7.org/linux/man-pages/man8/tc-netem.8.html): delay a specific hop <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: design for partial failure and crash-pause, not a clean crash <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Clocks, Time, and Ordering <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Clocks, Time, and Ordering <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+sequenceDiagram
+  participant A as Node A
+  participant B as Node B
+  Note over A,B: A's clock is ahead
+  A->>B: set x=1 at T=100
+  B->>A: set x=2 at T=90
+```
+
+*Physical time is not happens-before. Concurrent writes need a conflict rule, not NOW().*
+
+---
+
+### Clocks, Time, and Ordering <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  subgraph physical [Physical]
+    ntp[NTP / chrony / PTP]
+    tt[TrueTime interval plus wait]
+  end
+  subgraph logical [Logical]
+    lamport[Lamport clock]
+    vector[Vector clock]
+    hlc[Hybrid logical clock]
+  end
+  ntp --> hlc
+  lamport --> vector
+```
+
+*Timeouts use monotonic time. "Who wrote last?" uses causality. TrueTime is a wait.*
+
+---
+
+### Clocks, Time, and Ordering <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* [NTP](https://www.ntp.org/) / [chrony](https://chrony-project.org/): hygiene, not causality <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Cloud: [Amazon Time Sync](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/set-time.html), [Google NTP](https://developers.google.com/time/smear), [Azure time sync](https://learn.microsoft.com/en-us/azure/virtual-machines/linux/time-sync) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [PTP](https://linuxptp.sourceforge.net/) when the NIC and switch play along <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [TrueTime](https://cloud.google.com/spanner/docs/true-time-external-consistency) in [Spanner](https://cloud.google.com/spanner): interval plus **commit wait** <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* You cannot bolt TrueTime onto [PostgreSQL](https://www.postgresql.org/) with NTP <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Clocks, Time, and Ordering <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* [Lamport clocks](https://lamport.azurewebsites.net/pubs/time-clocks.pdf): necessary for happens-before, not sufficient <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Vector clocks: detect **concurrency** ([Riak](https://riak.com/) siblings) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [HLC](https://cse.buffalo.edu/tech-reports/2014-04.pdf): [CockroachDB](https://www.cockroachlabs.com/blog/hybrid-logical-clocks/), [MongoDB cluster time](https://www.mongodb.com/docs/manual/core/read-isolation-consistency-recency/#std-label-cluster-time) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* IDs are not time — Snowflake is a later chapter <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: monotonic for leases; causality or a single-leader log for order <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Consensus and Leader Election <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Consensus and Leader Election <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  c[Client write]
+  L[Leader]
+  f1[Follower]
+  f2[Follower]
+  c --> L
+  L --> f1
+  L --> f2
+  f1 -->|ack majority| L
+  f2 -->|ack majority| L
+  L -->|commit| c
+```
+
+*Agree on the next log entry. A minority cannot silently become a second leader.*
+
+---
+
+### Consensus and Leader Election <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+stateDiagram-v2
+  [*] --> Follower
+  Follower --> Candidate: election timeout
+  Candidate --> Leader: majority votes
+  Candidate --> Follower: higher term
+  Leader --> Follower: higher term
+```
+
+*[Raft](https://raft.github.io/): terms, log, majority. Leader steps down on a higher term — that is how dual-write is avoided.*
+
+---
+
+### Consensus and Leader Election <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* [Paxos](https://lamport.azurewebsites.net/pubs/paxos-simple.pdf) is the classic; you will **buy** it, not implement it <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [Raft](https://raft.github.io/) ([paper](https://raft.github.io/raft.pdf)): leader, log, terms, membership as protocol <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [Zab](https://zookeeper.apache.org/doc/current/zookeeperInternals.html) is ZooKeeper's atomic broadcast — same job <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Two voting nodes is not consensus — majority of 2 is both <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Do not elect a leader with [Redis](https://redis.io/) `SET NX` and a TTL <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Consensus and Leader Election <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* [etcd](https://etcd.io/): Raft KV; [Kubernetes](https://kubernetes.io/) state; leases, watches <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [Apache ZooKeeper](https://zookeeper.apache.org/) + [Apache Curator](https://curator.apache.org/): znodes, ephemerals, recipes <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [Consul](https://www.consul.io/): Raft on servers, [Serf](https://www.serf.io/) gossip for agents <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [Kafka KRaft](https://kafka.apache.org/documentation/#kraft) is metadata Raft — the data path is still ISR <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Per-range Raft: [CockroachDB](https://www.cockroachlabs.com/), [TiKV](https://tikv.org/), [YugabyteDB](https://www.yugabyte.com/), [Spanner](https://cloud.google.com/spanner) Paxos <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [Patroni](https://patroni.readthedocs.io/) = Postgres + a DCS + **fencing**, not Postgres-Raft <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Quorum, Gossip, and Membership <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Quorum, Gossip, and Membership <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  subgraph n [N = 3]
+    r1[R1]
+    r2[R2]
+    r3[R3]
+  end
+  w[W = 2]
+  r[R = 2]
+  w --> r1
+  w --> r2
+  r --> r2
+  r --> r3
+```
+
+*`R + W > N` means the sets intersect. `W = 1, R = 1` can miss. `W = ALL` waits for the dead node.*
+
+---
+
+### Quorum, Gossip, and Membership <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+sequenceDiagram
+  participant A as A
+  participant B as B
+  participant C as C
+  A->>B: ping
+  Note over A,B: timeout
+  A->>C: ping-req B
+  C->>B: ping
+  B-->>C: ack
+  C-->>A: ack
+```
+
+*[SWIM](https://www.cs.cornell.edu/projects/Quicksilver/public_pdfs/SWIM.pdf): indirect ping distinguishes "B is dead" from "the path A→B is dead."*
+
+---
+
+### Quorum, Gossip, and Membership <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* Dynamo / [Cassandra](https://cassandra.apache.org/): sloppy quorum, hinted handoff, read repair <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Anti-entropy uses Merkle trees — next chapter <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Gossip is epidemic membership, not a commit <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [Phi accrual](https://dspace.jaist.ac.jp/dspace/bitstream/10119/4784/1/IS-RR-2004-010.pdf): suspicion score, not a boolean ([Pekko](https://pekko.apache.org/)) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [Serf](https://www.serf.io/) / [memberlist](https://github.com/hashicorp/memberlist): gossip; Raft still owns the catalog <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: quorum = data overlap; gossip = who is here; Raft = this log is decided <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Distributed Locks and Coordination <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Distributed Locks and Coordination <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+sequenceDiagram
+  participant A as Client A
+  participant L as Lock service
+  participant S as Storage
+  participant B as Client B
+  A->>L: acquire
+  L-->>A: token 1
+  Note over A: pause longer than TTL
+  B->>L: acquire
+  L-->>B: token 2
+  B->>S: PUT token=2
+  A->>S: PUT token=1
+  S-->>A: reject stale
+```
+
+*[Kleppmann](https://martin.kleppmann.com/2016/02/08/how-to-do-distributed-locking.html): the resource must refuse the stale token. The lock service cannot save you.*
+
+---
+
+### Distributed Locks and Coordination <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  q{Two holders corrupt?}
+  q -->|no| hint[Redis SET NX hint]
+  q -->|yes| f{Resource checks a token?}
+  f -->|yes| fence[etcd / ZK / row CAS]
+  f -->|no| cannot[Cannot lock. Idempotent effect.]
+```
+
+*If storage cannot reject a stale holder, you have a polite rumor, not a lock.*
+
+---
+
+### Distributed Locks and Coordination <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* [Redis](https://redis.io/) `SET NX PX` / [Redlock](https://redis.io/docs/latest/develop/clients/patterns/distributed-locks/): best-effort, idempotent work only <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [etcd](https://etcd.io/) leases, [ZooKeeper](https://zookeeper.apache.org/) + [Curator](https://curator.apache.org/), [Consul sessions](https://developer.hashicorp.com/consul/docs/automate/session) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [PostgreSQL](https://www.postgresql.org/) `FOR UPDATE` / version CAS is the lock when the row is the resource <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [ShedLock](https://github.com/lukas-krecan/ShedLock): one cron among replicas — not money <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Often you wanted idempotency, a lease, or a queue instead <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: no fencing token at the resource → it is a hint <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Split Brain and Network Partitions <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Split Brain and Network Partitions <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  subgraph left [Left]
+    L1[Primary?]
+    c1[Clients]
+    c1 --> L1
+  end
+  subgraph right [Right]
+    L2[Primary?]
+    c2[Clients]
+    c2 --> L2
+  end
+  L1 -.->|partition| L2
+```
+
+*Both sides think they are primary. Two histories. Merge is a product problem; prevention is majority plus fencing.*
+
+---
+
+### Split Brain and Network Partitions <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  p{Has majority of voters?}
+  p -->|yes| lead[Stay primary]
+  p -->|no| ro[Read-only or stop]
+  lead --> fence[Fence previous epoch]
+  fence --> serve[Accept writes]
+```
+
+*Election is half. Fence the previous epoch is the other half. Timeline IDs, resource versions, STONITH.*
+
+---
+
+### Split Brain and Network Partitions <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* CAP applied: keep linearizable writes only with a **majority** <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Two nodes: majority is 2 — any split stops writes or dual-writes <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Odd voters; a witness in a third AZ is the boring fix <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [Patroni](https://patroni.readthedocs.io/), [Pacemaker](https://clusterlabs.org/pacemaker/) / [Corosync](https://corosync.github.io/corosync/): fence the loser <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Divergence you allowed: LWW, siblings, CRDT, or discard a side (RPO) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: odd voters, majority to write, fence the old epoch <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Idempotency, Dedup, and Exactly-Once Illusions <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Idempotency, Dedup, and Exactly-Once Illusions <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  c[Client]
+  api[API]
+  dedup[(Idempotency key)]
+  db[(Record)]
+  c -->|POST key=K| api
+  api --> dedup
+  dedup -->|new| db
+  dedup -->|seen| replay[Replay]
+```
+
+*The second POST is a lookup. The dedup store must survive the same failures as the record.*
+
+---
+
+### Idempotency, Dedup, and Exactly-Once Illusions <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  retry[At-least-once retry]
+  key[Idempotency key]
+  outbox[Outbox]
+  eos[Kafka EOS / Flink]
+  effect[Exactly-once effect]
+  retry --> key --> effect
+  retry --> outbox --> effect
+  eos --> effect
+```
+
+*Delivery is at-least-once. Effect is a key, an outbox, or a sink that joins the checkpoint.*
+
+---
+
+### Idempotency, Dedup, and Exactly-Once Illusions <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* At-most-once: loss allowed. At-least-once: duplicates happen <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Exactly-once **delivery** is marketing; exactly-once **effect** is design <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [Idempotency-Key](https://docs.stripe.com/api/idempotent_requests): same key + same body = replay; different body = 409 <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [Kafka EOS](https://kafka.apache.org/documentation/#semantics) / [Flink](https://flink.apache.org/) checkpoints: as far as the cooperating sink <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Outbox so the record and the event commit together <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: assume at-least-once; make the effect idempotent <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Multi-Datacenter Designs <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Multi-Datacenter Designs <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  subgraph dc1 [Region A]
+    aW[Voters]
+  end
+  subgraph dc2 [Region B]
+    bW[Voters]
+  end
+  subgraph dc3 [Region C or witness]
+    cW[Voters]
+  end
+  aW --- bW
+  bW --- cW
+  cW --- aW
+```
+
+*Three sites of voters so a majority survives losing one region. Two regions at 50/50 is a standoff.*
+
+---
+
+### Multi-Datacenter Designs <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  subgraph pinned [Home region]
+    k1[Key homed in A]
+  end
+  subgraph geo [Geo majority]
+    r1[Vote A]
+    r2[Vote B]
+    r3[Vote C]
+  end
+  subgraph aa [Active-active LWW]
+    w1[Write A]
+    w2[Write B]
+    w1 -.->|async| w2
+  end
+```
+
+*Pin the key, wait for a geo quorum, or merge. "Both write, we will know" is split brain.*
+
+---
+
+### Multi-Datacenter Designs <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* Active-passive: one writer; fence the old primary on promote <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Active-active partitioned keys: each key has a home <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Active-active same key: you **must** name LWW, CRDT, or abort <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Geo-consensus: commit latency ≈ cross-region RTT ([Spanner](https://cloud.google.com/spanner), [CockroachDB](https://www.cockroachlabs.com/)) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* `LOCAL_QUORUM` is a **local** majority — not a global read <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Multi-Datacenter Designs <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* [Aurora Global Database](https://aws.amazon.com/rds/aurora/global-database/): one writer region <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [DynamoDB global tables](https://aws.amazon.com/dynamodb/global-tables/), [Cosmos DB](https://azure.microsoft.com/products/cosmos-db), [Cassandra](https://cassandra.apache.org/) NTS <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [MirrorMaker 2](https://kafka.apache.org/documentation/#georeplication) / [Cluster Linking](https://docs.confluent.io/platform/current/multi-dc-deployments/cluster-linking/index.html): offsets are not a stretched cluster <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [CRDTs](https://crdt.tech/) merge; sketches (next chapter) do not <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: two regions get a witness or go passive; draw voters on the map <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Summary: Distributed Systems <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Summary: Distributed Systems <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* Fail in pieces: crash-pause; [fallacies](https://en.wikipedia.org/wiki/Fallacies_of_distributed_computing); [FLP](https://groups.csail.mit.edu/tds/papers/Lynch/jacm85.pdf); [Jepsen](https://jepsen.io/) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Clocks: [NTP](https://www.ntp.org/) is hygiene; Lamport / vector / HLC / TrueTime are order <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Consensus is a majority log you **buy**: [etcd](https://etcd.io/), [ZooKeeper](https://zookeeper.apache.org/), [Raft](https://raft.github.io/) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Quorum overlaps data; gossip is membership; do not gossip a debit <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Locks need fencing at the resource; [Redis](https://redis.io/) is a hint <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Summary: Distributed Systems <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* Split brain: odd voters, majority to write, fence the old epoch <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Exactly-once is an **effect**: keys, unique constraints, outbox <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Multi-DC: witness or passive; geo-Raft if you pay RTT; merge rule if active-active <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Draw the partition in [Excalidraw](https://excalidraw.com/) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Next: Algorithms and Data Structures for System Design <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
         </textarea>
 
       </section>
