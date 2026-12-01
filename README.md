@@ -5433,3 +5433,446 @@ flowchart LR
 ### Summary: Distributed Systems
 
 Distributed systems fail **in pieces**: crash-pause, not a clean crash. The [fallacies](https://en.wikipedia.org/wiki/Fallacies_of_distributed_computing) are the lies; [FLP](https://groups.csail.mit.edu/tds/papers/Lynch/jacm85.pdf) is why you use **timeouts**; [Jepsen](https://jepsen.io/) / [Chaos Mesh](https://chaos-mesh.org/) is how you prove it. **Clocks:** [NTP](https://www.ntp.org/) / [chrony](https://chrony-project.org/) / [Amazon Time Sync](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/set-time.html) are hygiene; [Lamport](https://lamport.azurewebsites.net/pubs/time-clocks.pdf) / vector / [HLC](https://cse.buffalo.edu/tech-reports/2014-04.pdf) / [TrueTime](https://cloud.google.com/spanner/docs/true-time-external-consistency) are **order**; wall-clock LWW is a policy. **Consensus** is a **majority log** ([Raft](https://raft.github.io/), [Paxos](https://lamport.azurewebsites.net/pubs/paxos-simple.pdf)) you **buy** as [etcd](https://etcd.io/), [ZooKeeper](https://zookeeper.apache.org/), [Consul](https://www.consul.io/), [KRaft](https://kafka.apache.org/documentation/#kraft), [CockroachDB](https://www.cockroachlabs.com/), [Spanner](https://cloud.google.com/spanner) — not a [Redis](https://redis.io/) TTL. **Quorum** overlaps reads and writes; **gossip** ([SWIM](https://www.cs.cornell.edu/projects/Quicksilver/public_pdfs/SWIM.pdf), [Cassandra](https://cassandra.apache.org/), [Serf](https://www.serf.io/)) is membership; do not gossip a debit. **Locks** need **fencing tokens** at the resource ([Kleppmann](https://martin.kleppmann.com/2016/02/08/how-to-do-distributed-locking.html)); [Redis](https://redis.io/) is a hint. **Split brain:** odd voters, majority to write, **fence** the old epoch ([Patroni](https://patroni.readthedocs.io/), [STONITH](https://clusterlabs.org/projects/pacemaker/doc/2.1/Pacemaker_Explained/html/fencing.html)). **Exactly-once** is an **effect**: idempotency keys, unique constraints, outbox, [Kafka EOS](https://kafka.apache.org/documentation/#semantics) only as far as [Apache Kafka](https://kafka.apache.org/). **Multi-DC:** witness or passive; geo-Raft if you pay RTT; active-active needs a merge ([CRDT](https://crdt.tech/) or LWW said out loud). Draw the partition in [Excalidraw](https://excalidraw.com/). Next is **Algorithms and Data Structures for System Design**.
+
+## Algorithms and Data Structures for System Design
+
+Distributed Systems was the **physics**: clocks, majorities, partitions, and retries. This chapter is the **shapes** you draw so those systems stay cheap — a ring that does not reshuffle the fleet, a filter that skips a disk, a sketch that counts unique users without storing them, a tree that finds nearby drivers. We stay tools-heavy. There are no [CodeSandboxes](https://codesandbox.io/). You practice by drawing the structure in [Excalidraw](https://excalidraw.com/) first, then naming a product ([Redis](https://redis.io/), [Apache Cassandra](https://cassandra.apache.org/), [RocksDB](https://rocksdb.org/)) only when the shape is the reason. The next chapter is Security and Authentication.
+
+This is not an algorithms-class recap. You will not implement [Raft](https://raft.github.io/). You will **pick** a structure the way you pick a cache: for a question you can say in one sentence.
+
+```mermaid
+flowchart LR
+  q[Question on the sketch]
+  s[Structure]
+  p[Product]
+  q --> s --> p
+```
+
+*Question first. Structure second. Product last. "We use [Redis](https://redis.io/)" without a structure is a logo.*
+
+### Which Algorithms Show Up in System Design
+
+A handful of structures cover almost every design in this book. Learn the **question**, not the paper.
+
+| Question | Structure | You will see it in |
+| --- | --- | --- |
+| Where does this key live when nodes come and go? | [Consistent hashing](https://en.wikipedia.org/wiki/Consistent_hashing) | Caches, [Apache Cassandra](https://cassandra.apache.org/), CDNs |
+| Have I *probably* seen this before? | [Bloom filter](https://en.wikipedia.org/wiki/Bloom_filter) | Disk skips, crawlers, "is this key even in the store?" |
+| How many unique / how hot is this key? | [HyperLogLog](https://en.wikipedia.org/wiki/HyperLogLog) / [Count-Min sketch](https://en.wikipedia.org/wiki/Count%E2%80%93min_sketch) | Unique visitors, hot-key detection, metrics |
+| What completes this prefix? | [Trie](https://en.wikipedia.org/wiki/Trie) | Typeahead, routing tables |
+| What is near this lat/lng? | [Geohash](https://en.wikipedia.org/wiki/Geohash) / quadtree | Nearby search, Design Uber later |
+| Writes are the firehose; reads can wait? | [LSM tree](https://en.wikipedia.org/wiki/Log-structured_merge-tree) vs [B-tree](https://en.wikipedia.org/wiki/B-tree) | [Cassandra](https://cassandra.apache.org/) vs [PostgreSQL](https://www.postgresql.org/) |
+| Are these two replicas the same without sending everything? | [Merkle tree](https://en.wikipedia.org/wiki/Merkle_tree) | Repair, [Git](https://git-scm.com/) |
+| How fast may this client call? | Token / leaky / sliding window | Gateways, [nginx](https://nginx.org/), [Redis](https://redis.io/) |
+
+```mermaid
+flowchart TB
+  subgraph place [Placement]
+    ch[Consistent hashing]
+  end
+  subgraph maybe [Maybe / about]
+    bf[Bloom filter]
+    sketch[CMS / HyperLogLog]
+  end
+  subgraph lookup [Lookup]
+    trie[Trie]
+    geo[Geohash / quadtree]
+  end
+  subgraph store [On disk]
+    lsm[LSM vs B-tree]
+    merkle[Merkle tree]
+  end
+  subgraph gate [Admission]
+    rl[Rate-limit buckets]
+  end
+```
+
+*Five jobs. If the question is not on this list, you probably want an index, a queue, or a cache — earlier chapters — not a new algorithm.*
+
+**What this chapter is not:** not Big-O theatre. Not "implement a Bloom filter on the whiteboard unless they ask." Not CRDTs (Distributed Systems already named those; sketches **approximate**, CRDTs **merge**).
+
+**Working rule:** write the **question** on the sketch, then the structure, then one product. If you cannot name the question, you are decorating.
+
+### Consistent Hashing
+
+**You use this when** keys must land on a node, and **adding or removing a node must not reshuffle everything**.
+
+Plain `hash(key) % N` is fine until `N` changes. Then **every** key moves. Caches go cold. Databases reshuffle. That is the hostage Databases already named for shard hashes.
+
+```mermaid
+flowchart LR
+  subgraph modulo [Modulo N]
+    k1[key] --> h1["hash % 4"]
+    h1 --> n0[N0]
+  end
+  subgraph modulo2 [N becomes 5]
+    k2[key] --> h2["hash % 5"]
+    h2 --> nX[maybe a different node]
+  end
+```
+
+*`% N` is a different function every time N changes. Most keys jump. That is a fleet-wide cache miss.*
+
+**[Consistent hashing](https://en.wikipedia.org/wiki/Consistent_hashing)** puts nodes and keys on a **ring** (hash output as a circle). A key walks clockwise to the first node. Add a node: only the keys on the **arc behind it** move. Remove a node: its arc is inherited by the next clockwise neighbor. Typical move: about `1/N` of the keys, not all of them.
+
+```mermaid
+flowchart TB
+  subgraph ring [Hash ring]
+    direction LR
+    a[Node A]
+    b[Node B]
+    c[Node C]
+    a --> b --> c --> a
+  end
+  k[Key K] -.->|clockwise| b
+```
+
+*Key K lives on the first node clockwise. Insert Node D on the arc between A and B: only that arc's keys move to D. A and C keep theirs.*
+
+**Virtual nodes (vnodes).** One physical server owns **many** positions on the ring so a fat machine can take more keys, and so one failure spreads instead of dumping a whole quarter of the ring on one neighbor. [Apache Cassandra](https://cassandra.apache.org/) tokens and [Amazon DynamoDB](https://aws.amazon.com/dynamodb/) (the [Dynamo paper](https://www.allthingsdistributed.com/files/amazon-dynamo-sosp2007.pdf) ring) are this picture. Draw vnodes if the boxes are not equal size.
+
+**Replication on the ring.** The next `R` clockwise nodes hold copies. A node death still has the data **one hop** away. That is placement, not quorum — quorum was last chapter.
+
+**Close cousins** (same job, different math — pick one, do not mix names):
+
+| Algorithm | What it does | You will meet it as |
+| --- | --- | --- |
+| Ring + vnodes | Classic consistent hash | [Cassandra](https://cassandra.apache.org/) tokens, [Ketama](https://github.com/RJ/ketama) / [Memcached](https://memcached.org/) clients |
+| [Jump consistent hash](https://arxiv.org/abs/1406.2294) | Fast, needs a compact `0..N-1` node id | Some [gRPC](https://grpc.io/) / custom rings |
+| [Rendezvous (HRW)](https://en.wikipedia.org/wiki/Rendezvous_hashing) | Highest random weight; easy weighted nodes | Some CDNs and caches |
+| [Maglev](https://research.google/pubs/maglev-a-fast-and-reliable-software-network-load-balancer/) | Lookup table, very even, backend changes reshuffle little | [Envoy](https://www.envoyproxy.io/) Maglev; Google's [Maglev](https://research.google/pubs/maglev-a-fast-and-reliable-software-network-load-balancer/) load balancer |
+
+**[Redis Cluster](https://redis.io/docs/latest/operate/oss_and_stack/management/scaling/)** ([Valkey Cluster](https://valkey.io/) is the same idea)
+
+- **Primary function:** 16384 **hash slots**. A key hashes to a slot; slots belong to nodes. Moving a slot is a **controlled** migrate, not a surprise `% N`.
+- **When we send you here:** the default distributed [Redis](https://redis.io/) / [Valkey](https://valkey.io/) / [Amazon ElastiCache](https://aws.amazon.com/elasticache/) cluster. Also [twemproxy](https://github.com/twitter/twemproxy) and [mcrouter](https://github.com/facebook/mcrouter) in front of [Memcached](https://memcached.org/).
+- **What it is not:** not magically even if you hash a hot key — one slot can still burn a node (Caching already named hot keys). Not a ring you reimplement in the app if the product already has slots.
+
+**[HAProxy](https://www.haproxy.org/)** `balance hash` / **[nginx](https://nginx.org/)** `hash … consistent` / **[Envoy](https://www.envoyproxy.io/)** Maglev or ring hash — same job on the **request** path: stick a user to a backend without reshuffling the fleet on a deploy. Networking already named the balancer; this is the hash it should use instead of `ip_hash % N`.
+
+**Working rule:** if `N` can change, **do not** `% N`. Draw a ring (or slots). Name who **moves keys** when a node dies — the client, the proxy, or the cluster protocol.
+
+### Bloom Filters
+
+**You use this when** you need a cheap "have I *probably* seen this?" and a wrong **yes** is OK, a wrong **no** is not.
+
+A [Bloom filter](https://en.wikipedia.org/wiki/Bloom_filter) is a bit array plus a few hash functions. Insert sets those bits. Lookup: if any bit is 0, the item is **definitely not** there. If all bits are 1, it **might** be there — or those bits were set by other items. That maybe-yes is a **false positive**. There are **no false negatives** on a standard Bloom (unless you delete, which a plain Bloom cannot do).
+
+```mermaid
+flowchart LR
+  item[Item X]
+  h1["hash 1"]
+  h2["hash 2"]
+  h3["hash 3"]
+  bits["Bit array 0 1 0 1 1 0 …"]
+  item --> h1 --> bits
+  item --> h2 --> bits
+  item --> h3 --> bits
+```
+
+*Insert turns k bits on. Lookup checks the same k bits. One zero → "not here." All ones → "maybe."*
+
+```mermaid
+flowchart TB
+  q{All k bits set?}
+  q -->|no| miss[Definitely absent — skip the expensive path]
+  q -->|yes| maybe[Maybe present — check the real store]
+```
+
+*The win is the **no**. You skip disk, skip the cache fill, skip the crawl. The maybe still pays the real lookup.*
+
+**Size the lie.** More bits and more hashes → fewer false positives, more memory. Pick a false-positive rate you can say (`1%` is a common default). A Bloom that is "probably 30% wrong" is a random number generator.
+
+**What people actually run:**
+
+**[Redis](https://redis.io/) [Bloom](https://redis.io/docs/latest/develop/data-types/probabilistic/bloom-filter/)** (also [Amazon ElastiCache](https://aws.amazon.com/elasticache/) / [Valkey](https://valkey.io/) where the module or type is on)
+
+- **Primary function:** `BF.ADD` / `BF.EXISTS` in memory, shared by the fleet.
+- **When we send you here:** "did we already send this notification?", "is this URL in the crawled set?" when a wrong yes means one extra lookup, not a wrong charge.
+- **What it is not:** not a set you can list. Not a cache. Not a lock. A false positive that **skips** a real write is a lost update — do not Bloom a debit.
+
+**[RocksDB](https://rocksdb.org/)** / **[Apache Cassandra](https://cassandra.apache.org/)** / **[Google Bigtable](https://cloud.google.com/bigtable)** — Bloom on SSTables so a point-read **does not open** files that cannot contain the key. This is the boring, correct use: false positive = one extra file read; false negative would hide data, and they do not allow that.
+
+**[Guava](https://github.com/google/guava) `BloomFilter`** — in-process, one JVM. Fine for a local "did I already handle this batch." Not a fleet structure unless every node has the same bits (they will not, after a restart).
+
+**Counting Bloom / [cuckoo filter](https://en.wikipedia.org/wiki/Cuckoo_filter):** you needed **deletes**. A plain Bloom cannot turn bits off safely. Say the variant, or do not delete.
+
+**Working rule:** Bloom answers **definitely no / maybe yes**. Use it to **skip work**. Never use a maybe-yes as proof the thing exists.
+
+### Count-Min Sketch and HyperLogLog
+
+**You use these when** the exact set does not fit, and an **approximate** count is the product.
+
+Two different questions:
+
+| Question | Structure | Error looks like |
+| --- | --- | --- |
+| How many **unique** values? (cardinality) | [HyperLogLog](https://en.wikipedia.org/wiki/HyperLogLog) | A few percent off the true distinct count |
+| How many times did I see **this** key? (frequency) | [Count-Min sketch](https://en.wikipedia.org/wiki/Count%E2%80%93min_sketch) | Overestimate possible; underestimate almost not |
+
+They are **sketches**: tiny summaries. They are not CRDTs (last chapter). They do not merge concurrent writes into a correct set. They **approximate**.
+
+```mermaid
+flowchart LR
+  subgraph hll [HyperLogLog]
+    stream1[user ids] --> hllBox["tiny registers"]
+    hllBox --> uniq["~unique count"]
+  end
+  subgraph cms [Count-Min]
+    stream2[events] --> grid["small counters grid"]
+    grid --> freq["~count for key K"]
+  end
+```
+
+*HyperLogLog remembers "how unique." Count-Min remembers "how hot." Neither remembers the list.*
+
+**[HyperLogLog](https://en.wikipedia.org/wiki/HyperLogLog)** hashes each item and keeps a compact register of "how unique the hashes look." Typical error is about `1.04 / sqrt(m)` — a few percent with a few kilobytes, even at millions of uniques. [Redis](https://redis.io/) [`PFADD` / `PFCOUNT`](https://redis.io/docs/latest/commands/pfcount/) is the one you will type. Warehouses: [BigQuery `APPROX_COUNT_DISTINCT`](https://cloud.google.com/bigquery/docs/reference/standard-sql/approximate_aggregate_functions), [ClickHouse `uniqCombined`](https://clickhouse.com/docs/sql-reference/aggregate-functions/reference/uniqcombined), [Trino `approx_distinct`](https://trino.io/docs/current/functions/aggregate.html#approx_distinct), [Apache Druid](https://druid.apache.org/).
+
+**[Count-Min sketch](https://en.wikipedia.org/wiki/Count%E2%80%93min_sketch)** is a small grid of counters. Each increment hashes the key into one cell per row and adds one. Query takes the **minimum** of those cells (other keys may have collided, so you **over**-count, you almost never under-count). Use it to find **heavy hitters** — the hot key from Caching — without storing every key. [Redis Count-Min](https://redis.io/docs/latest/develop/data-types/probabilistic/count-min-sketch/), stream jobs in [Apache Flink](https://flink.apache.org/).
+
+**Do not bill from a sketch.** A 2% error on "unique visitors" on a dashboard is fine. A 2% error on invoices is not. Exact unique for money is a set, a [HyperLogLog](https://en.wikipedia.org/wiki/HyperLogLog) is a dashboard.
+
+**Working rule:** **unique** → HyperLogLog. **hotness** → Count-Min. Exact → store the keys. If you cannot name the error bar, you wanted a counter in [Redis](https://redis.io/) or a table in [PostgreSQL](https://www.postgresql.org/).
+
+### Tries and Prefix Indexes
+
+**You use this when** the query is "what starts with this prefix?" — typeahead, autocomplete, routing by path.
+
+A [trie](https://en.wikipedia.org/wiki/Trie) (prefix tree) stores one character (or byte) per edge. The path from the root **is** the string. Children of a node are the possible next letters. A prefix walk is one descent, then you collect completions.
+
+```mermaid
+flowchart TB
+  root(( ))
+  c[c]
+  ca[a]
+  cat[t]
+  car[r]
+  co[o]
+  root --> c
+  c --> ca
+  c --> co
+  ca --> cat
+  ca --> car
+```
+
+*Type `ca` — you are already at that node. Completions are the subtree: `cat`, `car`. You did not scan every word.*
+
+**Compressed tries** (radix / Patricia) fold a single-child chain into one edge so you do not store a node per character. Search engines and IP routing tables look like this. You still draw the same picture.
+
+**What people run instead of a handmade trie:**
+
+| Product | Prefix job |
+| --- | --- |
+| [Elasticsearch](https://www.elastic.co/) [completion suggester](https://www.elastic.co/docs/reference/elasticsearch/rest-apis/search-suggesters) / [search-as-you-type](https://www.elastic.co/docs/reference/elasticsearch/mapping-reference/search-as-you-type) | Typeahead at search scale ([Apache Lucene](https://lucene.apache.org/) underneath) |
+| [Redis Query Engine](https://redis.io/docs/latest/develop/ai/search-and-query/) ([RediSearch](https://redis.io/docs/latest/develop/ai/search-and-query/)) | Prefix / autocomplete on a cache-shaped cluster |
+| [PostgreSQL `pg_trgm`](https://www.postgresql.org/docs/current/pgtrgm.html) | Trigram index: fuzzy and prefix without a trie box |
+| Sorted set of words in [Redis](https://redis.io/) | Small dictionaries; `ZRANGEBYLEX` as a poor-trie |
+
+Design Typeahead (later) will spend a heading on ranking and edge cache. This heading is the **structure**: prefix → subtree or an index that **behaves** like one.
+
+**What it is not:** not full-text search. A trie does not rank "brown fox." It completes a prefix. Ranking, typo-tolerance, and personalization sit **on top**.
+
+**Working rule:** if the user is still typing, draw a **prefix** structure (or a product that already is one). If they typed a sentence, you wanted search, not a trie.
+
+### Geohashes and Quadtrees
+
+**You use this when** the query is "what is near this point?" and a table scan of every lat/lng will not survive.
+
+A [geohash](https://en.wikipedia.org/wiki/Geohash) encodes latitude and longitude into a **string**. Nearby points usually share a **prefix**. Longer string → smaller cell. "Drivers near me" becomes "all keys that start with `u4pru`" plus the **eight neighbor cells** (a point on a cell edge would otherwise miss).
+
+```mermaid
+flowchart TB
+  ll[lat, lng] --> gh["geohash string u4pruy"]
+  gh --> cell[One cell]
+  cell --> n[Neighbors]
+  n --> scan[Scan those few cells]
+```
+
+*Prefix = area. Always include neighbors. A single cell is a square on a sphere's messy projection — edges lie.*
+
+A **quadtree** splits a rectangle into four, recursively, until a cell is small enough or holds few enough points. Same idea: prune whole quadrants that cannot contain "nearby." [k-d trees](https://en.wikipedia.org/wiki/K-d_tree) split on alternating axes; same job in 2D.
+
+```mermaid
+flowchart TB
+  world[World]
+  world --> q1[NW]
+  world --> q2[NE]
+  world --> q3[SW]
+  world --> q4[SE]
+  q2 --> q2a[NE-NW]
+  q2 --> q2b[NE-NE]
+  q2 --> q2c[NE-SW]
+  q2 --> q2d[NE-SE]
+```
+
+*If the search circle does not touch SW, skip that whole quadrant. That is the win.*
+
+**Cells people actually ship:**
+
+**[H3](https://h3geo.org/)** ([Uber](https://www.uber.com/) hex grid) and **[S2](https://s2geometry.io/)** ([Google](https://s2geometry.io/) spherical cells) — hex / spherical cells so neighbors and area are less painful than a naive geohash at the poles. Use these names when the product is maps at city-or-planet scale.
+
+**[Redis GEO](https://redis.io/docs/latest/commands/geoadd/)** (`GEOADD`, `GEOSEARCH`) — geohash underneath a sorted set. Fine for "who's nearby **right now**" with a TTL. Not the system of record for a trip.
+
+**[PostGIS](https://postgis.net/)**, **[MongoDB geospatial](https://www.mongodb.com/docs/manual/geospatial-queries/)** (`2dsphere`), **[Elasticsearch geo_point](https://www.elastic.co/docs/reference/elasticsearch/mapping-reference/geo-point)** — indexes you query with a radius or bounding box. Design Uber and Design Yelp (later) pick among these; this heading is **why** `WHERE lat BETWEEN …` without an index is not a geo design.
+
+**Working rule:** nearby is a **cell prefix plus neighbors**, or a real geo index. Bounding-box SQL without [PostGIS](https://postgis.net/) / `2dsphere` / [H3](https://h3geo.org/) is a table scan waiting for a launch city.
+
+### LSM Trees vs B-Trees
+
+**You use a [B-tree](https://en.wikipedia.org/wiki/B-tree) when** you need **in-place** updates and cheap point/range reads. **You use an [LSM tree](https://en.wikipedia.org/wiki/Log-structured_merge-tree) when** writes are a firehose and you can **flush and compact** in the background.
+
+```mermaid
+flowchart LR
+  subgraph btree [B-tree]
+    w1[Write] --> page[Find page, update in place]
+    r1[Read] --> page
+  end
+```
+
+*B-tree: the value lives on a page. Update that page (and WAL it). Reads walk a short, balanced tree. [PostgreSQL](https://www.postgresql.org/) and [InnoDB](https://dev.mysql.com/doc/refman/8.4/en/innodb-storage-engine.html) are this family.*
+
+```mermaid
+flowchart TB
+  w[Write] --> mem[Memtable in RAM]
+  mem -->|full| s1[SSTable 1 — immutable]
+  s1 --> s2[SSTable 2]
+  s2 --> compact[Compaction merges]
+  r[Read] --> mem
+  r --> s1
+  r --> s2
+```
+
+*LSM: write to memory, flush a file, never update that file. A read may check several files. Compaction rewrites them into fewer, sorted files. [RocksDB](https://rocksdb.org/), [Cassandra](https://cassandra.apache.org/), [LevelDB](https://github.com/google/leveldb) are this family.*
+
+| | B-tree | LSM |
+| --- | --- | --- |
+| Write | Update a page | Append + later compact |
+| Read | One tree walk | Memtable + several SSTables (Bloom helps skip) |
+| Range scan | Excellent | Good after compaction; messy if many levels |
+| Space / write amp | Extra in-page fragmentation | Compaction rewrites the same data several times |
+| Typical engines | [PostgreSQL](https://www.postgresql.org/), [MySQL InnoDB](https://dev.mysql.com/doc/refman/8.4/en/innodb-storage-engine.html), [MongoDB](https://www.mongodb.com/) [WiredTiger](https://github.com/wiredtiger/wiredtiger) indexes | [RocksDB](https://rocksdb.org/), [Apache Cassandra](https://cassandra.apache.org/), [Apache HBase](https://hbase.apache.org/), [ScyllaDB](https://www.scylladb.com/), [Pebble](https://github.com/cockroachdb/pebble) in [CockroachDB](https://www.cockroachlabs.com/), [Google Bigtable](https://cloud.google.com/bigtable) |
+
+**[RocksDB](https://rocksdb.org/)** is the LSM many products embed ([Apache Kafka](https://kafka.apache.org/) streams state, [TiKV](https://tikv.org/), lots of KV stores). You rarely "pick [RocksDB](https://rocksdb.org/)" on a product sketch; you pick a database that **is** an LSM and then you budget **compaction CPU and disk**.
+
+**Bloom + LSM.** Last heading's Bloom sits on each SSTable so a get does not open files that cannot contain the key. That pairing is why LSM point-reads stay acceptable.
+
+**Working rule:** **update-in-place and range reads** → B-tree ([PostgreSQL](https://www.postgresql.org/)). **Sustained writes, compaction you can afford** → LSM ([Cassandra](https://cassandra.apache.org/), [RocksDB](https://rocksdb.org/)). Mixing them in one sentence ("[PostgreSQL](https://www.postgresql.org/) but like [Cassandra](https://cassandra.apache.org/)") is two engines, not a clever hybrid — unless the vendor already did that ([MongoDB](https://www.mongodb.com/) [WiredTiger](https://github.com/wiredtiger/wiredtiger) can be configured both ways; say which).
+
+### Merkle Trees
+
+**You use this when** two copies must **agree**, and sending the whole dataset to find the difference is the outage.
+
+A [Merkle tree](https://en.wikipedia.org/wiki/Merkle_tree) hashes leaves (blocks, keys, chunks), then hashes those hashes, up to one **root**. If two roots match, the copies match. If they differ, you walk down **only the mismatched branches** and fetch those leaves. Anti-entropy in Distributed Systems pointed here.
+
+```mermaid
+flowchart TB
+  root[Root hash]
+  l[Hash L]
+  r[Hash R]
+  a[Hash A]
+  b[Hash B]
+  c[Hash C]
+  d[Hash D]
+  root --> l
+  root --> r
+  l --> a
+  l --> b
+  r --> c
+  r --> d
+```
+
+*Replica 2's Hash B differs. You compare roots, then L vs R, then A vs B — and sync **B's leaves only**. You never send A, C, or D.*
+
+**[Apache Cassandra](https://cassandra.apache.org/) [repair](https://cassandra.apache.org/doc/latest/cassandra/operating/repair.html)** builds Merkle trees per replica and streams the mismatch. If you never repair, "eventual" is "never" (last chapter). [Amazon Dynamo](https://www.allthingsdistributed.com/files/amazon-dynamo-sosp2007.pdf)-style stores do the same job.
+
+**[Git](https://git-scm.com/)** is a Merkle tree of trees and blobs. `git fetch` does not send files you already have; the object hashes **are** the comparison. You already know this shape if you have used [GitHub](https://github.com/).
+
+**[Certificate Transparency](https://certificate.transparency.dev/)** logs use a Merkle tree so a signed **root** proves a certificate was included without shipping the whole log.
+
+**What it is not:** not encryption. A hash tree detects **difference** (and, with signatures, tampering). It does not hide bytes. Not a CRDT — mismatch still needs a **rule** (last-write-wins, the newer SSTable, "repair toward quorum").
+
+**Working rule:** if two nodes should hold the same bytes, give them a **Merkle root** (or a product that already compares with one). Diffing with a full copy is a bandwidth incident.
+
+### Rate-Limit Algorithms
+
+API Design already placed the limiter: **where** it sits, **what it keys on**, and the `429`. This heading is **how the counter works**. Design a Rate Limiter (later) will put it on a whiteboard with a fleet.
+
+A rate limit is a **budget over time**: `N` requests per window, per key (user, IP, API token, route). The algorithm is how you **count** and what happens on a **burst**.
+
+```mermaid
+flowchart LR
+  req[Request]
+  lim[Limiter]
+  ok[Forward]
+  no[429 Retry-After]
+  req --> lim
+  lim -->|tokens left| ok
+  lim -->|empty| no
+```
+
+*Every limiter is this fork. The algorithm is only how "tokens left" is computed.*
+
+**Store.** One process can keep the bucket in memory ([Guava RateLimiter](https://github.com/google/guava), [Resilience4j RateLimiter](https://resilience4j.readme.io/docs/ratelimiter)). A fleet sharing a key needs a shared counter — almost always [Redis](https://redis.io/) / [Valkey](https://valkey.io/) / [Amazon ElastiCache](https://aws.amazon.com/elasticache/). The algorithm below still applies; [Redis](https://redis.io/) is the **memory**, not the policy.
+
+**Where products put it:** [nginx `limit_req`](https://nginx.org/en/docs/http/ngx_http_limit_req_module.html), [Envoy rate limit](https://www.envoyproxy.io/docs/envoy/latest/intro/arch_overview/other_features/global_rate_limiting), [Kong rate limiting](https://developer.konghq.com/plugins/rate-limiting/), [Cloudflare rate limiting rules](https://developers.cloudflare.com/waf/rate-limiting-rules/), [Amazon API Gateway throttling](https://docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-request-throttling.html), [AWS WAF](https://aws.amazon.com/waf/), [Traefik rate limit](https://doc.traefik.io/traefik/reference/routing-configuration/http/middlewares/ratelimit/). Edge / gateway is the default so the app never sees the flood. App-level is for **per-user business** quotas the edge cannot see.
+
+#### Token Bucket, Leaky Bucket, and Sliding Window
+
+Three counters. Same `429`. Different burst behavior. Draw the one you mean.
+
+**[Token bucket](https://en.wikipedia.org/wiki/Token_bucket).** Tokens drip in at rate `r`. The bucket holds at most `b` tokens. A request costs one token. **Burst** of size `b` is allowed, then you are paced at `r`. This is the default people mean by "rate limit with burst." [nginx `limit_req`](https://nginx.org/en/docs/http/ngx_http_limit_req_module.html) (leaky-shaped burst), [Amazon API Gateway](https://docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-request-throttling.html) burst + rate, [Guava](https://github.com/google/guava) `RateLimiter` — token-bucket family.
+
+```mermaid
+flowchart LR
+  drip[Tokens in at rate r] --> bucket["Bucket size b"]
+  req[Request] --> bucket
+  bucket -->|token| ok[Allow]
+  bucket -->|empty| no[Reject]
+```
+
+*Burst = bucket full. Steady = drip rate. Empty = 429. Simple to draw. Simple to explain.*
+
+**[Leaky bucket](https://en.wikipedia.org/wiki/Leaky_bucket).** Requests enter a queue; they **leave** at a constant rate. Overflow drops (or 429s). Output is **smooth** — no burst on the downstream. Use when the origin hates spikes (a frail legacy box). The queue **is** latency you added.
+
+```mermaid
+flowchart LR
+  in[Requests] --> q[Queue / bucket]
+  q -->|leak at rate r| out[Downstream]
+  q -->|full| drop[Drop / 429]
+```
+
+*The leak is the allowed rate. A burst sits in the queue or dies. Downstream sees a hose, not a flood.*
+
+**Sliding window.** Two flavors:
+
+| Flavor | How it counts | Burst behavior |
+| --- | --- | --- |
+| **Fixed window** | Count in `12:00–12:01`; reset | A burst at `:59` plus a burst at `:00` is `2N` — the classic cheat |
+| **Sliding window log** | Store timestamps; count last `T` seconds | Accurate; memory = one stamp per request |
+| **Sliding window counter** | Weight this window + previous | Cheap approximation of the log |
+
+```mermaid
+sequenceDiagram
+  participant C as Client
+  participant W as Window
+  Note over W: Fixed window resets at :00
+  C->>W: N requests at 12:00:59
+  C->>W: N requests at 12:01:00
+  Note over W: 2N landed — two windows
+```
+
+*Fixed window is easy in [Redis](https://redis.io/) (`INCR` + `EXPIRE`) and easy to cheat at the boundary. Sliding window closes the cheat. Token bucket already avoids it if you drip continuously.*
+
+**[GCRA](https://en.wikipedia.org/wiki/Generic_cell_rate_algorithm)** (generic cell rate) is the smoother math behind some "leaky" implementations ([Redis](https://redis.io/) Cell / some gateway limiters). On a sketch, saying **token bucket + burst `b` + rate `r`** is enough unless the interviewer is a telecom.
+
+**Pick in one sentence:**
+
+- **Need a burst, then pace** → token bucket (`b`, `r`).
+- **Downstream cannot take a burst** → leaky bucket (queue or drop).
+- **Need "N in the last T seconds" exactly** → sliding log; if memory hurts, sliding counter.
+
+**Working rule:** name **key**, **rate**, **burst**, and **algorithm**. `429` plus `Retry-After`. A fleet shares the counter in [Redis](https://redis.io/) (or the gateway's store). `INCR` per calendar minute is a fixed window — say so, or slide.
+
+### Summary: Algorithms and Data Structures for System Design
+
+These structures are **questions with cheap answers**, not a CS exam. **Placement:** [consistent hashing](https://en.wikipedia.org/wiki/Consistent_hashing) (ring / slots) so `N` can change — [Cassandra](https://cassandra.apache.org/) tokens, [Redis Cluster](https://redis.io/docs/latest/operate/oss_and_stack/management/scaling/), [Envoy](https://www.envoyproxy.io/) Maglev — never `% N`. **Maybe:** [Bloom](https://en.wikipedia.org/wiki/Bloom_filter) is definitely-no / maybe-yes ([RocksDB](https://rocksdb.org/), [Redis Bloom](https://redis.io/docs/latest/develop/data-types/probabilistic/bloom-filter/)); do not Bloom a debit. **About:** [HyperLogLog](https://en.wikipedia.org/wiki/HyperLogLog) for unique ([Redis `PFCOUNT`](https://redis.io/docs/latest/commands/pfcount/)), [Count-Min](https://en.wikipedia.org/wiki/Count%E2%80%93min_sketch) for hotness — sketches, not invoices. **Lookup:** [tries](https://en.wikipedia.org/wiki/Trie) for prefixes ([Elasticsearch](https://www.elastic.co/) suggesters); [geohash](https://en.wikipedia.org/wiki/Geohash) / [H3](https://h3geo.org/) / [S2](https://s2geometry.io/) / [Redis GEO](https://redis.io/docs/latest/commands/geoadd/) / [PostGIS](https://postgis.net/) for nearby, plus neighbors. **Disk:** [B-tree](https://en.wikipedia.org/wiki/B-tree) ([PostgreSQL](https://www.postgresql.org/), [InnoDB](https://dev.mysql.com/doc/refman/8.4/en/innodb-storage-engine.html)) vs [LSM](https://en.wikipedia.org/wiki/Log-structured_merge-tree) ([RocksDB](https://rocksdb.org/), [Cassandra](https://cassandra.apache.org/)) — writes vs reads vs compaction. **Agree:** [Merkle trees](https://en.wikipedia.org/wiki/Merkle_tree) so repair does not copy everything ([Cassandra repair](https://cassandra.apache.org/doc/latest/cassandra/operating/repair.html), [Git](https://git-scm.com/)). **Admit:** token bucket (burst), leaky (smooth), sliding window (last T seconds) in [nginx](https://nginx.org/), [Envoy](https://www.envoyproxy.io/), [Redis](https://redis.io/). Draw the shape in [Excalidraw](https://excalidraw.com/). Next is **Security and Authentication**.
