@@ -5283,6 +5283,152 @@ flowchart TB
 
 ---
 
+### Jump Hashing, Maglev, Rendezvous, and Bounded Loads <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Jump Hashing, Maglev, Rendezvous, and Bounded Loads <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  key[Key]
+  key --> jump[Jump]
+  key --> mag[Maglev table]
+  key --> hrw[Highest score]
+  key --> bound[Ring + load cap]
+  jump --> n1[Node]
+  mag --> n1
+  hrw --> n1
+  bound --> n1
+```
+
+*Same question as the ring. Four pictures. Pick one. Do not mix the names.*
+
+---
+
+### Jump Hashing, Maglev, Rendezvous, and Bounded Loads <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* Last heading was the ring. These four are cousins — same job, different math <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [Jump hash](https://arxiv.org/abs/1406.2294): no ring stored; compact `0..N-1` <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [Maglev](https://research.google/pubs/maglev-a-fast-and-reliable-software-network-load-balancer/): lookup table — [Envoy](https://www.envoyproxy.io/) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [HRW](https://en.wikipedia.org/wiki/Rendezvous_hashing): highest score wins; easy weights <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [Bounded loads](https://arxiv.org/abs/1608.01350): skip a node that is already too full <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+#### Jump Consistent Hash <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+#### Jump Consistent Hash <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  k["key alice"] --> h[one hash]
+  h --> j0["try 0"]
+  j0 --> j1["jump to 1"]
+  j1 --> j3["jump to 3"]
+  j3 --> stop["next jump is 6, N is 4 — stop"]
+  stop --> n3[Node 3]
+```
+
+*N = 4. Walk stops at 3. Grow to 5: only keys whose next jump is 4 move.*
+
+---
+
+#### Jump Consistent Hash <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* A function, not a ring you gossip <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Needs dense `0..N-1` — a hole sends traffic to a ghost <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [Jump hash paper](https://arxiv.org/abs/1406.2294); some [gRPC](https://grpc.io/) / custom partitioners <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Not [Cassandra](https://cassandra.apache.org/) tokens — those are a ring <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: gaps in node ids → Maglev, HRW, or a ring <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+#### Maglev Lookup Tables <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+#### Maglev Lookup Tables <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  req[Request hash] --> slot["table index 0..M-1"]
+  slot --> t["Lookup table"]
+  t --> b0[B0]
+  t --> b1[B1]
+  t --> b2[B2]
+```
+
+*Slot → backend. A drain reshuffles little. Connections stick.*
+
+---
+
+#### Maglev Lookup Tables <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* Table much larger than N backends; backends claim slots <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [Google Maglev](https://research.google/pubs/maglev-a-fast-and-reliable-software-network-load-balancer/) / [Google Cloud Load Balancing](https://cloud.google.com/load-balancing) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* The one you type: [Envoy](https://www.envoyproxy.io/) Maglev ([Istio](https://istio.io/) in front) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: a **proxy** picking a backend → Maglev or ring hash, not `ip_hash % N` <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+#### Rendezvous Hashing (HRW) <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+#### Rendezvous Hashing (HRW) <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  k[Key K]
+  k --> a["score(K, A) = 0.21"]
+  k --> b["score(K, B) = 0.94"]
+  k --> c["score(K, C) = 0.47"]
+  b --> win[Node B wins]
+```
+
+*Highest score wins. Add D: K moves only if D beats 0.94. About 1/N keys move.*
+
+---
+
+#### Rendezvous Hashing (HRW) <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* One sentence: highest random weight <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Weights: multiply the score (easier than extra vnodes) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Fine for tens or hundreds of nodes <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* A million nodes = a million scores — then Maglev or a ring <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: HRW is the cousin you can explain out loud <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+#### Consistent Hashing with Bounded Loads <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+#### Consistent Hashing with Bounded Loads <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  k[Hot key] --> a["A at 2.4× average — skip"]
+  a --> b["B at 0.8× — take it"]
+```
+
+*Ring still assigns. If the node is above (1+ε)× average, walk clockwise. Hot keys spill.*
+
+---
+
+#### Consistent Hashing with Bounded Loads <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* [Mirrokni et al.](https://arxiv.org/abs/1608.01350) — cap imbalance, extra movement <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [HAProxy](https://www.haproxy.org/) / some [Envoy](https://www.envoyproxy.io/) consistent-hash settings <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* One famous key still needs **sharding** — Caching already named hot keys <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Cousin of power of two choices later: do not pile onto the busiest box <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: many keys that cluster, not one celebrity counter <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
 ### Bloom Filters <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
 
 ---
@@ -5330,6 +5476,120 @@ flowchart TB
 
 ---
 
+### Cuckoo, Quotient, and XOR Filters <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Cuckoo, Quotient, and XOR Filters <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  q{Is X in the set?}
+  q -->|filter says no| skip[Skip the expensive path]
+  q -->|filter says maybe| real[Check the real store]
+```
+
+*Same fork as Bloom. The cousin is packing — and whether a delete is legal.*
+
+---
+
+### Cuckoo, Quotient, and XOR Filters <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* Still lie on yes. Must not lie on no if you skip a disk <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Still must not decide a debit <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [Cuckoo](https://en.wikipedia.org/wiki/Cuckoo_filter): deletes; stores a fingerprint <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [Quotient](https://en.wikipedia.org/wiki/Quotient_filter): cache-friendly runs; mergeable <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [XOR](https://arxiv.org/abs/1912.08258): smaller; build once, no cheap insert <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+#### Cuckoo Filters <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+#### Cuckoo Filters <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  x[Item X] --> b1["Bucket 1: fp=A9"]
+  x --> b2["Bucket 2: full"]
+  b2 --> kick["Kick victim to its other bucket"]
+  kick --> place[X sits in bucket 2]
+```
+
+*Two buckets. Kick if full. Lookup still checks two. Delete = remove the fingerprint.*
+
+---
+
+#### Cuckoo Filters <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* Table can fill — insert may fail; then grow it <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [Redis Cuckoo](https://redis.io/docs/latest/develop/data-types/probabilistic/cuckoo-filter/): `CF.ADD` / `CF.DEL` / `CF.EXISTS` <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [RocksDB](https://rocksdb.org/) default SSTable filter is still Bloom unless you change it <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: need **delete** on a maybe-set → cuckoo <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+#### Quotient Filters <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+#### Quotient Filters <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  h["hash(X) = quotient 12, remainder 7A"]
+  h --> slot["Slot 12's run"]
+  slot --> r1[4C]
+  slot --> r2[7A]
+  slot --> r3[B1]
+```
+
+*Remainder in a short run. Missing remainder → definitely not. Two filters can merge.*
+
+---
+
+#### Quotient Filters <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* Quotient = which slot; remainder = what you store <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Better locality than Bloom; deletes; mergeable <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [Counting quotient filter](https://arxiv.org/abs/1612.02235) in papers / LSM notes more than as a Redis command <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: if the product only offers Bloom or cuckoo, take that <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+#### XOR Filters <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+#### XOR Filters <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  x[Item X]
+  x --> a["A[i]"]
+  x --> b["B[j]"]
+  x --> c["C[k]"]
+  a --> xor["XOR == fingerprint?"]
+  b --> xor
+  c --> xor
+  xor -->|yes| maybe[Maybe]
+  xor -->|no| no[Definitely no]
+```
+
+*Three lookups, one XOR. Often smaller than Bloom. Construction is a batch.*
+
+---
+
+#### XOR Filters <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* Adding one key later means rebuild <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [FastFilter](https://github.com/FastFilter/xorfilter) is the usual library <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Fits **immutable** SSTables — a file you will not insert into again <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: frozen set → XOR; live adds/deletes → Bloom or cuckoo <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
 ### Count-Min Sketch and HyperLogLog <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
 
 ---
@@ -5360,6 +5620,175 @@ flowchart LR
 * Warehouses: [BigQuery `APPROX_COUNT_DISTINCT`](https://cloud.google.com/bigquery/docs/reference/standard-sql/approximate_aggregate_functions), [ClickHouse `uniqCombined`](https://clickhouse.com/docs/sql-reference/aggregate-functions/reference/uniqcombined), [Trino `approx_distinct`](https://trino.io/docs/current/functions/aggregate.html#approx_distinct) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
 * Do not bill from a sketch. Dashboards yes; invoices no <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
 * Working rule: if you cannot name the error bar, you wanted an exact counter <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### t-digest and Q-digest <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### t-digest and Q-digest <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  samples[Latency samples] --> sketch[Percentile sketch]
+  sketch --> p50["~p50"]
+  sketch --> p99["~p99"]
+  sketch --> p999["~p99.9"]
+```
+
+*HyperLogLog is unique. Count-Min is hot. These two store a distribution so you can ask p99.*
+
+---
+
+### t-digest and Q-digest <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  s["samples: 8ms, 9ms, 9ms, 12ms, 80ms, 90ms"]
+  s --> c1["centroid ~9ms ×3"]
+  s --> c2["centroid ~12ms ×1"]
+  s --> c3["centroid ~85ms ×2"]
+```
+
+*[t-digest](https://github.com/tdunning/t-digest): nearby values collapse. Tails keep more, smaller centroids. Mean still lies (~35ms); p99 sits near 90ms.*
+
+---
+
+### t-digest and Q-digest <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  root["0–100ms"]
+  root --> lo["0–50ms (many — keep split)"]
+  root --> hi["50–100ms (few — fold up)"]
+```
+
+*Q-digest: tree of ranges, fold infrequent nodes. t-digest spends extra budget on **tails** on purpose — better for an SLO at p99.*
+
+---
+
+### t-digest and Q-digest <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* [Redis t-digest](https://redis.io/docs/latest/develop/data-types/probabilistic/t-digest/) / [Elasticsearch percentiles](https://www.elastic.co/docs/reference/aggregations/search-aggregations-metrics-percentile-aggregation) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [Apache DataSketches](https://datasketches.apache.org/) in [Druid](https://druid.apache.org/) and warehouse jobs <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [Prometheus](https://prometheus.io/) histograms are **buckets you chose**, not a t-digest <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Do not SLO money from a digest <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: p50/p99 of a stream → t-digest; exact → samples or accepted buckets <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### MinHash, LSH, and SimHash <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### MinHash, LSH, and SimHash <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  docs[Documents] --> fp[Fingerprint]
+  fp --> cmp[Compare fingerprints]
+  cmp --> near[Near-dup / similar]
+  cmp --> far[Not similar]
+```
+
+*Bloom is exact membership. These ask how **similar**. Fingerprint first; read the body only for close pairs.*
+
+---
+
+### MinHash, LSH, and SimHash <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* Near-dup at web scale — pairwise comparison of every doc is the outage <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [MinHash](https://en.wikipedia.org/wiki/MinHash): Jaccard on shingles → a short signature <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [LSH](https://en.wikipedia.org/wiki/Locality-sensitive_hashing): similar items collide into buckets <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [SimHash](https://en.wikipedia.org/wiki/SimHash): one fingerprint, small Hamming distance <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Exact dup → cryptographic hash. Same meaning → embeddings later <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+#### MinHash <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+#### MinHash <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  d["Doc: the cat sat"]
+  d --> s1["shingle: the cat"]
+  d --> s2["shingle: cat sat"]
+  s1 --> h["min hash across shingles"]
+  s2 --> h
+  h --> sig["signature e.g. 18, 4, 91"]
+```
+
+*Two docs that share most shingles share most mins. Signature match 4/5 ≈ "about 80% similar."*
+
+---
+
+#### MinHash <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* [Apache Spark MinHashLSH](https://spark.apache.org/docs/latest/ml-features.html#minhash-for-jaccard-distance) for batch <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [Datasketch](https://github.com/ekzhu/datasketch) in glue pipelines <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: MinHash ≈ Jaccard on sets (shingles, tags, clicks) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+#### Locality-Sensitive Hashing <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+#### Locality-Sensitive Hashing <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  sig["signature 18,4,91,7,2,55"]
+  sig --> band1["band 18,4"]
+  sig --> band2["band 91,7"]
+  sig --> band3["band 2,55"]
+  band1 --> bkt["bucket 18,4"]
+  bkt --> cand[Candidates in that bucket]
+```
+
+*A normal hash destroys similarity. LSH collides similar items. Compare only inside buckets — not N².*
+
+---
+
+#### Locality-Sensitive Hashing <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* Split the signature into bands; each band hashes to a bucket <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [FAISS](https://faiss.ai/) / [Vespa](https://vespa.ai/) / [Milvus](https://milvus.io/) do vector LSH-or-graph — AI chapter owns embeddings <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [Spark BucketedRandomProjectionLSH](https://spark.apache.org/docs/latest/ml-features.html#locality-sensitive-hashing) is the Euclidean cousin <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: LSH is **how you find** pairs; MinHash / SimHash is **what** you bucket <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+#### SimHash <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+#### SimHash <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  tokens["tokens: cat, sat, mat"]
+  tokens --> vote["per-bit votes + / −"]
+  vote --> fp["64-bit fingerprint"]
+  fp --> ham{"Hamming vs stored fps"}
+  ham -->|"distance ≤ 3"| dup[Near-dup]
+  ham -->|"far"| new[Treat as new]
+```
+
+*A typo flips a few votes, not the whole fingerprint. Hamming 2 ≈ almost the same page.*
+
+---
+
+#### SimHash <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* Google's near-dup for the web — one integer to store <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Query "Hamming ≤ 3" (often with permutations so it is equality) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Crawlers (Design a Web Crawler later) still use this shape <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: exact dup → crypto hash; near-dup of text → SimHash or MinHash+LSH <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
 
 ---
 
@@ -5397,6 +5826,79 @@ flowchart TB
 * [PostgreSQL `pg_trgm`](https://www.postgresql.org/docs/current/pgtrgm.html): fuzzy and prefix without a trie box <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
 * Not full-text search. Ranking sits on top. Design Typeahead later <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
 * Working rule: still typing → prefix structure; a sentence → search <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Inverted Indexes and Roaring Bitmaps <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Inverted Indexes and Roaring Bitmaps <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* A trie completed a prefix. Search asks: which documents contain this term? <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Inverted index: term → posting list of doc ids <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Roaring: how those id lists stay small and fast to AND/OR <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Scanning every document is the outage <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+#### Inverted Indexes <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+#### Inverted Indexes <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  subgraph idx [Inverted index]
+    cat["cat → 1, 4, 9"]
+    sat["sat → 4, 9, 12"]
+  end
+  q["query: cat AND sat"] --> inter[Intersect]
+  cat --> inter
+  sat --> inter
+  inter --> hits["docs 4, 9"]
+```
+
+*You never opened docs 1 or 12. Phrase queries also need positions. Ranking sits on top.*
+
+---
+
+#### Inverted Indexes <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* [Apache Lucene](https://lucene.apache.org/) is the engine <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [Elasticsearch](https://www.elastic.co/) / [OpenSearch](https://opensearch.org/) / [Solr](https://solr.apache.org/) are Lucene-as-a-cluster <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [PostgreSQL tsvector](https://www.postgresql.org/docs/current/textsearch.html), [ClickHouse](https://clickhouse.com/), [Meilisearch](https://www.meilisearch.com/), [Typesense](https://typesense.org/) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* `LIKE '%cat%'` without an index is a table scan <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: contains this word → inverted, not a trie <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+#### Roaring Bitmaps <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+#### Roaring Bitmaps <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  ids["doc ids 1, 2, 3, 4, 1000, 1001, 80000"]
+  ids --> c0["chunk: run 1–4"]
+  ids --> c1["chunk: 1000, 1001 as array"]
+  ids --> c2["chunk: 80000 as array"]
+```
+
+*[Roaring](https://roaringbitmap.org/) picks per 16-bit chunk: run, array, or bitset. A naive 80,000-bit set wastes zeros.*
+
+---
+
+#### Roaring Bitmaps <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* AND/OR run container-wise — search, permissions, segments <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [RoaringBitmap](https://github.com/RoaringBitmap/RoaringBitmap); [Lucene](https://lucene.apache.org/) uses roaring for some doc-id sets <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [ClickHouse](https://clickhouse.com/), [Druid](https://druid.apache.org/), [Spark](https://spark.apache.org/), [Apache Pinot](https://pinot.apache.org/) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [Redis](https://redis.io/) bitmaps are plain bit strings — dense 0..N flags, not roaring <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: large id-set algebra → roaring or a product that already uses it <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
 
 ---
 
@@ -5444,6 +5946,115 @@ flowchart TB
 
 ---
 
+### R-Trees, kd-Trees, S2, and Hilbert Curves <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### R-Trees, kd-Trees, S2, and Hilbert Curves <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  pt[Points / polygons]
+  pt --> rtree[R-tree]
+  pt --> kd[kd-tree]
+  pt --> s2[S2 / Hilbert id]
+```
+
+*Geohash was prefix cells. This is geo beyond that string: boxes, axis splits, globe as integers.*
+
+---
+
+### R-Trees, kd-Trees, S2, and Hilbert Curves <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* Use when a geohash prefix plus eight neighbors is too crude <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Polygons, poles, "along this highway" <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* `WHERE lat BETWEEN` without an index is still a table scan <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* R-tree for boxes. kd-tree for points in a few dimensions. S2/Hilbert for a globe you shard as ids <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+#### R-Trees <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+#### R-Trees <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  root["world MBR"]
+  root --> a["MBR A — parks"]
+  root --> b["MBR B — downtown"]
+  q["query box"] -.->|misses A| a
+  q -->|hits B| b
+  b --> p1[shop 1]
+  b --> p2[shop 2]
+```
+
+*Minimum bounding rectangle per node. Query misses parks — never open A's children.*
+
+---
+
+#### R-Trees <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* [PostGIS](https://postgis.net/) GiST is an R-tree cousin <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [MySQL](https://dev.mysql.com/) spatial, [SQLite R*Tree](https://sqlite.org/rtree.html) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: polygons / intersects this region → R-tree. Points-only "near me" can stay geohash / [Redis GEO](https://redis.io/docs/latest/commands/geoadd/) / [H3](https://h3geo.org/) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+#### kd-Trees <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+#### kd-Trees <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  r["split x = 10"]
+  r --> left["x < 10 — split y = 5"]
+  r --> right["x ≥ 10 — split y = 8"]
+  q["query point (12, 7)"] --> right
+```
+
+*Alternate axes at the median. Unwind and skip any split farther than your current best.*
+
+---
+
+#### kd-Trees <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* 2D/3D nearest neighbor. Tens of dimensions → vector search later, not this <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Not a [PostgreSQL](https://www.postgresql.org/) default (that is B+/GiST). [Redis](https://redis.io/) GEO is not a kd-tree <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: a handful of numeric dimensions, in memory → kd-tree. Earth at city scale → geohash / [H3](https://h3geo.org/) / [S2](https://s2geometry.io/) / R-tree <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+#### S2 Geometry and Hilbert Curves <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+#### S2 Geometry and Hilbert Curves <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  ll[lat, lng] --> cube[Cube face]
+  cube --> hilbert[Hilbert cell id]
+  hilbert --> range["id range ≈ region"]
+  range --> scan[Scan that id range]
+```
+
+*[S2](https://s2geometry.io/) projects the globe onto a cube, then a [Hilbert curve](https://en.wikipedia.org/wiki/Hilbert_curve) on each face. Nearby cells → nearby 64-bit ids.*
+
+---
+
+#### S2 Geometry and Hilbert Curves <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* [MongoDB `2dsphere`](https://www.mongodb.com/docs/manual/geospatial-queries/) uses S2 <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [H3](https://h3geo.org/) is the hex rival — hex vs cube, pick one <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Hilbert numbers as shard keys when geohash strings felt messy <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: planet-scale cells → S2 or H3, not a homemade geohash. Polygons too → add [PostGIS](https://postgis.net/) / an R-tree <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
 ### LSM Trees vs B-Trees <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
 
 ---
@@ -5484,6 +6095,213 @@ flowchart TB
 * LSM cost you must budget: compaction CPU and disk <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
 * [RocksDB](https://rocksdb.org/), [Cassandra](https://cassandra.apache.org/), [HBase](https://hbase.apache.org/), [ScyllaDB](https://www.scylladb.com/), [Pebble](https://github.com/cockroachdb/pebble) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
 * Working rule: range reads / updates → B-tree; sustained writes → LSM <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Skip Lists and B+ Trees <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Skip Lists and B+ Trees <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  skip[Skip list in RAM]
+  bplus[B+ tree on disk]
+  skip --> zset["Redis sorted set"]
+  bplus --> sql["PostgreSQL / InnoDB index"]
+```
+
+*LSM vs B-tree picked the engine family. These two are ordered maps. Do not redraw that comparison.*
+
+---
+
+### Skip Lists and B+ Trees <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* Skip list: ordered set, cheap inserts, easy concurrency <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* B+ tree: all values in leaves, leaves linked for a range scan <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* A B-tree can keep values in internal nodes; a **B+** tree does not <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Say B+ if you mean the SQL index <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+#### Skip Lists <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+#### Skip Lists <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  subgraph L2 [Level 2]
+    h2[H] --> n50["50"] --> n90["90"]
+  end
+  subgraph L1 [Level 1]
+    h1[H] --> n20["20"] --> n50b["50"] --> n70["70"] --> n90b["90"]
+  end
+  subgraph L0 [Level 0 — every key]
+    h0[H] --> a["10"] --> b["20"] --> c["30"] --> d["50"] --> e["70"] --> f["90"]
+  end
+```
+
+*Find 70: race on the high lane, drop when you would overshoot. No tree rotation.*
+
+---
+
+#### Skip Lists <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* [Redis sorted sets](https://redis.io/docs/latest/develop/data-types/sorted-sets/): skip list + hash table <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* A huge zset is still one key — Caching's hot-key warning still applies <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [Lucene](https://lucene.apache.org/) skip lists inside posting lists so AND can jump <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: ordered members in memory → skip list / zset. On disk in SQL → B+ <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+#### B+ Trees <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+#### B+ Trees <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  root["root: 40"]
+  root --> l["20 | 30"]
+  root --> r["40 | 70 | 90"]
+  l --> leaf1["10, 20, 30 →"]
+  r --> leaf2["40, 50, 70 →"]
+  r --> leaf3["90, 95"]
+  leaf1 -.-> leaf2 -.-> leaf3
+```
+
+*Range 25..80: walk to the first leaf, then slide along the dotted links. You do not climb back to the root.*
+
+---
+
+#### B+ Trees <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* [PostgreSQL](https://www.postgresql.org/) B-tree indexes and [InnoDB](https://dev.mysql.com/doc/refman/8.4/en/innodb-storage-engine.html) clustered indexes are B+ trees <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* InnoDB's primary key **is** the table <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [SQLite](https://sqlite.org/), [WiredTiger](https://github.com/wiredtiger/wiredtiger) row stores — same family <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: point + range on disk → B+. Write firehose → LSM. In-memory ordered set → skip list <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Write-Ahead Logs, SSTables, and Compaction <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Write-Ahead Logs, SSTables, and Compaction <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  w[Write] --> wal[WAL append]
+  wal --> mem[Memtable]
+  mem --> sst[SSTable flush]
+  sst --> compact[Compaction]
+```
+
+*Crash between WAL and flush: replay the WAL. Compaction is housekeeping, not the user's write. Consensus stays in Distributed Systems.*
+
+---
+
+### Write-Ahead Logs, SSTables, and Compaction <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* Three moving parts inside the write path <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* B-trees have a WAL too; SSTables and compaction are the LSM half <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* A WAL is not a consensus log just because it is append-only <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Name how a write survives a crash, how a read finds it, why disk is busy at 3 a.m. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+#### Write-Ahead Logs <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+#### Write-Ahead Logs <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+sequenceDiagram
+  participant C as Client
+  participant L as WAL
+  participant M as Memtable / page
+  C->>L: append PUT user:9 = Ada
+  L-->>C: durable
+  C->>M: apply in memory
+  Note over L,M: crash here is fine — replay L
+```
+
+*The user's ACK is the log, not the SSTable. WAL disk at 100% is a write outage.*
+
+---
+
+#### Write-Ahead Logs <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* [PostgreSQL WAL](https://www.postgresql.org/docs/current/wal.html), [InnoDB redo](https://dev.mysql.com/doc/refman/8.4/en/innodb-redo-log.html), [SQLite WAL](https://sqlite.org/wal.html) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [RocksDB WAL](https://github.com/facebook/rocksdb/wiki/Write-Ahead-Log); [Kafka](https://kafka.apache.org/) as a distributed log <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [etcd](https://etcd.io/) / [Raft](https://raft.github.io/) also append — that log is majority agreement (last chapter) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: durable write → name the WAL and whether fsync is grouped. No log = a cache <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+#### SSTables <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+#### SSTables <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  get["GET user:9"]
+  get --> m[Memtable — miss]
+  get --> s2["SSTable 2 (newer) — Bloom maybe"]
+  s2 --> found["user:9 = Ada"]
+  get -.-> s1["SSTable 1 (older) — skipped"]
+```
+
+*Sorted, immutable, indexed file. New value = newer file. Old value sits until compaction.*
+
+---
+
+#### SSTables <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* From [Google Bigtable](https://static.googleusercontent.com/media/research.google.com/en//archive/bigtable-osdi06.pdf) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [LevelDB](https://github.com/google/leveldb), [RocksDB](https://rocksdb.org/), [Cassandra](https://cassandra.apache.org/), [HBase](https://hbase.apache.org/), [Pebble](https://github.com/cockroachdb/pebble) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Bloom on each file so a get does not open files that cannot hold the key <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: many SSTables is why a get needs Bloom + a merge iterator <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+#### Compaction Strategies <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+#### Compaction Strategies <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  subgraph stcs [Size-tiered]
+    a[small] --> m[merge similar sizes]
+    b[small] --> m
+  end
+  subgraph lcs [Leveled]
+    l0[L0] --> l1["L1 (non-overlapping)"]
+  end
+  subgraph twcs [Time-window]
+    t1[hour 1] --> drop[drop whole window]
+  end
+```
+
+*Size-tiered: write-friendly, reads may touch many files. Leveled: reads ~one file per level, write amp. Time-window: TTL drops a file.*
+
+---
+
+#### Compaction Strategies <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* [Cassandra compaction](https://cassandra.apache.org/doc/latest/cassandra/operating/compaction/index.html): STCS, LCS, TWCS, UCS <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [RocksDB](https://github.com/facebook/rocksdb/wiki/Compaction): leveled, universal, FIFO <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Budget write amp and read amp. Do not "turn compaction off" <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: name the strategy and the bill. Compaction storms are a capacity plan <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
 
 ---
 
@@ -5614,6 +6432,200 @@ sequenceDiagram
 
 ---
 
+### Power of Two Choices and the LRU Family <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Power of Two Choices and the LRU Family <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  new[New item] --> p2c[Pick 2, take the emptier]
+  full[Cache full] --> lru[Victim from LRU family]
+```
+
+*Hash was even and the box still melted — or the cache tanked after a scan. Two different questions.*
+
+---
+
+### Power of Two Choices and the LRU Family <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* Power of two: placing a **new** item (connection, replica, ball in a bin) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* LRU family: finite cache picking a victim <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Caching already named eviction policies; this heading is the picture <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Sticky keys still need a hash, not P2C <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+#### Power of Two Choices <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+#### Power of Two Choices <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  ball[New replica / connection]
+  ball --> a["Bin A load 8"]
+  ball --> b["Bin B load 3"]
+  b --> sit[Sit in B]
+```
+
+*Pick two bins at random, sit in the emptier. Looking at two is almost as good as looking at all.*
+
+---
+
+#### Power of Two Choices <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* Naive random: one bin gets a tall spike. Two choices: spike drops to log log n <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [Envoy least_request](https://www.envoyproxy.io/docs/envoy/latest/intro/arch_overview/upstream/load_balancing/load_balancers), [nginx least_conn](https://nginx.org/en/docs/http/ngx_http_upstream_module.html#least_conn), [HAProxy leastconn](https://www.haproxy.org/) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [Kubernetes](https://kubernetes.io/) scheduler sampling; join-the-shortest-queue <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Bounded-load hashing was the hash cousin; P2C is the random-two cousin <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: new work, no sticky key → pick two. Same key must return → hash <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+#### The LRU Family <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+#### The LRU Family <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  hit[HIT key] --> front[Move to front]
+  miss[MISS + full] --> tail[Evict tail]
+  scan[Scan of cold keys] --> front
+```
+
+*Plain LRU: a scan is a convoy of hits. The tail was your working set. It is gone.*
+
+---
+
+#### The LRU Family <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* LRU-K / LFU: recency + frequency. CLOCK / SLRU: second chance or probation <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [TinyLFU](https://arxiv.org/abs/1512.00727) / W-TinyLFU: a sketch **admits** only keys that look frequent <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [Caffeine](https://github.com/ben-manes/caffeine), [Guava Cache](https://github.com/google/guava), [Redis eviction](https://redis.io/docs/latest/develop/reference/eviction/), [Memcached](https://memcached.org/), [CacheLib](https://cachelib.org/) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [nginx](https://nginx.org/) proxy cache / [Varnish](https://varnish-cache.org/) — LRU-ish plus TTL <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: LRU is the default sentence. Scan or one-hit tail → SLRU / TinyLFU / LFU <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### CRDTs: Counters, Sets, and Last-Write-Wins <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### CRDTs: Counters, Sets, and Last-Write-Wins <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  a["Replica A: +1"] --> merge[Merge]
+  b["Replica B: +1"] --> merge
+  merge --> out["2 — both increments kept"]
+```
+
+*Distributed Systems named the merge rule. This heading is the datatype. Sketches approximate; CRDTs merge.*
+
+---
+
+### CRDTs: Counters, Sets, and Last-Write-Wins <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* Two replicas write the same key; you cannot take a lock <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* If lost updates are OK, say **LWW** — not "we use CRDTs" <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Catalog: [crdt.tech](https://crdt.tech/), [Shapiro et al.](https://inria.hal.science/inria-00555588/document) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [Redis Active-Active](https://redis.io/docs/latest/operate/rs/databases/active-active/), [Riak](https://riak.com/), [Automerge](https://automerge.org/), [Yjs](https://yjs.dev/) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Consensus (who is leader) stays in Distributed Systems <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+#### CRDT Counters <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+#### CRDT Counters <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  subgraph a [Replica A]
+    aA["A: 3"]
+    aB["B: 1"]
+  end
+  subgraph b [Replica B]
+    bA["A: 2"]
+    bB["B: 4"]
+  end
+  a --> m["max per slot: A:3, B:4"]
+  b --> m
+  m --> t["total 7"]
+```
+
+*G-Counter: increment only your slot. Merge = max per slot, then sum. A raced integer would lose an increment.*
+
+---
+
+#### CRDT Counters <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* Grow-only. Need decrement → PN-Counter (inc minus dec) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Likes, views, inventory-ish counts where a lost +1 is a bug <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Money still wants a ledger (Payment Systems later), not a mergeable integer <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: active-active count → G/PN-Counter, not `SET count = 1` on both sides <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+#### CRDT Sets <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+#### CRDT Sets <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  a["A: add apple#t1"] --> merge[Merge]
+  b["B: add apple#t2, remove apple#t1"] --> merge
+  merge --> out["apple#t2 still in"]
+```
+
+*OR-Set: each add has a tag. Remove deletes tags you have seen. An unseen add survives.*
+
+---
+
+#### CRDT Sets <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* G-Set: add-only, merge is union. Cannot remove <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Need remove → OR-Set (or LWW-element-set if you accept timestamp ties) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Do not merge two JSON arrays with "unique concat" and call it a CRDT <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: say the type — G-Set, OR-Set — not "the set CRDTs" <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+#### Last-Write-Wins Registers <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+#### Last-Write-Wins Registers <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  a["A: Ada @ T=10"] --> m[Merge]
+  b["B: Bea @ T=12"] --> m
+  m --> w["Bea @ T=12"]
+```
+
+*Higher timestamp wins. Ada's name is gone on purpose. A jumped wall clock picks the wrong winner.*
+
+---
+
+#### Last-Write-Wins Registers <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* LWW is a CRDT because merge is deterministic — and how you lose the other value <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Enough for profile fields and config flags <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Not enough for two increments, two cart adds, two paragraph edits — use counter / set / [Automerge](https://automerge.org/) / [Yjs](https://yjs.dev/) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [Azure Cosmos DB](https://azure.microsoft.com/products/cosmos-db) conflict policies include LWW <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: say LWW if losing the other write is OK. "We will CRDT it" without a type is a logo <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
 ### Summary: Algorithms and Data Structures for System Design <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
 
 ---
@@ -5621,19 +6633,21 @@ sequenceDiagram
 ### Summary: Algorithms and Data Structures for System Design <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
 
 * Placement: [consistent hashing](https://en.wikipedia.org/wiki/Consistent_hashing) — never `% N` <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
-* Maybe: [Bloom](https://en.wikipedia.org/wiki/Bloom_filter) is definitely-no / maybe-yes — do not Bloom a debit <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
-* About: [HyperLogLog](https://en.wikipedia.org/wiki/HyperLogLog) unique, [Count-Min](https://en.wikipedia.org/wiki/Count%E2%80%93min_sketch) hot — not invoices <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
-* Lookup: tries for prefixes; geohash / [H3](https://h3geo.org/) / [S2](https://s2geometry.io/) for nearby plus neighbors <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
-* Disk: B-tree ([PostgreSQL](https://www.postgresql.org/)) vs LSM ([RocksDB](https://rocksdb.org/), [Cassandra](https://cassandra.apache.org/)) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Cousins: [jump](https://arxiv.org/abs/1406.2294) / [Maglev](https://research.google/pubs/maglev-a-fast-and-reliable-software-network-load-balancer/) / [HRW](https://en.wikipedia.org/wiki/Rendezvous_hashing) / bounded loads — pick one <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Maybe: [Bloom](https://en.wikipedia.org/wiki/Bloom_filter); deletes → cuckoo / quotient / XOR — do not Bloom a debit <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* About: [HyperLogLog](https://en.wikipedia.org/wiki/HyperLogLog) unique, [Count-Min](https://en.wikipedia.org/wiki/Count%E2%80%93min_sketch) hot, [t-digest](https://github.com/tdunning/t-digest) p99 — not invoices <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Similar: [MinHash](https://en.wikipedia.org/wiki/MinHash) / [LSH](https://en.wikipedia.org/wiki/Locality-sensitive_hashing) / [SimHash](https://en.wikipedia.org/wiki/SimHash) for near-dup <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
 
 ---
 
 ### Summary: Algorithms and Data Structures for System Design <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
 
-* Agree: [Merkle trees](https://en.wikipedia.org/wiki/Merkle_tree) so repair does not copy everything <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
-* Admit: token bucket (burst), leaky (smooth), sliding window (last T seconds) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
-* Draw the shape in [Excalidraw](https://excalidraw.com/) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
-* Next: Security and Authentication <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Lookup: tries; inverted index + [roaring](https://roaringbitmap.org/); geohash / [H3](https://h3geo.org/) / [S2](https://s2geometry.io/) / R-tree / kd-tree <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Disk: B-tree / B+ vs LSM; skip lists in RAM; WAL then SSTables then compaction <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Agree: [Merkle trees](https://en.wikipedia.org/wiki/Merkle_tree). Admit: token / leaky / sliding window <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Place / evict: power of two choices; LRU family ([Caffeine](https://github.com/ben-manes/caffeine) TinyLFU) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Merge: [CRDT](https://crdt.tech/) counters, OR-sets, LWW — not sketches <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Draw the shape in [Excalidraw](https://excalidraw.com/). Next: Security and Authentication <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
         </textarea>
 
       </section>
