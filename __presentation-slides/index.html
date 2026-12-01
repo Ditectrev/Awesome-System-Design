@@ -5140,6 +5140,500 @@ flowchart LR
 * Multi-DC: witness or passive; geo-Raft if you pay RTT; merge rule if active-active <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
 * Draw the partition in [Excalidraw](https://excalidraw.com/) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
 * Next: Algorithms and Data Structures for System Design <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+## Algorithms and Data Structures for System Design <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+## Algorithms and Data Structures for System Design <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  q[Question on the sketch]
+  s[Structure]
+  p[Product]
+  q --> s --> p
+```
+
+*Question first. Structure second. Product last. "We use Redis" without a structure is a logo.*
+
+---
+
+## Algorithms and Data Structures for System Design <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* Last chapter was physics: clocks, majorities, partitions <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* This chapter is the **shapes** that keep those systems cheap <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Draw the structure in [Excalidraw](https://excalidraw.com/) first <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Name a product only when the shape is the reason <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Not a CS exam. You will not implement [Raft](https://raft.github.io/) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Next: Security and Authentication <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Which Algorithms Show Up in System Design <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Which Algorithms Show Up in System Design <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  subgraph place [Placement]
+    ch[Consistent hashing]
+  end
+  subgraph maybe [Maybe / about]
+    bf[Bloom filter]
+    sketch[CMS / HyperLogLog]
+  end
+  subgraph lookup [Lookup]
+    trie[Trie]
+    geo[Geohash / quadtree]
+  end
+  subgraph store [On disk]
+    lsm[LSM vs B-tree]
+    merkle[Merkle tree]
+  end
+  subgraph gate [Admission]
+    rl[Rate-limit buckets]
+  end
+```
+
+*Five jobs. Learn the question, not the paper.*
+
+---
+
+### Which Algorithms Show Up in System Design <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* Where does this key live? → [consistent hashing](https://en.wikipedia.org/wiki/Consistent_hashing) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Have I probably seen this? → [Bloom filter](https://en.wikipedia.org/wiki/Bloom_filter) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* How unique / how hot? → [HyperLogLog](https://en.wikipedia.org/wiki/HyperLogLog) / [Count-Min](https://en.wikipedia.org/wiki/Count%E2%80%93min_sketch) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* What completes this prefix? → [trie](https://en.wikipedia.org/wiki/Trie) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* What is near this point? → [geohash](https://en.wikipedia.org/wiki/Geohash) / quadtree <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Which Algorithms Show Up in System Design <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* Write-heavy store? → [LSM](https://en.wikipedia.org/wiki/Log-structured_merge-tree) vs [B-tree](https://en.wikipedia.org/wiki/B-tree) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Are two replicas the same? → [Merkle tree](https://en.wikipedia.org/wiki/Merkle_tree) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* How fast may they call? → token / leaky / sliding window <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Sketches approximate; CRDTs merge — do not mix the words <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: write the question, then the structure, then one product <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Consistent Hashing <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Consistent Hashing <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  subgraph modulo [Modulo N]
+    k1[key] --> h1["hash % 4"]
+    h1 --> n0[N0]
+  end
+  subgraph modulo2 [N becomes 5]
+    k2[key] --> h2["hash % 5"]
+    h2 --> nX[maybe a different node]
+  end
+```
+
+*`% N` is a different function every time N changes. Most keys jump. Fleet-wide cache miss.*
+
+---
+
+### Consistent Hashing <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  subgraph ring [Hash ring]
+    direction LR
+    a[Node A]
+    b[Node B]
+    c[Node C]
+    a --> b --> c --> a
+  end
+  k[Key K] -.->|clockwise| b
+```
+
+*Key lives on the first node clockwise. Add a node: only the arc behind it moves. About 1/N keys, not all.*
+
+---
+
+### Consistent Hashing <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* Virtual nodes: one machine, many ring positions — balance and spread failure <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Next R clockwise nodes hold copies — placement, not quorum <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Cousins: [jump hash](https://arxiv.org/abs/1406.2294), [rendezvous](https://en.wikipedia.org/wiki/Rendezvous_hashing), [Maglev](https://research.google/pubs/maglev-a-fast-and-reliable-software-network-load-balancer/) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Pick one. Do not mix the names on one sketch <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Consistent Hashing <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* [Apache Cassandra](https://cassandra.apache.org/) tokens / [Dynamo](https://www.allthingsdistributed.com/files/amazon-dynamo-sosp2007.pdf) ring <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [Redis Cluster](https://redis.io/docs/latest/operate/oss_and_stack/management/scaling/) / [Valkey Cluster](https://valkey.io/): 16384 slots, controlled migrate <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [Memcached](https://memcached.org/) clients: [Ketama](https://github.com/RJ/ketama), [twemproxy](https://github.com/twitter/twemproxy), [mcrouter](https://github.com/facebook/mcrouter) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [HAProxy](https://www.haproxy.org/) hash / [nginx](https://nginx.org/) `hash … consistent` / [Envoy](https://www.envoyproxy.io/) Maglev or ring <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: if N can change, do not `% N` <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Bloom Filters <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Bloom Filters <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  item[Item X]
+  h1["hash 1"]
+  h2["hash 2"]
+  h3["hash 3"]
+  bits["Bit array"]
+  item --> h1 --> bits
+  item --> h2 --> bits
+  item --> h3 --> bits
+```
+
+*Insert turns k bits on. Lookup checks the same k bits.*
+
+---
+
+### Bloom Filters <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  q{All k bits set?}
+  q -->|no| miss[Definitely absent — skip the expensive path]
+  q -->|yes| maybe[Maybe present — check the real store]
+```
+
+*The win is the **no**. A maybe still pays the real lookup. Wrong yes is OK; wrong no is not.*
+
+---
+
+### Bloom Filters <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* No false negatives on a standard Bloom (unless you delete) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Size the lie: pick a false-positive rate you can say (often ~1%) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [RocksDB](https://rocksdb.org/) / [Cassandra](https://cassandra.apache.org/) / [Bigtable](https://cloud.google.com/bigtable): skip SSTables that cannot hold the key <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [Redis Bloom](https://redis.io/docs/latest/develop/data-types/probabilistic/bloom-filter/): fleet-shared "have we seen this?" <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [Guava](https://github.com/google/guava): one process — not a fleet after a restart <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Deletes need counting Bloom or a [cuckoo filter](https://en.wikipedia.org/wiki/Cuckoo_filter) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: skip work. Never treat maybe-yes as proof <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Count-Min Sketch and HyperLogLog <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Count-Min Sketch and HyperLogLog <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  subgraph hll [HyperLogLog]
+    stream1[user ids] --> hllBox["tiny registers"]
+    hllBox --> uniq["~unique count"]
+  end
+  subgraph cms [Count-Min]
+    stream2[events] --> grid["small counters"]
+    grid --> freq["~count for key K"]
+  end
+```
+
+*HyperLogLog: how unique. Count-Min: how hot. Neither remembers the list.*
+
+---
+
+### Count-Min Sketch and HyperLogLog <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* Unique (cardinality) → [HyperLogLog](https://en.wikipedia.org/wiki/HyperLogLog) — a few percent off <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Frequency / heavy hitters → [Count-Min](https://en.wikipedia.org/wiki/Count%E2%80%93min_sketch) — may over-count <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [Redis `PFCOUNT`](https://redis.io/docs/latest/commands/pfcount/) / [Redis CMS](https://redis.io/docs/latest/develop/data-types/probabilistic/count-min-sketch/) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Warehouses: [BigQuery `APPROX_COUNT_DISTINCT`](https://cloud.google.com/bigquery/docs/reference/standard-sql/approximate_aggregate_functions), [ClickHouse `uniqCombined`](https://clickhouse.com/docs/sql-reference/aggregate-functions/reference/uniqcombined), [Trino `approx_distinct`](https://trino.io/docs/current/functions/aggregate.html#approx_distinct) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Do not bill from a sketch. Dashboards yes; invoices no <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: if you cannot name the error bar, you wanted an exact counter <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Tries and Prefix Indexes <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Tries and Prefix Indexes <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  root(( ))
+  c[c]
+  ca[a]
+  cat[t]
+  car[r]
+  co[o]
+  root --> c
+  c --> ca
+  c --> co
+  ca --> cat
+  ca --> car
+```
+
+*Type `ca` — you are at that node. Completions are the subtree. You did not scan every word.*
+
+---
+
+### Tries and Prefix Indexes <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* Query is "what starts with this prefix?" — typeahead, path routing <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Radix / Patricia: compress single-child chains <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [Elasticsearch](https://www.elastic.co/) [completion](https://www.elastic.co/docs/reference/elasticsearch/rest-apis/search-suggesters) / [search-as-you-type](https://www.elastic.co/docs/reference/elasticsearch/mapping-reference/search-as-you-type) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [Redis Query Engine](https://redis.io/docs/latest/develop/ai/search-and-query/) or a sorted set for small dictionaries <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [PostgreSQL `pg_trgm`](https://www.postgresql.org/docs/current/pgtrgm.html): fuzzy and prefix without a trie box <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Not full-text search. Ranking sits on top. Design Typeahead later <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: still typing → prefix structure; a sentence → search <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Geohashes and Quadtrees <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Geohashes and Quadtrees <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  ll[lat, lng] --> gh["geohash string"]
+  gh --> cell[One cell]
+  cell --> n[Neighbors]
+  n --> scan[Scan those few cells]
+```
+
+*Prefix = area. Always include neighbors. A point on a cell edge otherwise misses.*
+
+---
+
+### Geohashes and Quadtrees <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  world[World]
+  world --> q1[NW]
+  world --> q2[NE]
+  world --> q3[SW]
+  world --> q4[SE]
+```
+
+*If the search circle does not touch SW, skip that whole quadrant. That is the win.*
+
+---
+
+### Geohashes and Quadtrees <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* [H3](https://h3geo.org/) hex grid and [S2](https://s2geometry.io/) spherical cells at city-or-planet scale <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [Redis GEO](https://redis.io/docs/latest/commands/geoadd/): nearby **right now**, with a TTL — not the trip record <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [PostGIS](https://postgis.net/), [MongoDB 2dsphere](https://www.mongodb.com/docs/manual/geospatial-queries/), [Elasticsearch geo_point](https://www.elastic.co/docs/reference/elasticsearch/mapping-reference/geo-point) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* `WHERE lat BETWEEN` without an index is a table scan <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Design Uber / Design Yelp later pick among these <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: nearby = cell prefix plus neighbors, or a real geo index <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### LSM Trees vs B-Trees <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### LSM Trees vs B-Trees <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  subgraph btree [B-tree]
+    w1[Write] --> page[Find page, update in place]
+    r1[Read] --> page
+  end
+```
+
+*B-tree: the value lives on a page. [PostgreSQL](https://www.postgresql.org/) and [InnoDB](https://dev.mysql.com/doc/refman/8.4/en/innodb-storage-engine.html) are this family.*
+
+---
+
+### LSM Trees vs B-Trees <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  w[Write] --> mem[Memtable in RAM]
+  mem -->|full| s1[SSTable — immutable]
+  s1 --> compact[Compaction merges]
+  r[Read] --> mem
+  r --> s1
+```
+
+*LSM: write to memory, flush a file, never update that file. Compaction rewrites in the background.*
+
+---
+
+### LSM Trees vs B-Trees <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* B-tree: cheap point/range reads, in-place updates <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* LSM: write firehose; reads check several files; Bloom skips the rest <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* LSM cost you must budget: compaction CPU and disk <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [RocksDB](https://rocksdb.org/), [Cassandra](https://cassandra.apache.org/), [HBase](https://hbase.apache.org/), [ScyllaDB](https://www.scylladb.com/), [Pebble](https://github.com/cockroachdb/pebble) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: range reads / updates → B-tree; sustained writes → LSM <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Merkle Trees <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Merkle Trees <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  root[Root hash]
+  l[Hash L]
+  r[Hash R]
+  a[Hash A]
+  b[Hash B]
+  c[Hash C]
+  d[Hash D]
+  root --> l
+  root --> r
+  l --> a
+  l --> b
+  r --> c
+  r --> d
+```
+
+*If Hash B differs, walk only that branch. Never send A, C, or D.*
+
+---
+
+### Merkle Trees <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* Roots match → copies match. Differ → walk mismatched branches <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [Cassandra repair](https://cassandra.apache.org/doc/latest/cassandra/operating/repair.html) / Dynamo-style anti-entropy <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [Git](https://git-scm.com/) object graph: fetch does not resend files you have <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [Certificate Transparency](https://certificate.transparency.dev/): a signed root proves inclusion <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Detects difference (and tampering with signatures). Not encryption. Not a CRDT <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: two copies should agree → give them a Merkle root <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Rate-Limit Algorithms <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Rate-Limit Algorithms <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  req[Request]
+  lim[Limiter]
+  ok[Forward]
+  no[429 Retry-After]
+  req --> lim
+  lim -->|tokens left| ok
+  lim -->|empty| no
+```
+
+*API Design placed the limiter. This heading is how "tokens left" is computed.*
+
+---
+
+### Rate-Limit Algorithms <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* Budget: N requests per window, per key (user, IP, token, route) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* One process: in memory ([Guava](https://github.com/google/guava), [Resilience4j](https://resilience4j.readme.io/docs/ratelimiter)) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* A fleet: shared counter in [Redis](https://redis.io/) / [Valkey](https://valkey.io/) / [ElastiCache](https://aws.amazon.com/elasticache/) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Edge default: [nginx `limit_req`](https://nginx.org/en/docs/http/ngx_http_limit_req_module.html), [Envoy](https://www.envoyproxy.io/docs/envoy/latest/intro/arch_overview/other_features/global_rate_limiting), [Kong](https://developer.konghq.com/plugins/rate-limiting/), [Cloudflare](https://developers.cloudflare.com/waf/rate-limiting-rules/) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Also [API Gateway throttling](https://docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-request-throttling.html), [AWS WAF](https://aws.amazon.com/waf/), [Traefik](https://doc.traefik.io/traefik/reference/routing-configuration/http/middlewares/ratelimit/) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Design a Rate Limiter later puts this on a fleet whiteboard <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+#### Token Bucket, Leaky Bucket, and Sliding Window <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+#### Token Bucket, Leaky Bucket, and Sliding Window <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  drip[Tokens in at rate r] --> bucket["Bucket size b"]
+  req[Request] --> bucket
+  bucket -->|token| ok[Allow]
+  bucket -->|empty| no[Reject]
+```
+
+*Token bucket: burst = bucket full. Steady = drip. Empty = 429. The usual default.*
+
+---
+
+#### Token Bucket, Leaky Bucket, and Sliding Window <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  in[Requests] --> q[Queue / bucket]
+  q -->|leak at rate r| out[Downstream]
+  q -->|full| drop[Drop / 429]
+```
+
+*Leaky bucket: downstream sees a hose, not a flood. The queue is latency you added.*
+
+---
+
+#### Token Bucket, Leaky Bucket, and Sliding Window <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+sequenceDiagram
+  participant C as Client
+  participant W as Window
+  Note over W: Fixed window resets at :00
+  C->>W: N requests at 12:00:59
+  C->>W: N requests at 12:01:00
+  Note over W: 2N landed — two windows
+```
+
+*Fixed window is easy (`INCR` + `EXPIRE`) and easy to cheat at the boundary. Sliding window closes the cheat.*
+
+---
+
+#### Token Bucket, Leaky Bucket, and Sliding Window <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* Need a burst, then pace → token bucket (`b`, `r`) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Downstream cannot take a burst → leaky bucket <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* "N in the last T seconds" exactly → sliding log; memory hurts → sliding counter <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [GCRA](https://en.wikipedia.org/wiki/Generic_cell_rate_algorithm) is smoother math — say token bucket unless they ask <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: name key, rate, burst, algorithm, and `Retry-After` <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Summary: Algorithms and Data Structures for System Design <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Summary: Algorithms and Data Structures for System Design <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* Placement: [consistent hashing](https://en.wikipedia.org/wiki/Consistent_hashing) — never `% N` <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Maybe: [Bloom](https://en.wikipedia.org/wiki/Bloom_filter) is definitely-no / maybe-yes — do not Bloom a debit <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* About: [HyperLogLog](https://en.wikipedia.org/wiki/HyperLogLog) unique, [Count-Min](https://en.wikipedia.org/wiki/Count%E2%80%93min_sketch) hot — not invoices <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Lookup: tries for prefixes; geohash / [H3](https://h3geo.org/) / [S2](https://s2geometry.io/) for nearby plus neighbors <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Disk: B-tree ([PostgreSQL](https://www.postgresql.org/)) vs LSM ([RocksDB](https://rocksdb.org/), [Cassandra](https://cassandra.apache.org/)) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Summary: Algorithms and Data Structures for System Design <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* Agree: [Merkle trees](https://en.wikipedia.org/wiki/Merkle_tree) so repair does not copy everything <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Admit: token bucket (burst), leaky (smooth), sliding window (last T seconds) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Draw the shape in [Excalidraw](https://excalidraw.com/) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Next: Security and Authentication <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
         </textarea>
 
       </section>
