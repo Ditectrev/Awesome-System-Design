@@ -333,14 +333,49 @@ We are so thankful for every contribution, which makes sure we can deliver top-n
 - [Algorithms and Data Structures for System Design](#algorithms-and-data-structures-for-system-design)
   - [Which Algorithms Show Up in System Design](#which-algorithms-show-up-in-system-design)
   - [Consistent Hashing](#consistent-hashing)
+  - [Jump Hashing, Maglev, Rendezvous, and Bounded Loads](#jump-hashing-maglev-rendezvous-and-bounded-loads)
+    - [Jump Consistent Hash](#jump-consistent-hash)
+    - [Maglev Lookup Tables](#maglev-lookup-tables)
+    - [Rendezvous Hashing (HRW)](#rendezvous-hashing-hrw)
+    - [Consistent Hashing with Bounded Loads](#consistent-hashing-with-bounded-loads)
   - [Bloom Filters](#bloom-filters)
+  - [Cuckoo, Quotient, and XOR Filters](#cuckoo-quotient-and-xor-filters)
+    - [Cuckoo Filters](#cuckoo-filters)
+    - [Quotient Filters](#quotient-filters)
+    - [XOR Filters](#xor-filters)
   - [Count-Min Sketch and HyperLogLog](#count-min-sketch-and-hyperloglog)
+  - [t-digest and Q-digest](#t-digest-and-q-digest)
+  - [MinHash, LSH, and SimHash](#minhash-lsh-and-simhash)
+    - [MinHash](#minhash)
+    - [Locality-Sensitive Hashing](#locality-sensitive-hashing)
+    - [SimHash](#simhash)
   - [Tries and Prefix Indexes](#tries-and-prefix-indexes)
+  - [Inverted Indexes and Roaring Bitmaps](#inverted-indexes-and-roaring-bitmaps)
+    - [Inverted Indexes](#inverted-indexes)
+    - [Roaring Bitmaps](#roaring-bitmaps)
   - [Geohashes and Quadtrees](#geohashes-and-quadtrees)
+  - [R-Trees, kd-Trees, S2, and Hilbert Curves](#r-trees-kd-trees-s2-and-hilbert-curves)
+    - [R-Trees](#r-trees)
+    - [kd-Trees](#kd-trees)
+    - [S2 Geometry and Hilbert Curves](#s2-geometry-and-hilbert-curves)
   - [LSM Trees vs B-Trees](#lsm-trees-vs-b-trees)
+  - [Skip Lists and B+ Trees](#skip-lists-and-b-trees)
+    - [Skip Lists](#skip-lists)
+    - [B+ Trees](#b-trees)
+  - [Write-Ahead Logs, SSTables, and Compaction](#write-ahead-logs-sstables-and-compaction)
+    - [Write-Ahead Logs](#write-ahead-logs)
+    - [SSTables](#sstables)
+    - [Compaction Strategies](#compaction-strategies)
   - [Merkle Trees](#merkle-trees)
   - [Rate-Limit Algorithms](#rate-limit-algorithms)
     - [Token Bucket, Leaky Bucket, and Sliding Window](#token-bucket-leaky-bucket-and-sliding-window)
+  - [Power of Two Choices and the LRU Family](#power-of-two-choices-and-the-lru-family)
+    - [Power of Two Choices](#power-of-two-choices)
+    - [The LRU Family](#the-lru-family)
+  - [CRDTs: Counters, Sets, and Last-Write-Wins](#crdts-counters-sets-and-last-write-wins)
+    - [CRDT Counters](#crdt-counters)
+    - [CRDT Sets](#crdt-sets)
+    - [Last-Write-Wins Registers](#last-write-wins-registers)
   - [Summary: Algorithms and Data Structures for System Design](#summary-algorithms-and-data-structures-for-system-design)
 - [Security and Authentication](#security-and-authentication)
   - [What Security Must Make Obvious](#what-security-must-make-obvious)
@@ -5464,6 +5499,16 @@ A handful of structures cover almost every design in this book. Learn the **ques
 | Writes are the firehose; reads can wait? | [LSM tree](https://en.wikipedia.org/wiki/Log-structured_merge-tree) vs [B-tree](https://en.wikipedia.org/wiki/B-tree) | [Cassandra](https://cassandra.apache.org/) vs [PostgreSQL](https://www.postgresql.org/) |
 | Are these two replicas the same without sending everything? | [Merkle tree](https://en.wikipedia.org/wiki/Merkle_tree) | Repair, [Git](https://git-scm.com/) |
 | How fast may this client call? | Token / leaky / sliding window | Gateways, [nginx](https://nginx.org/), [Redis](https://redis.io/) |
+| Which node, without a ring — or without melting one vnode? | Jump / [Maglev](https://research.google/pubs/maglev-a-fast-and-reliable-software-network-load-balancer/) / [HRW](https://en.wikipedia.org/wiki/Rendezvous_hashing) / bounded loads | Proxies, even placement |
+| Need deletes in a Bloom-shaped filter? | [Cuckoo](https://en.wikipedia.org/wiki/Cuckoo_filter) / quotient / XOR | Membership with a different packing |
+| What is p99 of this stream? | [t-digest](https://github.com/tdunning/t-digest) / Q-digest | Latency histograms, metrics |
+| Are these items similar / near-dups? | [MinHash](https://en.wikipedia.org/wiki/MinHash) / [LSH](https://en.wikipedia.org/wiki/Locality-sensitive_hashing) / [SimHash](https://en.wikipedia.org/wiki/SimHash) | Dedup, crawlers |
+| Which documents contain this term? | Inverted index / [roaring bitmaps](https://roaringbitmap.org/) | Search, id-set algebra |
+| Ordered map — memory vs SQL leaf pages? | Skip list / [B+ tree](https://en.wikipedia.org/wiki/B%2B_tree) | [Redis](https://redis.io/) zsets, SQL indexes |
+| How does a write land on disk? | WAL / SSTables / compaction | LSM internals, crash recovery |
+| Nearby, but not a geohash prefix? | [R-tree](https://en.wikipedia.org/wiki/R-tree) / [kd-tree](https://en.wikipedia.org/wiki/K-d_tree) / [S2](https://s2geometry.io/) / Hilbert | Polygons, globe cells |
+| Where does the next replica sit / which cache key dies? | Power of two choices / LRU family | Load placement, eviction |
+| How do concurrent writes merge without a leader? | [CRDT](https://crdt.tech/) counters, sets, LWW | Active-active, collaborative state |
 
 ```mermaid
 flowchart TB
@@ -5487,9 +5532,9 @@ flowchart TB
   end
 ```
 
-*Five jobs. If the question is not on this list, you probably want an index, a queue, or a cache — earlier chapters — not a new algorithm.*
+*Five jobs to start. The extra rows in the table — jump/Maglev/HRW, Bloom cousins, percentile sketches, similarity, inverted indexes, skip lists/B+, WAL/SSTables, R-trees/S2, power of two / LRU, CRDTs — are the rest of this chapter. If the question is still not on the list, you probably want an index, a queue, or a cache — earlier chapters — not a new algorithm.*
 
-**What this chapter is not:** not Big-O theatre. Not "implement a Bloom filter on the whiteboard unless they ask." Not CRDTs (Distributed Systems already named those; sketches **approximate**, CRDTs **merge**).
+**What this chapter is not:** not Big-O theatre. Not "implement a Bloom filter on the whiteboard unless they ask." Sketches **approximate**; [CRDTs](https://crdt.tech/) **merge** — Distributed Systems named the merge **rule**; this chapter names the **type**. Consensus ([Raft](https://raft.github.io/), [Paxos](https://lamport.azurewebsites.net/pubs/paxos-simple.pdf), two-phase commit) stays in Databases / Distributed Systems.
 
 **Working rule:** write the **question** on the sketch, then the structure, then one product. If you cannot name the question, you are decorating.
 
@@ -5542,6 +5587,8 @@ flowchart TB
 | [Rendezvous (HRW)](https://en.wikipedia.org/wiki/Rendezvous_hashing) | Highest random weight; easy weighted nodes | Some CDNs and caches |
 | [Maglev](https://research.google/pubs/maglev-a-fast-and-reliable-software-network-load-balancer/) | Lookup table, very even, backend changes reshuffle little | [Envoy](https://www.envoyproxy.io/) Maglev; Google's [Maglev](https://research.google/pubs/maglev-a-fast-and-reliable-software-network-load-balancer/) load balancer |
 
+The next heading walks jump, Maglev, HRW, and bounded loads so you pick **one** on purpose. This heading stays the **ring**.
+
 **[Redis Cluster](https://redis.io/docs/latest/operate/oss_and_stack/management/scaling/)** ([Valkey Cluster](https://valkey.io/) is the same idea)
 
 - **Primary function:** 16384 **hash slots**. A key hashes to a slot; slots belong to nodes. Moving a slot is a **controlled** migrate, not a surprise `% N`.
@@ -5551,6 +5598,110 @@ flowchart TB
 **[HAProxy](https://www.haproxy.org/)** `balance hash` / **[nginx](https://nginx.org/)** `hash … consistent` / **[Envoy](https://www.envoyproxy.io/)** Maglev or ring hash — same job on the **request** path: stick a user to a backend without reshuffling the fleet on a deploy. Networking already named the balancer; this is the hash it should use instead of `ip_hash % N`.
 
 **Working rule:** if `N` can change, **do not** `% N`. Draw a ring (or slots). Name who **moves keys** when a node dies — the client, the proxy, or the cluster protocol.
+
+### Jump Hashing, Maglev, Rendezvous, and Bounded Loads
+
+The last heading was the **ring**. These four solve the **same job** — "which node owns this key?" — with different math. Pick **one**. Do not draw a ring and then say Maglev.
+
+**You use these when** the ring's vnodes feel heavy, you need a **lookup table** (load balancer), weights are easier as a score than as extra dots, or one node on the ring is **overfull** while its neighbor is idle.
+
+| Algorithm | Picture | Best when |
+| --- | --- | --- |
+| [Jump consistent hash](https://arxiv.org/abs/1406.2294) | Walk `0..N-1` with one hash; no ring stored | Compact node ids, lots of keys, tiny memory |
+| [Maglev](https://research.google/pubs/maglev-a-fast-and-reliable-software-network-load-balancer/) | A big table of backend slots | Software L4; [Envoy](https://www.envoyproxy.io/) Maglev |
+| [Rendezvous (HRW)](https://en.wikipedia.org/wiki/Rendezvous_hashing) | Highest score wins | Weighted nodes; easy to explain |
+| [Consistent hashing with bounded loads](https://arxiv.org/abs/1608.01350) | Ring, but skip a node that is too full | Hot keys that would melt one vnode |
+
+```mermaid
+flowchart LR
+  key[Key]
+  key --> jump[Jump]
+  key --> mag[Maglev table]
+  key --> hrw[Highest score]
+  key --> bound[Ring + load cap]
+  jump --> n1[Node]
+  mag --> n1
+  hrw --> n1
+  bound --> n1
+```
+
+*Same question. Four pictures. Name the picture you drew.*
+
+#### Jump Consistent Hash
+
+**Walkthrough.** Nodes are numbered `0..N-1` (no gaps). You do **not** store a ring. You hash the key once, then "jump" forward through bucket numbers until the next jump would land past `N`. That last legal bucket owns the key.
+
+```mermaid
+flowchart LR
+  k["key alice"] --> h[one hash]
+  h --> j0["try 0"]
+  j0 --> j1["jump to 1"]
+  j1 --> j3["jump to 3"]
+  j3 --> stop["next jump is 6, N is 4 — stop"]
+  stop --> n3[Node 3]
+```
+
+*N = 4. The walk stops at 3. Grow to N = 5: only keys whose **next** jump is 4 move. Everyone else stays. That is the consistent-hash promise without vnodes.*
+
+**Cost:** needs a dense `0..N-1`. A hole (node 2 died, you still say N = 4) sends traffic to a ghost. Compact the id space, or do not use jump.
+
+**Where it shows up:** some custom partitioners, [gRPC](https://grpc.io/) discussion of jump, Google's [jump hash paper](https://arxiv.org/abs/1406.2294). Not [Apache Cassandra](https://cassandra.apache.org/) tokens (those are a ring).
+
+**Working rule:** jump hash is a **function**, not a data structure you gossip. If node ids have gaps, pick Maglev, HRW, or a ring.
+
+#### Maglev Lookup Tables
+
+**Walkthrough.** Build a table of size `M` (often thousands of slots, much larger than `N` backends). Each backend claims slots with its own permutation until the table is full. A request hashes to a **slot**, then to that backend. Backends with more assigned slots take more traffic.
+
+```mermaid
+flowchart TB
+  req[Request hash] --> slot["table index 0..M-1"]
+  slot --> t["Lookup table"]
+  t --> b0[B0]
+  t --> b1[B1]
+  t --> b2[B2]
+```
+
+*Slot 0→B1, slot 1→B0, slot 2→B1, … A new backend claims some slots; most slots keep their owner. Connections stick.*
+
+**Why load balancers love it:** O(1) lookup, very even, a backend drain reshuffles **little**. [Google Maglev](https://research.google/pubs/maglev-a-fast-and-reliable-software-network-load-balancer/) was the L4 balancer; [Google Cloud Load Balancing](https://cloud.google.com/load-balancing) still tells that story. **[Envoy](https://www.envoyproxy.io/)** Maglev (and [Istio](https://istio.io/) in front of it) is the one you will type. [HAProxy](https://www.haproxy.org/) and [nginx](https://nginx.org/) have consistent-hash modes; Maglev is the Envoy-shaped name.
+
+**Working rule:** if the box is a **proxy** picking a backend, Maglev (or ring hash) beats `ip_hash % N`. If the box is [Cassandra](https://cassandra.apache.org/), you already have tokens — do not Maglev on top.
+
+#### Rendezvous Hashing (HRW)
+
+**Walkthrough.** For key `K` and each node, compute `score(K, node)`. The **highest** score wins. That is the whole algorithm. Highest Random Weight (HRW) is the same name.
+
+```mermaid
+flowchart LR
+  k[Key K]
+  k --> a["score(K, A) = 0.21"]
+  k --> b["score(K, B) = 0.94"]
+  k --> c["score(K, C) = 0.47"]
+  b --> win[Node B wins]
+```
+
+*B scored highest. Add node D: compute one more score. K moves to D **only if** D beats 0.94. Remove B: K goes to whoever was second (C). About 1/N keys move.*
+
+**Weights:** multiply the score by a node weight (or hash a weighted number of times). Easier than "this box gets 40 vnodes." Some CDNs and cache proxies use HRW for that reason.
+
+**Working rule:** HRW is the cousin you can **explain in one sentence**. Fine for tens or hundreds of nodes. A million nodes means a million scores per lookup — then you wanted a table (Maglev) or a ring.
+
+#### Consistent Hashing with Bounded Loads
+
+**Walkthrough.** The ring still assigns a key to the first clockwise node. If that node is already above `(1 + ε) × average load`, walk clockwise to the next one that is not. Hot keys **spill** instead of melting one vnode.
+
+```mermaid
+flowchart LR
+  k[Hot key] --> a["A at 2.4× average — skip"]
+  a --> b["B at 0.8× — take it"]
+```
+
+*ε is the slack you allow (often 0.1–0.5). A is overloaded, so the key does not land there even if the ring says A. B takes the spill. You traded a little extra movement for a cap on imbalance.*
+
+The [Mirrokni et al. paper](https://arxiv.org/abs/1608.01350) is the usual cite. [HAProxy](https://www.haproxy.org/) and some [Envoy](https://www.envoyproxy.io/) consistent-hash settings expose a load bound; [Google Cloud Load Balancing](https://cloud.google.com/load-balancing) Maglev is even without this walk, but the **idea** (do not give the hottest key to the busiest box) is the same job as power of two choices later in this chapter.
+
+**Working rule:** if one key is famous, a perfect hash still piles it on one node — **shard the key** (Caching already named hot keys). Bounded load is for **many** keys that happen to cluster, not for one celebrity counter.
 
 ### Bloom Filters
 
@@ -5595,9 +5746,90 @@ flowchart TB
 
 **[Guava](https://github.com/google/guava) `BloomFilter`** — in-process, one JVM. Fine for a local "did I already handle this batch." Not a fleet structure unless every node has the same bits (they will not, after a restart).
 
-**Counting Bloom / [cuckoo filter](https://en.wikipedia.org/wiki/Cuckoo_filter):** you needed **deletes**. A plain Bloom cannot turn bits off safely. Say the variant, or do not delete.
+**Counting Bloom / [cuckoo filter](https://en.wikipedia.org/wiki/Cuckoo_filter):** you needed **deletes**. A plain Bloom cannot turn bits off safely. Say the variant, or do not delete. The next heading walks cuckoo, quotient, and XOR so you do not treat them as Bloom with extra adjectives.
 
 **Working rule:** Bloom answers **definitely no / maybe yes**. Use it to **skip work**. Never use a maybe-yes as proof the thing exists.
+
+### Cuckoo, Quotient, and XOR Filters
+
+Bloom's heading was **definitely no / maybe yes** with a bit array you cannot safely delete from. These three are **Bloom cousins**: same job (membership), different layout. You pick them when you need **deletes**, a tighter false-positive curve, or a filter you can **resize** less painfully.
+
+They still **lie on yes**. They still **must not lie on no** if you use them to skip a disk. They still **must not** decide a debit.
+
+```mermaid
+flowchart TB
+  q{Is X in the set?}
+  q -->|filter says no| skip[Skip the expensive path]
+  q -->|filter says maybe| real[Check the real store]
+```
+
+*Same fork as Bloom. The cousin you pick is how bits are packed, and whether a delete is legal.*
+
+| Filter | Extra vs Bloom | Pain |
+| --- | --- | --- |
+| [Cuckoo filter](https://en.wikipedia.org/wiki/Cuckoo_filter) | Deletes; stores a **fingerprint** per item | Table can fill; insert may fail |
+| [Quotient filter](https://en.wikipedia.org/wiki/Quotient_filter) | Cache-friendly runs; mergeable; deletes | More moving parts than Bloom |
+| [XOR filter](https://arxiv.org/abs/1912.08258) | Smaller than Bloom at the same error rate | Static: build once, no cheap insert/delete |
+
+#### Cuckoo Filters
+
+**Walkthrough.** Each item hashes to **two** buckets. You store a short fingerprint in one of them. If both buckets are full, you **kick** an existing fingerprint to its alternate bucket (cuckoo hashing). Lookup checks those two buckets for the fingerprint.
+
+```mermaid
+flowchart LR
+  x[Item X] --> b1["Bucket 1: fp=A9"]
+  x --> b2["Bucket 2: full"]
+  b2 --> kick["Kick victim to its other bucket"]
+  kick --> place[X sits in bucket 2]
+```
+
+*X wanted bucket 2. It was full, so a victim moves. Lookup for X still only checks two buckets. Delete = remove that fingerprint — Bloom cannot do this.*
+
+**[Redis](https://redis.io/) [Cuckoo](https://redis.io/docs/latest/develop/data-types/probabilistic/cuckoo-filter/)** (`CF.ADD` / `CF.DEL` / `CF.EXISTS`) is the fleet-shared version. [RocksDB](https://rocksdb.org/) can use a cuckoo-style table in some builds; the default SSTable filter is still Bloom unless you change it.
+
+**Working rule:** need **delete** on a maybe-set → cuckoo. If inserts start failing, the table is too tight — grow it, or you wanted a real set.
+
+#### Quotient Filters
+
+**Walkthrough.** Hash the item, split the hash into a **quotient** (which slot) and a **remainder** (what you store). Remainders that collided on the quotient sit in a small **run** of adjacent slots, with a few extra bits that mark "run starts here." Lookup walks that short run, not the whole table.
+
+```mermaid
+flowchart TB
+  h["hash(X) = quotient 12, remainder 7A"]
+  h --> slot["Slot 12's run"]
+  slot --> r1[4C]
+  slot --> r2[7A]
+  slot --> r3[B1]
+```
+
+*X belongs in the run at slot 12. Remainder 7A is there → maybe. Remainder missing → definitely not. Adjacent runs stay cache-friendly; two quotient filters can **merge** without exploding into a new Bloom.*
+
+You will meet the name in papers and in [counting quotient filter (CQF)](https://arxiv.org/abs/1612.02235) write-ups more often than as a Redis command. LSM engines and some sketch libraries use it when they want Bloom's job with **better locality** and deletes.
+
+**Working rule:** quotient is the cousin you name when the filter must **merge** or stay cache-hot. If the product only offers Bloom or cuckoo, take that — do not hand-roll a quotient filter on a whiteboard unless they ask.
+
+#### XOR Filters
+
+**Walkthrough.** Build three arrays. Each item hashes to **one cell in each array**. You solve for cell values so that `A[h1] XOR B[h2] XOR C[h3]` equals the item's fingerprint. Lookup recomputes that XOR. If it matches, maybe; if not, definitely no.
+
+```mermaid
+flowchart LR
+  x[Item X]
+  x --> a["A[i]"]
+  x --> b["B[j]"]
+  x --> c["C[k]"]
+  a --> xor["XOR == fingerprint?"]
+  b --> xor
+  c --> xor
+  xor -->|yes| maybe[Maybe]
+  xor -->|no| no[Definitely no]
+```
+
+*No bit-OR soup. Three lookups, one XOR. At the same false-positive rate this is often **smaller** than Bloom. The catch: construction is a batch. Adding one key later means rebuild.*
+
+[FastFilter](https://github.com/FastFilter/xorfilter) is the usual library name. Some stores swap XOR (or ribbon) filters in for Bloom on **immutable** SSTables — a file you will never insert into again.
+
+**Working rule:** XOR (or ribbon) for a **frozen** set you will only query. Live set with adds and deletes → Bloom or cuckoo. Still never a debit.
 
 ### Count-Min Sketch and HyperLogLog
 
@@ -5610,7 +5842,7 @@ Two different questions:
 | How many **unique** values? (cardinality) | [HyperLogLog](https://en.wikipedia.org/wiki/HyperLogLog) | A few percent off the true distinct count |
 | How many times did I see **this** key? (frequency) | [Count-Min sketch](https://en.wikipedia.org/wiki/Count%E2%80%93min_sketch) | Overestimate possible; underestimate almost not |
 
-They are **sketches**: tiny summaries. They are not CRDTs (last chapter). They do not merge concurrent writes into a correct set. They **approximate**.
+They are **sketches**: tiny summaries. They are not CRDTs (later in this chapter). They do not merge concurrent writes into a correct set. They **approximate**.
 
 ```mermaid
 flowchart LR
@@ -5633,6 +5865,127 @@ flowchart LR
 **Do not bill from a sketch.** A 2% error on "unique visitors" on a dashboard is fine. A 2% error on invoices is not. Exact unique for money is a set, a [HyperLogLog](https://en.wikipedia.org/wiki/HyperLogLog) is a dashboard.
 
 **Working rule:** **unique** → HyperLogLog. **hotness** → Count-Min. Exact → store the keys. If you cannot name the error bar, you wanted a counter in [Redis](https://redis.io/) or a table in [PostgreSQL](https://www.postgresql.org/).
+
+### t-digest and Q-digest
+
+Count-Min told you **how hot** a key is. HyperLogLog told you **how unique**. Neither told you **p99**. Large-Scale Systems already asked you to SLO the tail. These two sketches store a **distribution** in a few kilobytes so you can ask "what latency is p99?" without keeping every sample.
+
+**You use these when** the stream is huge, the question is a **percentile or histogram**, and a small error bar is fine.
+
+```mermaid
+flowchart LR
+  samples[Latency samples] --> sketch[Percentile sketch]
+  sketch --> p50["~p50"]
+  sketch --> p99["~p99"]
+  sketch --> p999["~p99.9"]
+```
+
+*You do not store the list. You store a compressed picture of the list. Query the picture.*
+
+**[t-digest](https://github.com/tdunning/t-digest)** (Ted Dunning) keeps a list of **centroids** — clusters of nearby values, each with a mean and a count. Low and high ranks (the tails) keep **more**, smaller centroids, so p99 is sharper than the middle. New samples merge into a neighbor centroid; when a centroid gets too heavy for its rank, it splits.
+
+```mermaid
+flowchart TB
+  s["samples: 8ms, 9ms, 9ms, 12ms, 80ms, 90ms"]
+  s --> c1["centroid ~9ms ×3"]
+  s --> c2["centroid ~12ms ×1"]
+  s --> c3["centroid ~85ms ×2"]
+```
+
+*Walkthrough: six latencies. The three 8–9ms values collapse to one centroid. The two slow ones stay more separated because they sit in the tail. Asking p99 walks the ordered centroids by weight — it will land near 90ms, not at the mean (~35ms). The mean still lies.*
+
+**[Redis](https://redis.io/) [t-digest](https://redis.io/docs/latest/develop/data-types/probabilistic/t-digest/)** (`TDIGEST.ADD` / `TDIGEST.QUANTILE`) is the in-memory one. **[Elasticsearch](https://www.elastic.co/) [percentiles](https://www.elastic.co/docs/reference/aggregations/search-aggregations-metrics-percentile-aggregation)** default to t-digest. [Apache DataSketches](https://datasketches.apache.org/) ships quantile sketches you will see in [Apache Druid](https://druid.apache.org/) and warehouse jobs. [Prometheus](https://prometheus.io/) histograms are **buckets you chose**, not a t-digest — if the interesting latency sits between two buckets, you lied to yourself; native histograms tighten that, still not t-digest.
+
+**Q-digest** is the older cousin: a binary tree over the **value range**. Each node is a bucket of a range. You compress by folding **infrequent** nodes into their parent, and you keep more detail where counts are high. Same query (quantile), different picture (tree of ranges, not a list of centroids). You will meet it in papers and in some stream-processing notes more than as a Redis type.
+
+```mermaid
+flowchart TB
+  root["0–100ms"]
+  root --> lo["0–50ms (many — keep split)"]
+  root --> hi["50–100ms (few — fold up)"]
+  lo --> a["0–25"]
+  lo --> b["25–50"]
+```
+
+*If almost every sample is under 50ms, the tree keeps splitting the left. The right stays coarse. Q-digest spends budget where the mass is; t-digest spends extra budget on the **tails** on purpose. For an SLO at p99, t-digest is the name to say.*
+
+**Do not SLO money from a digest.** A 1% error on p99 latency is a dashboard. A 1% error on a billing percentile is an invoice fight.
+
+**Working rule:** **p50/p99 of a stream** → t-digest (or the product's percentile sketch). **Need exact** → keep samples or use fixed histograms you accept. [Prometheus](https://prometheus.io/) buckets are a contract you drew **before** the incident; t-digest adapts after.
+
+### MinHash, LSH, and SimHash
+
+Bloom asked "have I **seen this exact** item?" These ask "**how similar** are these two items?" and "have I seen a **near**-duplicate?" Exact match is a hash set. Near-dup at web scale is a fingerprint you can compare without reading the bodies.
+
+**You use these when** the job is dedup, clustering, or "find similar" and pairwise comparison of every document is the outage.
+
+```mermaid
+flowchart LR
+  docs[Documents] --> fp[Fingerprint]
+  fp --> cmp[Compare fingerprints]
+  cmp --> near[Near-dup / similar]
+  cmp --> far[Not similar]
+```
+
+*Fingerprint first. Compare cheap. Read the body only for the pairs that look close.*
+
+#### MinHash
+
+**Walkthrough.** Break a document into **shingles** (overlapping k-grams of words or bytes). Hash each shingle. The **minimum** hash is a MinHash. Repeat with several hash functions (or several "seeds") to get a **signature** — a short vector. Jaccard similarity of the shingle sets ≈ the fraction of signature slots that match.
+
+```mermaid
+flowchart TB
+  d["Doc: the cat sat"]
+  d --> s1["shingle: the cat"]
+  d --> s2["shingle: cat sat"]
+  s1 --> h["min hash across shingles"]
+  s2 --> h
+  h --> sig["signature e.g. 18, 4, 91"]
+```
+
+*Two docs that share most shingles share most mins. Signature match 4/5 ≈ "about 80% similar." You never stored the shingles.*
+
+**[Apache Spark](https://spark.apache.org/) MinHash** ([`MinHashLSH`](https://spark.apache.org/docs/latest/ml-features.html#minhash-for-jaccard-distance)) is the batch job. [Elasticsearch](https://www.elastic.co/) and [OpenSearch](https://opensearch.org/) expose text similarity; the structure underneath is still "fingerprint, then search." [Datasketch](https://github.com/ekzhu/datasketch) is the Python library you will see in glue code — link it when the job is a pipeline, not a database.
+
+**Working rule:** MinHash ≈ **Jaccard on sets** (shingles, tags, clicked items). If the question is "same meaning," you wanted embeddings (AI and ML Systems later), not MinHash.
+
+#### Locality-Sensitive Hashing
+
+**Walkthrough.** A normal hash **destroys** similarity: one extra space and the hash is unrelated. [LSH](https://en.wikipedia.org/wiki/Locality-sensitive_hashing) is a family of hashes that **collide more often when items are similar**. You split a MinHash signature into **bands**. Each band hashes to a bucket. Similar docs share a band → they land in the same bucket → you only compare pairs inside buckets.
+
+```mermaid
+flowchart LR
+  sig["signature 18,4,91,7,2,55"]
+  sig --> band1["band 18,4"]
+  sig --> band2["band 91,7"]
+  sig --> band3["band 2,55"]
+  band1 --> bkt["bucket 18,4"]
+  bkt --> cand[Candidates in that bucket]
+```
+
+*Doc A and Doc B both have band `18,4` → they are candidates. Doc C never shared a band → you never compared it. That is the win: sub-quadratic near-dup.*
+
+**[FAISS](https://faiss.ai/)** (and [Vespa](https://vespa.ai/), [Pinecone](https://www.pinecone.io/), [Milvus](https://milvus.io/)) do LSH-or-graph **vector** search — AI and ML Systems owns embeddings. Here LSH is the **classic** band trick on MinHash / random projections. [Apache Spark `BucketedRandomProjectionLSH`](https://spark.apache.org/docs/latest/ml-features.html#locality-sensitive-hashing) is the Euclidean cousin.
+
+**Working rule:** LSH is **how you find** the similar pairs without N². MinHash / SimHash / a projection is **what** you bucket. Name both.
+
+#### SimHash
+
+**Walkthrough.** [SimHash](https://en.wikipedia.org/wiki/SimHash) (Google's near-dup for the web) makes **one** fingerprint, often 64 bits. Each feature (token, shingle) votes +1 or −1 on each bit according to its hash. The sign of each bit is the fingerprint. Similar docs → similar votes → **small Hamming distance**. You then query "all fingerprints within Hamming 3" (often with a few permutations so it is an equality lookup).
+
+```mermaid
+flowchart TB
+  tokens["tokens: cat, sat, mat"]
+  tokens --> vote["per-bit votes + / −"]
+  vote --> fp["64-bit fingerprint 0110…"]
+  fp --> ham{"Hamming vs stored fps"}
+  ham -->|"distance ≤ 3"| dup[Near-dup]
+  ham -->|"far"| new[Treat as new]
+```
+
+*A typo flips a few votes, not the whole fingerprint. Hamming 2 is "almost the same page." Hamming 30 is a different page. Google's [SimHash near-dup paper](https://static.googleusercontent.com/media/research.google.com/en//pubs/archive/33026.pdf) is the usual cite; crawlers (Design a Web Crawler later) still use this shape.*
+
+**Working rule:** **exact** dup → cryptographic hash (or a Bloom). **Near** dup of text → SimHash or MinHash+LSH. SimHash is one integer to store; MinHash is a vector. Pick one and say the distance.
 
 ### Tries and Prefix Indexes
 
@@ -5674,6 +6027,52 @@ Design Typeahead (later) will spend a heading on ranking and edge cache. This he
 
 **Working rule:** if the user is still typing, draw a **prefix** structure (or a product that already is one). If they typed a sentence, you wanted search, not a trie.
 
+### Inverted Indexes and Roaring Bitmaps
+
+A trie completed a **prefix**. Search asks the other question: **which documents contain this term?** Scanning every document is the outage. The inverted index is the structure; roaring bitmaps are how the posting lists stay small and fast to AND/OR.
+
+**You use these when** the product is search, a filter over many ids, or "documents matching these tags."
+
+#### Inverted Indexes
+
+**Walkthrough.** For each term, store the list of document ids that contain it (a **posting list**), often with positions if you need phrases. A query `cat AND sat` **intersects** two lists. `cat OR sat` **unions** them.
+
+```mermaid
+flowchart LR
+  subgraph idx [Inverted index]
+    cat["cat → 1, 4, 9"]
+    sat["sat → 4, 9, 12"]
+  end
+  q["query: cat AND sat"] --> inter[Intersect]
+  cat --> inter
+  sat --> inter
+  inter --> hits["docs 4, 9"]
+```
+
+*You never opened docs 1 or 12. Phrase "cat sat" also needs positions: in doc 4, `cat` at 3 and `sat` at 4 — adjacent, a hit. Ranking (BM25, learning-to-rank) sits **on top** of these lists. Design a Search Engine later spends a heading on crawl and rank; this heading is the map from term to ids.*
+
+**What people run:** [Apache Lucene](https://lucene.apache.org/) is the engine. [Elasticsearch](https://www.elastic.co/) and [OpenSearch](https://opensearch.org/) are Lucene-as-a-cluster. [Apache Solr](https://solr.apache.org/) is the other Lucene sibling. Warehouses ([ClickHouse](https://clickhouse.com/) inverted indexes, [PostgreSQL](https://www.postgresql.org/) [`tsvector`](https://www.postgresql.org/docs/current/textsearch.html), [Meilisearch](https://www.meilisearch.com/), [Typesense](https://typesense.org/)) are the same picture at different scales.
+
+**Working rule:** full-text or tag filters at scale → **inverted** (or a product that is one). `LIKE '%cat%'` on [PostgreSQL](https://www.postgresql.org/) without an index is a table scan. A trie is still the wrong picture for "contains this word."
+
+#### Roaring Bitmaps
+
+**Walkthrough.** A posting list of integers can be a sorted array, a bitset, or a run of ranges. [Roaring](https://roaringbitmap.org/) **picks per 16-bit chunk**: sparse → array of ints, dense → bitset, long consecutive runs → a run container. AND/OR/ANDNOT run **container-wise** and stay in registers.
+
+```mermaid
+flowchart TB
+  ids["doc ids 1, 2, 3, 4, 1000, 1001, 80000"]
+  ids --> c0["chunk 0: run 1–4"]
+  ids --> c1["chunk 0 also: 1000, 1001 as array"]
+  ids --> c2["chunk 1: 80000 as array"]
+```
+
+*Walkthrough: seven ids. 1–4 become a **run** (cheap). 1000 and 1001 stay a tiny **array**. 80000 lives in another chunk. A naive 80,000-bit bitset would waste a forest of zeros. Intersecting with another list only mixes the chunks that exist in both.*
+
+[RoaringBitmap](https://github.com/RoaringBitmap/RoaringBitmap) is the library. [Apache Lucene](https://lucene.apache.org/) uses roaring for some doc-id sets. [ClickHouse](https://clickhouse.com/), [Apache Druid](https://druid.apache.org/), [Apache Spark](https://spark.apache.org/), and [Apache Pinot](https://pinot.apache.org/) are the analytics cousins. [Redis](https://redis.io/) bitmaps are **plain** bit strings — fine for a dense 0..N flag, not a roaring replacement.
+
+**Working rule:** if you AND/OR **large id sets** (search, permissions, "users in these segments"), roaring or a product that already uses it. A giant in-memory `Set<Long>` is the sketch you draw before the heap dump.
+
 ### Geohashes and Quadtrees
 
 **You use this when** the query is "what is near this point?" and a table scan of every lat/lng will not survive.
@@ -5690,7 +6089,7 @@ flowchart TB
 
 *Prefix = area. Always include neighbors. A single cell is a square on a sphere's messy projection — edges lie.*
 
-A **quadtree** splits a rectangle into four, recursively, until a cell is small enough or holds few enough points. Same idea: prune whole quadrants that cannot contain "nearby." [k-d trees](https://en.wikipedia.org/wiki/K-d_tree) split on alternating axes; same job in 2D.
+A **quadtree** splits a rectangle into four, recursively, until a cell is small enough or holds few enough points. Same idea: prune whole quadrants that cannot contain "nearby." [k-d trees](https://en.wikipedia.org/wiki/K-d_tree) split on alternating axes; same job in 2D. R-trees, kd-trees, [S2](https://s2geometry.io/), and Hilbert curves get their own heading after this one — this heading stays prefix cells and quadtrees.
 
 ```mermaid
 flowchart TB
@@ -5716,6 +6115,79 @@ flowchart TB
 **[PostGIS](https://postgis.net/)**, **[MongoDB geospatial](https://www.mongodb.com/docs/manual/geospatial-queries/)** (`2dsphere`), **[Elasticsearch geo_point](https://www.elastic.co/docs/reference/elasticsearch/mapping-reference/geo-point)** — indexes you query with a radius or bounding box. Design Uber and Design Yelp (later) pick among these; this heading is **why** `WHERE lat BETWEEN …` without an index is not a geo design.
 
 **Working rule:** nearby is a **cell prefix plus neighbors**, or a real geo index. Bounding-box SQL without [PostGIS](https://postgis.net/) / `2dsphere` / [H3](https://h3geo.org/) is a table scan waiting for a launch city.
+
+### R-Trees, kd-Trees, S2, and Hilbert Curves
+
+**Geohashes and Quadtrees** already did **prefix cells** and four-way splits. This heading is geo **beyond** that string: bounding boxes, binary space partitions, and spherical cells you can sort as integers. Use it when a geohash prefix plus eight neighbors is too crude (polygons, earth-scale, "along this highway").
+
+**You use these when** the query is nearby, intersects a shape, or must be **correct at the poles** — and a `WHERE lat BETWEEN` without an index is still a table scan.
+
+```mermaid
+flowchart LR
+  pt[Points / polygons]
+  pt --> rtree[R-tree]
+  pt --> kd[kd-tree]
+  pt --> s2[S2 / Hilbert id]
+```
+
+*Three pictures. R-tree for boxes and polygons. kd-tree for points in a few dimensions. S2/Hilbert for a globe you want to shard as integers.*
+
+#### R-Trees
+
+**Walkthrough.** Each node stores a **minimum bounding rectangle** (MBR) that covers its children. A search box tests **overlap**: if your query rectangle misses a node's MBR, skip that whole subtree. Leaves hold the actual geometries (or ids).
+
+```mermaid
+flowchart TB
+  root["world MBR"]
+  root --> a["MBR A — parks"]
+  root --> b["MBR B — downtown"]
+  q["query box"] -.->|misses A| a
+  q -->|hits B| b
+  b --> p1[shop 1]
+  b --> p2[shop 2]
+```
+
+*The query box does not touch parks. You never opened A's children. Downtown overlaps — you check shop 1 and 2. That is the win for "restaurants in this neighborhood" and for polygons, which a geohash prefix handles badly.*
+
+**[PostGIS](https://postgis.net/)** GiST / SP-GiST indexes are R-tree cousins. [MySQL](https://dev.mysql.com/) spatial, [SQLite R*Tree](https://sqlite.org/rtree.html), [MongoDB](https://www.mongodb.com/docs/manual/geospatial-queries/) (legacy 2d) — same job. Design Yelp later picks a product; this heading is **why** the index is boxes, not a string prefix.
+
+**Working rule:** **polygons, bounding boxes, "intersects this region"** → R-tree (or [PostGIS](https://postgis.net/)). Points-only "near me" can stay geohash / [Redis GEO](https://redis.io/docs/latest/commands/geoadd/) / [H3](https://h3geo.org/).
+
+#### kd-Trees
+
+**Walkthrough.** Split the point set on **x**, then **y**, then **x**, … each time at the median. A nearest-neighbor walk goes down to a leaf, then unwinds and **skips** any split whose plane is farther than your current best. In 2D/3D this is the picture; in tens of dimensions it dies (you wanted vector search later).
+
+```mermaid
+flowchart TB
+  r["split x = 10"]
+  r --> left["x < 10 — split y = 5"]
+  r --> right["x ≥ 10 — split y = 8"]
+  q["query point (12, 7)"] --> right
+```
+
+*Query (12, 7) is right of x = 10, so you go right first. After you have a candidate distance, you only peek left if a point there **could** be closer than that distance. Geohashes already named this as "alternating axes"; here it is the structure you draw when the data is **points in k dimensions**, not a globe grid.*
+
+You will see kd-trees in libraries and in low-dimension k-NN, not as a [PostgreSQL](https://www.postgresql.org/) default (that is B+/GiST). [Redis](https://redis.io/) GEO is **not** a kd-tree. Do not say kd-tree when the product is [PostGIS](https://postgis.net/) or [S2](https://s2geometry.io/).
+
+**Working rule:** a handful of numeric dimensions, nearest neighbor, in memory → kd-tree. Earth at city scale → geohash / [H3](https://h3geo.org/) / [S2](https://s2geometry.io/) / R-tree. High-dimension vectors → the AI chapter, not this one.
+
+#### S2 Geometry and Hilbert Curves
+
+**Walkthrough.** [S2](https://s2geometry.io/) projects the globe onto a **cube**, then fills each face with a [Hilbert curve](https://en.wikipedia.org/wiki/Hilbert_curve) — a space-filling path that keeps nearby cells nearby in the **integer** id. A cell is a 64-bit id. Nearby points usually have nearby ids, so a range scan of ids is a region. Neighbors and parents are bit tricks, not string prefixes.
+
+```mermaid
+flowchart LR
+  ll[lat, lng] --> cube[Cube face]
+  cube --> hilbert[Hilbert cell id]
+  hilbert --> range["id range ≈ region"]
+  range --> scan[Scan that id range]
+```
+
+*Walkthrough: (37.8, −122.4) lands on one face, then on a Hilbert cell, say a 64-bit id. "Nearby" is this cell plus neighbors in id space — not eight geohash string siblings that break at cell edges in uglier ways at the poles. [MongoDB `2dsphere`](https://www.mongodb.com/docs/manual/geospatial-queries/) uses S2. [Google Maps](https://maps.google.com/) / Google's geo stack is why S2 exists. [H3](https://h3geo.org/) is the hex rival from the geohash heading — hex vs cube, pick one.*
+
+A Hilbert curve on a **plane** (not S2's cube) is the same idea for tiling a city or a packing order so a B-tree of ids is locality-friendly. You will see Hilbert numbers as shard keys when geohash strings felt messy.
+
+**Working rule:** planet-scale cells with less polar pain → **S2 or H3**, not a homemade geohash. Need polygons too → S2 + an R-tree / [PostGIS](https://postgis.net/), not Hilbert alone. Do not invent a curve on the whiteboard if the product already has `2dsphere` or [H3](https://h3geo.org/).
 
 ### LSM Trees vs B-Trees
 
@@ -5754,9 +6226,151 @@ flowchart TB
 
 **[RocksDB](https://rocksdb.org/)** is the LSM many products embed ([Apache Kafka](https://kafka.apache.org/) streams state, [TiKV](https://tikv.org/), lots of KV stores). You rarely "pick [RocksDB](https://rocksdb.org/)" on a product sketch; you pick a database that **is** an LSM and then you budget **compaction CPU and disk**.
 
-**Bloom + LSM.** Last heading's Bloom sits on each SSTable so a get does not open files that cannot contain the key. That pairing is why LSM point-reads stay acceptable.
+**Bloom + LSM.** Last heading's Bloom sits on each SSTable so a get does not open files that cannot contain the key. That pairing is why LSM point-reads stay acceptable. WAL, SSTables, and compaction strategies get their own heading after Skip Lists and B+ Trees — this heading is **which family** you pick, not how the files move.
 
 **Working rule:** **update-in-place and range reads** → B-tree ([PostgreSQL](https://www.postgresql.org/)). **Sustained writes, compaction you can afford** → LSM ([Cassandra](https://cassandra.apache.org/), [RocksDB](https://rocksdb.org/)). Mixing them in one sentence ("[PostgreSQL](https://www.postgresql.org/) but like [Cassandra](https://cassandra.apache.org/)") is two engines, not a clever hybrid — unless the vendor already did that ([MongoDB](https://www.mongodb.com/) [WiredTiger](https://github.com/wiredtiger/wiredtiger) can be configured both ways; say which).
+
+### Skip Lists and B+ Trees
+
+**LSM Trees vs B-Trees** already picked the **engine family**: update-in-place vs flush-and-compact. This heading is two **ordered maps** you will name on a whiteboard without repeating that comparison.
+
+**You use a skip list** when you want an ordered set with cheap inserts and easy concurrency (one node at a time). **You use a B+ tree** when you want the on-disk / clustered index that SQL already is — all values in leaves, leaves linked for a range scan. A B-tree (last heading) can keep values in internal nodes; a **B+** tree does not. Say B+ if you mean the SQL index.
+
+```mermaid
+flowchart LR
+  skip[Skip list in RAM]
+  bplus[B+ tree on disk]
+  skip --> zset["Redis sorted set"]
+  bplus --> sql["PostgreSQL / InnoDB index"]
+```
+
+*Same job (ordered keys). Different home. Skip list is the memory picture. B+ is the page picture.*
+
+#### Skip Lists
+
+**Walkthrough.** A sorted linked list with **express lanes**. Each node flips a coin to decide how many towers it has. A search starts on the highest lane, races forward until it would overshoot, drops a level, repeats. Expected search is logarithmic without rotating a tree.
+
+```mermaid
+flowchart TB
+  subgraph L2 [Level 2]
+    h2[H] --> n50["50"] --> n90["90"]
+  end
+  subgraph L1 [Level 1]
+    h1[H] --> n20["20"] --> n50b["50"] --> n70["70"] --> n90b["90"]
+  end
+  subgraph L0 [Level 0 — every key]
+    h0[H] --> a["10"] --> b["20"] --> c["30"] --> d["50"] --> e["70"] --> f["90"]
+  end
+```
+
+*Find 70: start at level 2, hop 50 → 90 overshoots, drop; level 1 has 70. You did not walk 10, 20, 30. Insert 40: splice it into level 0, then maybe promote it if the coin says so. No tree rotation, no parent pointer.*
+
+**[Redis](https://redis.io/) [sorted sets](https://redis.io/docs/latest/develop/data-types/sorted-sets/)** are a skip list plus a hash table (score ↔ member). That is why `ZRANGE` and `ZRANK` are cheap and why a huge zset is still one key — Caching's hot-key warning still applies. [Apache Lucene](https://lucene.apache.org/) uses skip lists **inside posting lists** so "AND" can jump to the next candidate id. Concurrent skip lists show up in language runtimes; you rarely draw those on a system sketch.
+
+**Working rule:** ordered members in memory, lots of inserts → skip list (or [Redis](https://redis.io/) zset). Ordered members on **disk** in a SQL engine → B+, not a skip list you wrote.
+
+#### B+ Trees
+
+**Walkthrough.** Internal nodes hold **separator keys** and child pointers only. **All values live in the leaves.** Leaves are linked left-to-right. A point lookup walks root → leaf. A range scan hits the first leaf, then **follows the linked leaves** — no more tree walks.
+
+```mermaid
+flowchart TB
+  root["root: 40"]
+  root --> l["20 | 30"]
+  root --> r["40 | 70 | 90"]
+  l --> leaf1["10, 20, 30 →"]
+  r --> leaf2["40, 50, 70 →"]
+  r --> leaf3["90, 95"]
+  leaf1 -.-> leaf2 -.-> leaf3
+```
+
+*Range `25..80`: walk to 30's leaf, then slide along the dotted links through 40, 50, 70. You do not climb back to the root. That linked-leaf trick is why SQL `BETWEEN` on a primary key is fast, and why the last heading said B-tree range scans are excellent — in products, that B-tree is almost always a B+ tree.*
+
+**[PostgreSQL](https://www.postgresql.org/)** B-tree indexes and **[InnoDB](https://dev.mysql.com/doc/refman/8.4/en/innodb-storage-engine.html)** clustered indexes are B+ trees (InnoDB's primary key **is** the table). [SQLite](https://sqlite.org/), [WiredTiger](https://github.com/wiredtiger/wiredtiger) row stores, and most file-system directory indexes are this family. LSM (last heading) is the other family — do not redraw that table here.
+
+**Working rule:** if you said "B-tree index" on a SQL sketch, you meant **B+**. Point + range on disk → B+. Write firehose → LSM. In-memory ordered set → skip list. Three sentences, three structures, no mash-up.
+
+### Write-Ahead Logs, SSTables, and Compaction
+
+**LSM Trees vs B-Trees** chose the family. This heading is the **three moving parts** inside the write path so you can say them without waving at "the database." B-trees have a WAL too; SSTables and compaction are the LSM half. Consensus ([Raft](https://raft.github.io/), [Paxos](https://lamport.azurewebsites.net/pubs/paxos-simple.pdf)) stays in Distributed Systems and Databases — a WAL is **not** a consensus log just because it is append-only.
+
+**You use these words when** you are asked how a write survives a crash, how a read finds it later, and why the disk is suddenly busy at 3 a.m.
+
+```mermaid
+flowchart LR
+  w[Write] --> wal[WAL append]
+  wal --> mem[Memtable]
+  mem --> sst[SSTable flush]
+  sst --> compact[Compaction]
+```
+
+*Crash between WAL and flush: replay the WAL. Crash after flush: the SSTable is the truth. Compaction is housekeeping, not the user's write.*
+
+#### Write-Ahead Logs
+
+**Walkthrough.** Before the new value is "the database," it is a **record at the end of a log**. fsync that log (or group-commit a batch). Then apply to the memtable / page. On crash, replay the log from the last checkpoint. If it is not in the WAL, it did not happen.
+
+```mermaid
+sequenceDiagram
+  participant C as Client
+  participant L as WAL
+  participant M as Memtable / page
+  C->>L: append PUT user:9 = Ada
+  L-->>C: durable
+  C->>M: apply in memory
+  Note over L,M: crash here is fine — replay L
+```
+
+*The user's ACK is the log, not the SSTable. That is why a WAL disk at 100% is a write outage even when the table looks empty.*
+
+**[PostgreSQL WAL](https://www.postgresql.org/docs/current/wal.html)**, [InnoDB redo](https://dev.mysql.com/doc/refman/8.4/en/innodb-redo-log.html), [SQLite WAL](https://sqlite.org/wal.html), [RocksDB WAL](https://github.com/facebook/rocksdb/wiki/Write-Ahead-Log), [Apache Kafka](https://kafka.apache.org/) as a **distributed** log (Message Queues already named it) — same idea at different scales. [etcd](https://etcd.io/) / [Raft](https://raft.github.io/) **also** append a log, but that log is for **majority agreement** (Distributed Systems). Do not mix the words: a single-node WAL is durability; a replicated log with a leader is consensus.
+
+**Working rule:** **durable write** → name the WAL (and whether `fsync` is every record or grouped). A store with no log is a cache that forgot to say so.
+
+#### SSTables
+
+**Walkthrough.** An SSTable (Sorted String Table, from [Google Bigtable](https://static.googleusercontent.com/media/research.google.com/en//archive/bigtable-osdi06.pdf)) is an **immutable** file of keys in sorted order, plus an index (and usually a Bloom). You never edit it. A new value for the same key is a **newer file**. A read checks memtable, then files from newest to oldest, until it finds the key (or a tombstone).
+
+```mermaid
+flowchart TB
+  get["GET user:9"]
+  get --> m[Memtable — miss]
+  get --> s2["SSTable 2 (newer) — Bloom maybe"]
+  s2 --> found["user:9 = Ada"]
+  get -.-> s1["SSTable 1 (older) — skipped"]
+```
+
+*user:9 was rewritten. SSTable 2 has the new value. SSTable 1 still has the old one on disk until compaction drops it. The Bloom on SSTable 1 would have said "maybe" or "no"; if no, you never open it.*
+
+[LevelDB](https://github.com/google/leveldb), [RocksDB](https://rocksdb.org/), [Apache Cassandra](https://cassandra.apache.org/), [Apache HBase](https://hbase.apache.org/), [Pebble](https://github.com/cockroachdb/pebble) all speak this file. [Amazon S3](https://aws.amazon.com/s3/) objects are not SSTables unless you put an LSM on top ([Apache Iceberg](https://iceberg.apache.org/) / [RocksDB](https://rocksdb.org/) on object storage is a different sketch).
+
+**Working rule:** SSTable = **sorted, immutable, indexed file**. Many of them is why a get needs Bloom + a merge iterator. One of them is a batch file, not a database.
+
+#### Compaction Strategies
+
+**Walkthrough.** Compaction **reads** several SSTables and **writes** fewer, dropping overwritten keys and tombstones. It is how LSM reclaims space. It is also the 3 a.m. CPU/disk bill. The **strategy** is which files get picked.
+
+```mermaid
+flowchart LR
+  subgraph stcs [Size-tiered]
+    a[small] --> m[merge similar sizes]
+    b[small] --> m
+  end
+  subgraph lcs [Leveled]
+    l0[L0] --> l1["L1 (non-overlapping)"]
+    l1 --> l2[L2]
+  end
+  subgraph twcs [Time-window]
+    t1[hour 1] --> drop[drop whole window]
+    t2[hour 2]
+  end
+```
+
+*Size-tiered ([Cassandra](https://cassandra.apache.org/) STCS): merge files of about the same size — write-friendly, reads may touch many files. Leveled ([Cassandra](https://cassandra.apache.org/) LCS, [RocksDB](https://rocksdb.org/) leveled): each level is non-overlapping key ranges — reads touch ~one file per level, writes amplify. Time-window (TWCS): files are time buckets; TTL data **drops a file**, it does not rewrite history.*
+
+[Apache Cassandra compaction](https://cassandra.apache.org/doc/latest/cassandra/operating/compaction/index.html) is the vocabulary list (STCS, LCS, TWCS, UCS). [RocksDB](https://github.com/facebook/rocksdb/wiki/Compaction) adds universal and FIFO. You budget **write amplification** (how many times each byte is rewritten) and **read amplification** (how many files a get opens). You do not "turn compaction off" to go faster — you fill the disk with ghosts.
+
+**Working rule:** name **STCS vs leveled vs time-window** (or the product's names) and the bill you are paying. Compaction storms are a capacity plan, not a surprise. Next heading is Merkle trees — how replicas **agree** after all these files exist.
 
 ### Merkle Trees
 
@@ -5873,6 +6487,138 @@ sequenceDiagram
 
 **Working rule:** name **key**, **rate**, **burst**, and **algorithm**. `429` plus `Retry-After`. A fleet shares the counter in [Redis](https://redis.io/) (or the gateway's store). `INCR` per calendar minute is a fixed window — say so, or slide.
 
+### Power of Two Choices and the LRU Family
+
+Placement so far was **hash the key**. Eviction so far was a sentence in Caching. These two are the **load** and **memory** algorithms you name when the hash was even and the box still melted — or the cache hit ratio tanked after a scan.
+
+**You use power of two choices** when you are placing a **new** item (connection, replica, ball in a bin) and you can look at **two** random candidates. **You use the LRU family** when a finite cache must pick a victim. Caching already named the policies; this heading is the picture.
+
+```mermaid
+flowchart LR
+  new[New item] --> p2c[Pick 2, take the emptier]
+  full[Cache full] --> lru[Victim from LRU family]
+```
+
+*Two different questions. Left: where does the next replica sit. Right: which key dies.*
+
+#### Power of Two Choices
+
+**Walkthrough.** Naive random placement: each ball picks one random bin. One bin gets `log n / log log n` extra balls with high probability — a tall spike. **Power of two choices:** pick **two** bins at random, put the ball in the **less loaded**. The spike drops to `log log n`. Looking at two is almost as good as looking at all; looking at three barely helps.
+
+```mermaid
+flowchart LR
+  ball[New replica / connection]
+  ball --> a["Bin A load 8"]
+  ball --> b["Bin B load 3"]
+  b --> sit[Sit in B]
+```
+
+*A and B were the two draws. B is emptier. You never looked at C–Z. [Mitzenmacher's survey](https://www.eecs.harvard.edu/~michaelm/postscripts/mythesis.pdf) is the usual cite. This is **not** consistent hashing: the item did not have a home until you placed it. Sticky sessions still need a hash; P2C is for **new** work.*
+
+**Where it shows up:** [Envoy `least_request`](https://www.envoyproxy.io/docs/envoy/latest/intro/arch_overview/upstream/load_balancing/load_balancers) (P2C among two random healthy hosts), [nginx `least_conn`](https://nginx.org/en/docs/http/ngx_http_upstream_module.html#least_conn), [HAProxy `leastconn`](https://www.haproxy.org/), the [Kubernetes](https://kubernetes.io/) scheduler's sampling, join-the-shortest-queue. Bounded-load hashing earlier in this chapter is the **hash** cousin: walk the ring until a node is under the cap. P2C is the **random two** cousin.
+
+**Working rule:** **new** connections or replicas, no sticky key → pick two, take the emptier. **Same key must return to the same node** → hash (ring / Maglev / HRW), not P2C.
+
+#### The LRU Family
+
+**Walkthrough.** [LRU](https://en.wikipedia.org/wiki/Cache_replacement_policies#Least_recently_used_(LRU)): victim is the key idle the longest (a linked list: hit moves to front, evict the tail). A one-time scan of cold keys **pollutes** that list — every scanned key looks recent, hot keys die. The family is how you **resist the scan** without giving up recency.
+
+```mermaid
+flowchart LR
+  hit[HIT key] --> front[Move to front]
+  miss[MISS + full] --> tail[Evict tail]
+  scan[Scan of cold keys] --> front
+```
+
+*Plain LRU: a scan is a convoy of hits. The tail was your working set. It is gone.*
+
+| Variant | Picture | Resists a scan? |
+| --- | --- | --- |
+| LRU | One recency list | No |
+| LRU-K / LFU | Recency + frequency | Better |
+| CLOCK / SLRU | Second-chance bit, or probation list then protected list | Yes if probation is sized |
+| [TinyLFU](https://arxiv.org/abs/1512.00727) / W-TinyLFU | Tiny sketch **admits** only keys that look frequent | Yes — the one-hit wonder never enters |
+
+**[Caffeine](https://github.com/ben-manes/caffeine)** (W-TinyLFU) is the Java default worth naming. [Guava Cache](https://github.com/google/guava) is the older sibling. [Redis](https://redis.io/) [`allkeys-lru` / `allkeys-lfu`](https://redis.io/docs/latest/develop/reference/eviction/), [Memcached](https://memcached.org/) slab LRU, [Facebook CacheLib](https://cachelib.org/) — Caching already listed these; draw **admission vs eviction** if you say TinyLFU. [nginx](https://nginx.org/) proxy cache and [Varnish](https://varnish-cache.org/) have their own LRU-ish plus TTL.
+
+**Working rule:** LRU is the default sentence. Scan or a huge one-hit tail → SLRU / TinyLFU / LFU. Still set `maxmemory` and a TTL. Eviction is not invalidation — Caching said that; do not re-explain it here.
+
+### CRDTs: Counters, Sets, and Last-Write-Wins
+
+Distributed Systems already said the word: concurrent writes need a **merge rule**. This heading is the **datatype** — what you store so two replicas can merge without a leader. Consensus (who is leader) stays in that chapter. Sketches in this chapter **approximate**. CRDTs **merge** and stay correct under that type's rules.
+
+**You use these when** two replicas accept writes for the **same key** and you cannot take a lock (laptop offline, two regions, a collaborative doc). If lost updates are OK, last-write-wins is enough and you should **say LWW**, not "we use CRDTs."
+
+```mermaid
+flowchart LR
+  a["Replica A: +1"] --> merge[Merge]
+  b["Replica B: +1"] --> merge
+  merge --> out["2 — both increments kept"]
+```
+
+*No leader. Each side applied an increment. Merge is the type. A plain integer `SET count = 1` on both sides would lose an increment.*
+
+Catalog: [crdt.tech](https://crdt.tech/), [Shapiro et al.](https://inria.hal.science/inria-00555588/document). Products: [Redis Enterprise Active-Active](https://redis.io/docs/latest/operate/rs/databases/active-active/), [Riak](https://riak.com/), [Automerge](https://automerge.org/), [Yjs](https://yjs.dev/) (Design Google Docs later). [Azure Cosmos DB](https://azure.microsoft.com/products/cosmos-db) conflict policies include LWW.
+
+#### CRDT Counters
+
+**Walkthrough — G-Counter (grow-only).** Each replica owns a slot. To increment, you **only** increment **your** slot. Merge takes the **max** per slot, then **sums**. You never decrement.
+
+```mermaid
+flowchart TB
+  subgraph a [Replica A]
+    aA["A: 3"]
+    aB["B: 1"]
+  end
+  subgraph b [Replica B]
+    bA["A: 2"]
+    bB["B: 4"]
+  end
+  a --> m["max per slot: A:3, B:4"]
+  b --> m
+  m --> t["total 7"]
+```
+
+*A thought it had seen B=1; B had moved on to 4. Merge keeps 4, not 1. A's own 3 beats B's stale 2. Total 7. A plain `count = count + 1` raced would have lost updates.*
+
+**PN-Counter:** two G-Counters, one for increments, one for decrements. Value is inc − dec. That is how you get a counter that can go down without a leader.
+
+**Working rule:** active-active **likes, views, inventory-ish counts** where a lost +1 is a bug → G/PN-Counter (or the product's CRDT counter). Money still wants a ledger (Payment Systems later), not a mergeable integer.
+
+#### CRDT Sets
+
+**Walkthrough — G-Set (grow-only).** Add is insert into a set. Merge is **union**. You cannot remove.
+
+**OR-Set (observed-remove):** each add gets a unique tag. Remove deletes the tags **you have seen**. Merge unions adds, unions removes. An add that the other replica has not seen yet **survives**.
+
+```mermaid
+flowchart LR
+  a["A: add apple#t1"] --> merge[Merge]
+  b["B: add apple#t2, remove apple#t1"] --> merge
+  merge --> out["apple#t2 still in — B never saw t2 as removed"]
+```
+
+*A added apple (tag t1). B added apple (tag t2) and removed t1. After merge, t2 is still there: two "adds" were not the same add. A naive `SET remove apple` on B would have deleted A's unseen add.*
+
+**Working rule:** **add-only** membership → G-Set. Need remove → OR-Set (or LWW-element-set if you accept timestamp ties). Do not merge two JSON arrays with "unique concat" and call it a CRDT — say the type.
+
+#### Last-Write-Wins Registers
+
+**Walkthrough.** An LWW-Register stores `(value, timestamp)`. Merge picks the **higher timestamp**. Ties need a replica id. This **is** last-write-wins with a clock. It is a CRDT because merge is deterministic. It is also how you **lose** the other value on purpose.
+
+```mermaid
+flowchart LR
+  a["A: Ada @ T=10"] --> m[Merge]
+  b["B: Bea @ T=12"] --> m
+  m --> w["Bea @ T=12"]
+```
+
+*Bea's write is newer. Ada's name is gone. If T came from a wall clock that jumped, you picked the wrong winner — Distributed Systems already warned you. A hybrid logical clock is the usual upgrade.*
+
+**When LWW is enough:** profile fields, config flags, "the last writer is the product." **When it is not:** two increments, two adds to a cart, two edits in a paragraph — use a counter, a set, or a sequence CRDT ([Automerge](https://automerge.org/), [Yjs](https://yjs.dev/)), not a register.
+
+**Working rule:** say **LWW** if losing the other write is OK. Say **G-Counter / OR-Set / sequence** if it is not. "We will CRDT it" without a type is a logo. Next chapter is Security and Authentication.
+
 ### Summary: Algorithms and Data Structures for System Design
 
-These structures are **questions with cheap answers**, not a CS exam. **Placement:** [consistent hashing](https://en.wikipedia.org/wiki/Consistent_hashing) (ring / slots) so `N` can change — [Cassandra](https://cassandra.apache.org/) tokens, [Redis Cluster](https://redis.io/docs/latest/operate/oss_and_stack/management/scaling/), [Envoy](https://www.envoyproxy.io/) Maglev — never `% N`. **Maybe:** [Bloom](https://en.wikipedia.org/wiki/Bloom_filter) is definitely-no / maybe-yes ([RocksDB](https://rocksdb.org/), [Redis Bloom](https://redis.io/docs/latest/develop/data-types/probabilistic/bloom-filter/)); do not Bloom a debit. **About:** [HyperLogLog](https://en.wikipedia.org/wiki/HyperLogLog) for unique ([Redis `PFCOUNT`](https://redis.io/docs/latest/commands/pfcount/)), [Count-Min](https://en.wikipedia.org/wiki/Count%E2%80%93min_sketch) for hotness — sketches, not invoices. **Lookup:** [tries](https://en.wikipedia.org/wiki/Trie) for prefixes ([Elasticsearch](https://www.elastic.co/) suggesters); [geohash](https://en.wikipedia.org/wiki/Geohash) / [H3](https://h3geo.org/) / [S2](https://s2geometry.io/) / [Redis GEO](https://redis.io/docs/latest/commands/geoadd/) / [PostGIS](https://postgis.net/) for nearby, plus neighbors. **Disk:** [B-tree](https://en.wikipedia.org/wiki/B-tree) ([PostgreSQL](https://www.postgresql.org/), [InnoDB](https://dev.mysql.com/doc/refman/8.4/en/innodb-storage-engine.html)) vs [LSM](https://en.wikipedia.org/wiki/Log-structured_merge-tree) ([RocksDB](https://rocksdb.org/), [Cassandra](https://cassandra.apache.org/)) — writes vs reads vs compaction. **Agree:** [Merkle trees](https://en.wikipedia.org/wiki/Merkle_tree) so repair does not copy everything ([Cassandra repair](https://cassandra.apache.org/doc/latest/cassandra/operating/repair.html), [Git](https://git-scm.com/)). **Admit:** token bucket (burst), leaky (smooth), sliding window (last T seconds) in [nginx](https://nginx.org/), [Envoy](https://www.envoyproxy.io/), [Redis](https://redis.io/). Draw the shape in [Excalidraw](https://excalidraw.com/). Next is **Security and Authentication**.
+These structures are **questions with cheap answers**, not a CS exam. **Placement:** [consistent hashing](https://en.wikipedia.org/wiki/Consistent_hashing) (ring / slots) so `N` can change — [Cassandra](https://cassandra.apache.org/) tokens, [Redis Cluster](https://redis.io/docs/latest/operate/oss_and_stack/management/scaling/) — never `% N`. Cousins, pick one: [jump hash](https://arxiv.org/abs/1406.2294), [Maglev](https://research.google/pubs/maglev-a-fast-and-reliable-software-network-load-balancer/) ([Envoy](https://www.envoyproxy.io/)), [HRW](https://en.wikipedia.org/wiki/Rendezvous_hashing), [bounded loads](https://arxiv.org/abs/1608.01350). **Maybe:** [Bloom](https://en.wikipedia.org/wiki/Bloom_filter) is definitely-no / maybe-yes ([RocksDB](https://rocksdb.org/), [Redis Bloom](https://redis.io/docs/latest/develop/data-types/probabilistic/bloom-filter/)); deletes → [cuckoo](https://en.wikipedia.org/wiki/Cuckoo_filter) / quotient / [XOR](https://arxiv.org/abs/1912.08258); do not Bloom a debit. **About:** [HyperLogLog](https://en.wikipedia.org/wiki/HyperLogLog) unique, [Count-Min](https://en.wikipedia.org/wiki/Count%E2%80%93min_sketch) hot, [t-digest](https://github.com/tdunning/t-digest) / Q-digest for p99 — sketches, not invoices. **Similar:** [MinHash](https://en.wikipedia.org/wiki/MinHash) / [LSH](https://en.wikipedia.org/wiki/Locality-sensitive_hashing) / [SimHash](https://en.wikipedia.org/wiki/SimHash) for near-dup. **Lookup:** [tries](https://en.wikipedia.org/wiki/Trie) for prefixes; inverted index + [roaring](https://roaringbitmap.org/) for terms ([Lucene](https://lucene.apache.org/), [Elasticsearch](https://www.elastic.co/)); [geohash](https://en.wikipedia.org/wiki/Geohash) / [H3](https://h3geo.org/) / [S2](https://s2geometry.io/) / Hilbert / [R-tree](https://en.wikipedia.org/wiki/R-tree) / kd-tree / [Redis GEO](https://redis.io/docs/latest/commands/geoadd/) / [PostGIS](https://postgis.net/) for nearby. **Disk:** [B-tree](https://en.wikipedia.org/wiki/B-tree) / [B+](https://en.wikipedia.org/wiki/B%2B_tree) ([PostgreSQL](https://www.postgresql.org/), [InnoDB](https://dev.mysql.com/doc/refman/8.4/en/innodb-storage-engine.html)) vs [LSM](https://en.wikipedia.org/wiki/Log-structured_merge-tree) ([RocksDB](https://rocksdb.org/), [Cassandra](https://cassandra.apache.org/)); skip lists in RAM ([Redis](https://redis.io/) zsets); WAL then SSTables then compaction (STCS / leveled / time-window). **Agree:** [Merkle trees](https://en.wikipedia.org/wiki/Merkle_tree) so repair does not copy everything. **Admit:** token bucket, leaky, sliding window. **Place / evict:** power of two choices; LRU family ([Caffeine](https://github.com/ben-manes/caffeine) TinyLFU). **Merge:** [CRDT](https://crdt.tech/) counters, OR-sets, LWW registers — not sketches. Draw the shape in [Excalidraw](https://excalidraw.com/). Next is **Security and Authentication**.
