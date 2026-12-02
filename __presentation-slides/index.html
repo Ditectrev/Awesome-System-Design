@@ -472,6 +472,164 @@ flowchart TB
 
 ---
 
+### Functional vs Non-Functional Requirements <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Functional vs Non-Functional Requirements <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  subgraph fn [Functional]
+    f1[Shorten a URL]
+    f2[Redirect]
+    f3[Show click count]
+  end
+  subgraph nfn [Non-functional]
+    n1[p99 redirect under 50 ms]
+    n2[99.9 percent available]
+    n3[Writes durable across one AZ death]
+  end
+  fn --> sketch[Boxes]
+  nfn --> sketch
+```
+
+*Functional names the verbs. NFRs name the numbers. Boxes come third.*
+
+---
+
+### Functional vs Non-Functional Requirements <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when you are about to draw boxes and have not yet written what must be true. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Functional names the verbs. NFRs name the numbers. Boxes come third. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: two lists before the first cylinder. Verbs on the left. Qualities with units on the right. If an NFR has no number, it is a wish. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### The Request Path You Always Draw <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### The Request Path You Always Draw <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  user[User]
+  dns[DNS]
+  cdn[CDN / edge]
+  lb[Load balancer]
+  app[Stateless app]
+  cache[Cache]
+  db[(Datastore)]
+  user --> dns --> cdn --> lb --> app
+  app --> cache
+  app --> db
+```
+
+*One read. Name every hop. Later chapters own the hops; this heading owns the habit of drawing them in this order.*
+
+---
+
+### The Request Path You Always Draw <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when someone asks "what is the system?" and you are tempted to open with a product logo. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* One read. Name every hop. Later chapters own the hops; this heading owns the habit of drawing them in this order. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: one request, left to right, every hop named. If you cannot say what a miss does at a hop, that hop is decoration. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Trade-offs You Will Keep Making <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Trade-offs You Will Keep Making <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  a[Option A]
+  b[Option B]
+  c[Criterion]
+  a --> pick[Pick]
+  b --> pick
+  c --> pick
+```
+
+*A trade-off has two options and one criterion. "We use Kubernetes" is not a trade-off. "We pick eventual consistency because a 80 ms WAN RTT would break the p99" is.*
+
+---
+
+### Trade-offs You Will Keep Making <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when two options both work and you need a criterion, not a brand preference. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* A trade-off has two options and one criterion. "We use Kubernetes" is not a trade-off. "We pick eventual consistency… <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [Excalidraw](https://excalidraw.com/) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: every extra box costs a failure mode. Add it when you can name the criterion. Remove it when you cannot. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Stateless vs Stateful at the First Sketch <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Stateless vs Stateful at the First Sketch <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  subgraph stateless [Stateless hop]
+    lb[LB]
+    a1[App]
+    a2[App]
+    store[(Redis / DB / S3)]
+    lb --> a1
+    lb --> a2
+    a1 --> store
+    a2 --> store
+  end
+```
+
+*The app process can die. The store keeps the session. That is the default first sketch in this book.*
+
+---
+
+### Stateless vs Stateful at the First Sketch <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when you are about to draw a second app replica and have not said where session, cart, upload, or leader lives. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* The app process can die. The store keeps the session. That is the default first sketch in this book. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: if a replica restart must not lose a user-visible fact, that fact is not in the replica. Draw the store. If losing it is OK,… <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Concurrency vs Parallelism <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Concurrency vs Parallelism <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  subgraph conc [Concurrency]
+    c1[Req A waiting on DB]
+    c2[Req B running]
+    c1 -.-> c2
+  end
+  subgraph par [Parallelism]
+    p1[Shard 1 CPU]
+    p2[Shard 2 CPU]
+  end
+```
+
+*Concurrency: more than one request is in flight. Parallelism: more than one core (or machine) is actually computing at the same instant.*
+
+---
+
+### Concurrency vs Parallelism <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when someone says "we will parallelize it" and you need to know whether they mean overlapping waits or more CPUs. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Concurrency: more than one request is in flight. Parallelism: more than one core (or machine) is actually computing at… <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: say "in flight" for concurrency and "on more cores / boxes" for parallelism. If the bottleneck is one row, neither word saves… <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
 ### Summary: Introduction to System Design <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
 
 ---
@@ -1251,6 +1409,233 @@ flowchart TB
 
 ---
 
+### Consistency vs Availability as a Quality <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Consistency vs Availability as a Quality <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  client[Client]
+  subgraph partition [Partition]
+    a[Replica A]
+    b[Replica B]
+  end
+  client --> a
+  a -.-x b
+  a -->|AP: answer maybe stale| client
+  a -->|CP: wait or 503| client
+```
+
+*The wire to B is gone. AP: A still answers. CP: A refuses to guess. Both are valid. Only one matches the NFR.*
+
+---
+
+### Consistency vs Availability as a Quality <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when a replica or a region is unreachable and you must say whether the remaining side answers or waits. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* The wire to B is gone. AP: A still answers. CP: A refuses to guess. Both are valid. Only one matches the NFR. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: write "on partition, this read still answers / this write waits" on the box. If both must hold for the same operation, you have… <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Consistency Patterns: Weak, Eventual, and Strong <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Consistency Patterns: Weak, Eventual, and Strong <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  w[Weak: no promise]
+  e[Eventual: same if writes stop]
+  s[Strong: latest committed]
+  w --> e --> s
+```
+
+*Three promises. Weak is UDP-shaped. Eventual is DNS and many replicas. Strong is "the primary said so."*
+
+---
+
+### Consistency Patterns: Weak, Eventual, and Strong <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when you need a word for how stale a read may be on the happy path, not only in a partition. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Three promises. Weak is UDP-shaped. Eventual is DNS and many replicas. Strong is "the primary said so." <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: pick eventual only when you can say who repairs (TTL, read repair, a rebuild). Pick strong when a stale read is a bug. "Weak" is… <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Overload, Load Shedding, and Graceful Degradation <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Overload, Load Shedding, and Graceful Degradation <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  in[Incoming]
+  shed[Shed / 503]
+  degrade[Degrade: skip optional]
+  serve[Serve core]
+  in --> shed
+  in --> degrade
+  in --> serve
+```
+
+*Three exits under overload. Shed work you will not finish. Degrade features that are not the core. Keep the core path inside the SLO.*
+
+---
+
+### Overload, Load Shedding, and Graceful Degradation <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when traffic or a dependency is already over the SLO and adding replicas will not land in time. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Three exits under overload. Shed work you will not finish. Degrade features that are not the core. Keep the core path… <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: name what you drop first. If the only plan is "auto-scale," you will run out of IPs, connections, or money during the event.… <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Elasticity and Auto-Scaling <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Elasticity and Auto-Scaling <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  metric[CPU / QPS / lag]
+  policy[Scaling policy]
+  add[Add replica]
+  metric --> policy --> add
+```
+
+*A metric, a policy, a new box. If the bottleneck is the primary, the new box is a tourist.*
+
+---
+
+### Elasticity and Auto-Scaling <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when load changes faster than a human can resize, and the stateless hop can actually use another replica. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* A metric, a policy, a new box. If the bottleneck is the primary, the new box is a tourist. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [AWS Auto Scaling](https://aws.amazon.com/autoscaling/) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [Google Cloud Managed Instance Groups](https://cloud.google.com/compute/docs/instance-groups) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: auto-scale the hop whose bottleneck moves with replica count. Do not auto-scale past the datastore, the NAT gateway, or the… <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### MTTF, MTTR, and Error Budgets <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### MTTF, MTTR, and Error Budgets <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  fail[Failure]
+  detect[Detect]
+  repair[Repair]
+  fail --> detect --> repair
+```
+
+*MTTR is detect plus repair. Fancy redundancy that you cannot fail over is a large MTTF fantasy and a large MTTR in practice.*
+
+---
+
+### MTTF, MTTR, and Error Budgets <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when "more nines" is the argument and you need time, not a poster. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* MTTR is detect plus repair. Fancy redundancy that you cannot fail over is a large MTTF fantasy and a large MTTR in… <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: write MTTF and MTTR as times. A nine you cannot fail over to is a wish. Spend error budget on purpose. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Isolation and Blast Radius <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Isolation and Blast Radius <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  subgraph cellA [Cell A]
+    a1[App]
+    d1[(Shard A)]
+  end
+  subgraph cellB [Cell B]
+    a2[App]
+    d2[(Shard B)]
+  end
+  u1[Users A] --> cellA
+  u2[Users B] --> cellB
+```
+
+*Two cells. A bad deploy or a hot key in A leaves B up. Bulkheads (Architectural Patterns) are the same idea on a thread pool.*
+
+---
+
+### Isolation and Blast Radius <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when one tenant, one shard, one AZ, or one deploy must not take the whole product with it. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Two cells. A bad deploy or a hot key in A leaves B up. Bulkheads (Architectural Patterns) are the same idea on a… <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: name the largest thing that dies with one fault. If the answer is "the company," you need a cell, a bulkhead, or a slower deploy… <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Read-Heavy vs Write-Heavy vs Mixed Workloads <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Read-Heavy vs Write-Heavy vs Mixed Workloads <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  r[Read-heavy]
+  w[Write-heavy]
+  m[Mixed]
+  r --> cache[Cache / CDN / read replica]
+  w --> log[Log / LSM / queue]
+  m --> split[Split the paths]
+```
+
+*The lever follows the firehose. Caching a write-heavy ledger is how you serve lies. Logging a read-heavy homepage is how you pay for a stream nobody consumes.*
+
+---
+
+### Read-Heavy vs Write-Heavy vs Mixed Workloads <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when you are about to pick a cache, a replica, or a log and have not said which direction is the firehose. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* The lever follows the firehose. Caching a write-heavy ledger is how you serve lies. Logging a read-heavy homepage is… <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: write `reads:writes` as a ratio on the napkin (100:1 vs 1:1 vs 1:10). Then pick the lever. If you cannot estimate the ratio, you… <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Little's Law <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Little's Law <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  lam[λ arrivals per second]
+  w[W seconds in system]
+  l[L in-flight]
+  lam --> l
+  w --> l
+```
+
+*50 QPS × 0.2 s = 10 in-flight. 50 QPS × 2 s = 100 in-flight. Same QPS. Ten times the connections, RAM, and pool slots.*
+
+---
+
+### Little's Law <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when latency is "fine on average" and the site still falls over as QPS rises. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* 50 QPS × 0.2 s = 10 in-flight. 50 QPS × 2 s = 100 in-flight. Same QPS. Ten times the connections, RAM, and pool slots. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: when QPS is stable and the site dies, look at time in system. Timeout plus shed lowers `W`. More replicas help only if they… <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
 ### Summary: Large-Scale Systems: Scalability, Availability, Reliability, and Performance <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
 
 ---
@@ -1945,6 +2330,231 @@ flowchart LR
 
 ---
 
+### Recursive vs Iterative DNS Queries <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Recursive vs Iterative DNS Queries <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  subgraph recursive [Recursive]
+    stub1[Stub] --> rec[Recursor]
+    rec --> root1[Root]
+    rec --> tld1[TLD]
+    rec --> auth1[Auth]
+  end
+  subgraph iterative [Iterative]
+    rec2[Recursor] --> root2[Root]
+    root2 -.->|referral| rec2
+    rec2 --> tld2[TLD]
+    tld2 -.->|referral| rec2
+    rec2 --> auth2[Auth]
+  end
+```
+
+*Recursive: the recursor finishes the job for the stub. Iterative: each server answers "I don't know; try this peer." Roots and TLDs are iterative. Your laptop is recursive.*
+
+---
+
+### Recursive vs Iterative DNS Queries <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when DNS is slow or wrong and you need to know who is doing the walking. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Recursive: the recursor finishes the job for the stub. Iterative: each server answers "I don't know; try this peer."… <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: users talk recursive. Authority talks iterative. If the recursor is poisoned or stale, the auth can be perfect and Chrome still… <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### HTTP/2, HTTP/3, and Head-of-Line Blocking <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### HTTP/2, HTTP/3, and Head-of-Line Blocking <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  subgraph h1 [HTTP/1.1]
+    c1[Conn 1: req A]
+    c2[Conn 2: req B]
+  end
+  subgraph h2 [HTTP/2 on TCP]
+    t[One TCP conn]
+    s1[Stream A]
+    s2[Stream B]
+    t --> s1
+    t --> s2
+    lost[Lost packet] -.-> t
+  end
+  subgraph h3 [HTTP/3 on QUIC]
+    q[QUIC]
+    u1[Stream A recovered]
+    u2[Stream B still moving]
+    q --> u1
+    q --> u2
+  end
+```
+
+*HTTP/1.1 buys extra TCP connections. HTTP/2 multiplexes on one TCP — a loss stalls all streams (head-of-line). HTTP/3 / [QUIC](https://www.rfc-editor.org/rfc/rfc9000) recovers per stream.*
+
+---
+
+### HTTP/2, HTTP/3, and Head-of-Line Blocking <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when the sketch still says "HTTP" and the p99 is one lost packet stalling every stream. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* HTTP/1.1 buys extra TCP connections. HTTP/2 multiplexes on one TCP — a loss stalls all streams (head-of-line). HTTP/3… <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [HTTP/2](https://www.rfc-editor.org/rfc/rfc9113) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [HTTP/3](https://www.rfc-editor.org/rfc/rfc9114) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: name HTTP/2 on the mesh. Name HTTP/3 at the edge if mobile loss is in the NFR. Do not run QUIC to… <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### TLS Termination and Re-encryption <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### TLS Termination and Re-encryption <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  client[Client]
+  lb[LB terminates TLS]
+  app[App]
+  client -->|TLS| lb
+  lb -->|HTTP or TLS again| app
+```
+
+*The padlock in the browser stops at the terminator. The hop behind it is only as trusted as that network — or you TLS again (mTLS).*
+
+---
+
+### TLS Termination and Re-encryption <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when someone says "we do TLS" and you need to know which hop is plaintext. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* The padlock in the browser stops at the terminator. The hop behind it is only as trusted as that network — or you TLS… <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: mark the terminator on the sketch. If the next hop is HTTP, write "trusted network" or do not claim end-to-end TLS. SNI is how… <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Connection Pooling and Keep-Alive <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Connection Pooling and Keep-Alive <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  app[App workers]
+  pool[Pool of warm conns]
+  dest[LB / Postgres / Redis]
+  app --> pool --> dest
+```
+
+*Workers borrow a warm connection. They do not handshake the world on every GET.*
+
+---
+
+### Connection Pooling and Keep-Alive <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when latency is "a handshake per request" or the datastore is dying from sessions, not queries. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Workers borrow a warm connection. They do not handshake the world on every GET. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [Redis](https://redis.io/) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: pool the hop whose handshake you cannot afford per request (TLS, Postgres). Size the pool from `L = λW`, not from "max… <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Anycast, GeoDNS, and Global Traffic Steering <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Anycast, GeoDNS, and Global Traffic Steering <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  u1[User EU]
+  u2[User US]
+  any[Anycast IP]
+  geo[GeoDNS name]
+  eu[EU PoP / region]
+  us[US PoP / region]
+  u1 --> any --> eu
+  u2 --> any --> us
+  u1 --> geo --> eu
+  u2 --> geo --> us
+```
+
+*Anycast: the same prefix, many places, BGP picks nearby. GeoDNS: the same name, different answers, the authoritative DNS picks.*
+
+---
+
+### Anycast, GeoDNS, and Global Traffic Steering <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when users are on more than one continent and a single regional load balancer is the p99. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Anycast: the same prefix, many places, BGP picks nearby. GeoDNS: the same name, different answers, the authoritative… <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: pick anycast when the front door is an edge network you do not want to CNAME per region. Pick GeoDNS when two origins must stay… <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Software vs Hardware vs DNS Load Balancing <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Software vs Hardware vs DNS Load Balancing <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  dns[DNS: many A/AAAA]
+  hw[Hardware / appliance]
+  sw[Software: nginx / HAProxy / Envoy]
+  mclb[Managed cloud LB]
+  dns --> origins[Origins]
+  hw --> origins
+  sw --> origins
+  mclb --> origins
+```
+
+*Four places a "load balancer" lives. Cloud SKUs are software in someone else's rack. DNS is not health-checked unless you added a product that is.*
+
+---
+
+### Software vs Hardware vs DNS Load Balancing <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when the sketch says "LB" and you need the SKU class. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Four places a "load balancer" lives. Cloud SKUs are software in someone else's rack. DNS is not health-checked unless… <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: default managed L4/L7 in two AZs. Software when you need a directive the SKU lacks. DNS as the only balancer only for truly… <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### TCP Handshake, Slow Start, and Congestion Control <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### TCP Handshake, Slow Start, and Congestion Control <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+sequenceDiagram
+  participant C as Client
+  participant S as Server
+  C->>S: SYN
+  S->>C: SYN-ACK
+  C->>S: ACK
+  Note over C,S: 1 RTT before HTTP
+  C->>S: TLS ClientHello
+  Note over C,S: more RTTs unless TLS 1.3 / 0-RTT
+  Note over C,S: slow start: cwnd grows, far RTT stays large
+```
+
+*A new connection to a far region pays handshake + TLS + slow start. Keep-alive and a nearby PoP exist because of this picture.*
+
+---
+
+### TCP Handshake, Slow Start, and Congestion Control <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when a far user is slow on the first request and you were about to add a cache for a 2 kB JSON. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* A new connection to a far region pays handshake + TLS + slow start. Keep-alive and a nearby PoP exist because of this… <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: if the payload is tiny and the user is far, draw RTTs, not JSON size. Pool, HTTP/2 or HTTP/3, and an edge. A bigger VM does not… <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
 ### Summary: Networking, Protocols, and Web Concepts <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
 
 ---
@@ -2366,6 +2976,212 @@ flowchart LR
 * [Pact](https://docs.pact.io/); [Spectral](https://stoplight.io/open-source/spectral) / [Buf](https://buf.build/) breaking-change CI <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
 * [OpenAPI Generator](https://openapi-generator.tech/) still needs a versioned spec <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
 * Old clients keep working without a release, or it is a new version <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### OpenAPI, Protobuf, Avro, and Thrift <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### OpenAPI, Protobuf, Avro, and Thrift <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  rest[Public HTTP] --> oas[OpenAPI]
+  grpc[Service to service] --> pb[Protobuf]
+  log[Event log] --> avro[Avro / Protobuf]
+  legacy[Old RPC] --> thrift[Thrift]
+```
+
+*One IDL per hop type is enough. Two IDLs for the same JSON is how you drift.*
+
+---
+
+### OpenAPI, Protobuf, Avro, and Thrift <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when the contract must be machine-checked, not a wiki. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* One IDL per hop type is enough. Two IDLs for the same JSON is how you drift. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [OpenAPI Specification](https://www.openapis.org/) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [Swagger UI](https://github.com/swagger-api/swagger-ui) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: public HTTP → OpenAPI. Mesh RPC → Protobuf. Log of record → Avro or Protobuf with a registry. Do not hand-wave "the JSON is the… <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### ETags, Conditional Requests, and HTTP Caching for APIs <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### ETags, Conditional Requests, and HTTP Caching for APIs <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+sequenceDiagram
+  participant C as Client
+  participant A as API
+  C->>A: GET /orders/9
+  A-->>C: 200 ETag "v7" body
+  C->>A: GET If-None-Match "v7"
+  A-->>C: 304 empty
+  C->>A: PATCH If-Match "v7"
+  A-->>C: 409 or 200
+```
+
+*ETag is a version token. `If-None-Match` skips the body. `If-Match` makes a write lose to a newer version.*
+
+---
+
+### ETags, Conditional Requests, and HTTP Caching for APIs <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when clients `GET` the same resource in a loop and you were about to invent a custom "version" header. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* ETag is a version token. `If-None-Match` skips the body. `If-Match` makes a write lose to a newer version. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [ETag](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/ETag) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: list endpoints that may 304. Do not `public` cache a response that contains another user's data. `If-Match` on PATCH is cheaper… <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Long-Running and Asynchronous APIs <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Long-Running and Asynchronous APIs <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+sequenceDiagram
+  participant C as Client
+  participant A as API
+  participant Q as Queue
+  participant W as Worker
+  C->>A: POST /exports
+  A->>Q: job id
+  A-->>C: 202 Location /exports/abc
+  W->>Q: take job
+  C->>A: GET /exports/abc
+  A-->>C: 200 status=done url=...
+```
+
+*Accept, return a resource, poll or webhook. The POST is not the job.*
+
+---
+
+### Long-Running and Asynchronous APIs <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when the work cannot finish inside the gateway timeout (often 29–60 s) and you were about to hold the HTTP socket. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Accept, return a resource, poll or webhook. The POST is not the job. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: if p99 work > gateway timeout, the API returns 202 and a URL (or a webhook). Never "the client retries the expensive POST until… <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### GraphQL N+1 and Batching <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### GraphQL N+1 and Batching <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  q[GraphQL query for orders and items]
+  q --> o1[Order 1]
+  q --> o2[Order 2]
+  q --> o3[Order 3]
+  o1 --> i1[items query]
+  o2 --> i2[items query]
+  o3 --> i3[items query]
+  q --> batch[DataLoader batch: items IN ids]
+```
+
+*Naive GraphQL: 1 + N store calls. Batched: 1 + 1. The query looked cheap. The resolver was not.*
+
+---
+
+### GraphQL N+1 and Batching <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when the GraphQL heading already warned you and you still need a picture for the resolver layer. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Naive GraphQL: 1 + N store calls. Batched: 1 + 1. The query looked cheap. The resolver was not. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [DataLoader](https://github.com/graphql/dataloader) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: every GraphQL sketch names batched resolvers and a complexity cap. "GraphQL is one round trip" is the client story, not the… <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### gRPC Unary vs Streaming <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### gRPC Unary vs Streaming <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  u[Unary: one req, one res]
+  cs[Client stream]
+  ss[Server stream]
+  b[Bidi]
+```
+
+*Four pictures. Timeouts, retries, and load balancing change with the picture. Do not say "gRPC" when you mean a server stream of ticks.*
+
+---
+
+### gRPC Unary vs Streaming <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when the gRPC heading listed four call types and you need to pick one on the sketch. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Four pictures. Timeouts, retries, and load balancing change with the picture. Do not say "gRPC" when you mean a server… <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [grpcurl](https://github.com/fullstorydev/grpcurl) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: default unary. Stream only when the product is a stream. Write the call type on the arrow. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Timeouts, Retries, and Deadlines <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Timeouts, Retries, and Deadlines <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+sequenceDiagram
+  participant C as Client
+  participant A as API
+  participant D as Dependency
+  C->>A: deadline 200ms
+  A->>D: timeout 150ms
+  D-->>A: miss
+  A-->>C: 504 or 503
+  Note over C,A: retry only if idempotent, with jitter
+```
+
+*Deadlines shrink as you go down. A client 200 ms budget cannot retry three 150 ms calls.*
+
+---
+
+### Timeouts, Retries, and Deadlines <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when a slow dependency will otherwise hold every caller. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Deadlines shrink as you go down. A client 200 ms budget cannot retry three 150 ms calls. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: write timeout < caller deadline. Retry only with a key and jitter. If retries are unbounded, you built a thundering herd… <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Public vs Internal APIs <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Public vs Internal APIs <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  mobile[Mobile / partner]
+  gw[Public gateway]
+  bff[BFF]
+  mesh[Internal gRPC / REST]
+  mobile --> gw --> bff --> mesh
+```
+
+*Public: versioned, rate-limited, boring. Internal: may be protobuf, may break with a lockstep deploy if one team owns both sides.*
+
+---
+
+### Public vs Internal APIs <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when one OpenAPI file is trying to be both the mobile contract and the mesh contract. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Public: versioned, rate-limited, boring. Internal: may be protobuf, may break with a lockstep deploy if one team owns… <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: two contracts if you have two audiences. A BFF is allowed to be ugly. A public `/v1` is not. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
 
 ---
 
@@ -2975,6 +3791,231 @@ flowchart TB
 
 ---
 
+### Isolation Levels and MVCC as a Picture <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Isolation Levels and MVCC as a Picture <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+sequenceDiagram
+  participant A as Tx A
+  participant B as Tx B
+  A->>A: read balance 100
+  B->>B: read balance 100
+  A->>A: write 40
+  B->>B: write 40
+  Note over A,B: Read Committed can lose a write. Serializable / a constraint does not.
+```
+
+*Two withdrawals. Isolation is which histories you allow. MVCC is how readers avoid waiting on writers.*
+
+---
+
+### Isolation Levels and MVCC as a Picture <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when "we use transactions" is the answer and two requests still see each other's half-writes. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Two withdrawals. Isolation is which histories you allow. MVCC is how readers avoid waiting on writers. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [MVCC](https://www.postgresql.org/docs/current/mvcc.html) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: default Read Committed plus constraints (unique, `UPDATE … WHERE version`). Promote isolation when the anomaly is a product bug.… <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### OLTP vs OLAP and Column vs Row Stores <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### OLTP vs OLAP and Column vs Row Stores <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  oltp[OLTP: one row, a transaction]
+  olap[OLAP: many rows, a scan]
+  row[Row store: Postgres]
+  col[Column store: warehouse]
+  oltp --> row
+  olap --> col
+```
+
+*Checkout is OLTP. Yesterday's revenue is OLAP. One engine can pretend to do both until a scan takes the row locks.*
+
+---
+
+### OLTP vs OLAP and Column vs Row Stores <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when the analytics query is about to share a primary with checkout. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Checkout is OLTP. Yesterday's revenue is OLAP. One engine can pretend to do both until a scan takes the row locks. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: do not run the dashboard `GROUP BY` on the checkout primary. Copy (CDC, dump, stream) to a column store. If the product is the… <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Read Replicas and Read-Your-Writes <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Read Replicas and Read-Your-Writes <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  w[Write] --> p[(Primary)]
+  p -->|async| r1[(Replica)]
+  p -->|async| r2[(Replica)]
+  session[Same user GET] --> p
+  other[Other reads] --> r1
+```
+
+*Replicas scale reads. The writer still hits the primary (or waits for apply) if they must see their own write.*
+
+---
+
+### Read Replicas and Read-Your-Writes <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when reads are the firehose and you already have a single-leader (Replication). <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Replicas scale reads. The writer still hits the primary (or waits for apply) if they must see their own write. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: replicas are eventual unless you paid for sync. Session reads after a write go to the leader (or wait). Draw the lag. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Change Data Capture <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Change Data Capture <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  db[(Primary WAL / binlog)]
+  cdc[CDC]
+  bus[Kafka / stream]
+  sink[Search / cache / warehouse]
+  db --> cdc --> bus --> sink
+```
+
+*The database already wrote a log. CDC tails it. Search and warehouses are derived — rebuildable.*
+
+---
+
+### Change Data Capture <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when another system must follow the primary without dual-writes. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* The database already wrote a log. CDC tails it. Search and warehouses are derived — rebuildable. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [Debezium](https://debezium.io/) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: CDC is derived data, not a second primary. If you cannot rebuild the sink from a snapshot + log, you dual-wrote in disguise. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### NewSQL and Distributed SQL <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### NewSQL and Distributed SQL <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  client[SQL client]
+  gw[Query layer]
+  p1[(Shard / range)]
+  p2[(Shard / range)]
+  client --> gw
+  gw --> p1
+  gw --> p2
+```
+
+*SQL in, ranges or shards behind a protocol that votes. You buy the protocol. You do not reimplement Paxos on the whiteboard.*
+
+---
+
+### NewSQL and Distributed SQL <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when you want SQL + transactions across machines and were about to shard [PostgreSQL](https://www. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* SQL in, ranges or shards behind a protocol that votes. You buy the protocol. You do not reimplement Paxos on the… <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [Google Cloud Spanner](https://cloud.google.com/spanner) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [CockroachDB](https://www.cockroachlabs.com/) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: if one primary [RDS](https://aws.amazon.com/rds/) meets the NFR, stop. If you need serializable across regions, name Spanner /… <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Time-Series, Search, and Multi-Model Stores <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Time-Series, Search, and Multi-Model Stores <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  ts[Time-series: write now, query ranges]
+  search[Search: terms to docs]
+  mm[Multi-model: one product, several APIs]
+```
+
+*Three extra cheap paths. If the path is "logs by minute" or "typeahead," the row store is the wrong default.*
+
+---
+
+### Time-Series, Search, and Multi-Model Stores <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when the query is time buckets, full text, or more than one model in one product — and you were about to jam it…. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Three extra cheap paths. If the path is "logs by minute" or "typeahead," the row store is the wrong default. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: specialist store when the query is the specialist. Two stores need CDC or an outbox. "Multi-model" does not make joins free. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Connection Pooling and Database Proxies <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Connection Pooling and Database Proxies <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  apps[Many app processes]
+  proxy[PgBouncer / RDS Proxy]
+  pg[(Postgres max_connections)]
+  apps --> proxy --> pg
+```
+
+*Apps think they have connections. The primary sees a few hundred. Transaction pooling vs session pooling is the trade-off.*
+
+---
+
+### Connection Pooling and Database Proxies <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when 200 app replicas × 20 connections each is 4 000 sessions on a primary that wanted 200. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Apps think they have connections. The primary sees a few hundred. Transaction pooling vs session pooling is the… <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [PgBouncer](https://www.pgbouncer.org/) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [Amazon RDS Proxy](https://aws.amazon.com/rds/proxy/) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: put a proxy in front of the primary before you raise `max_connections`. Size from in-flight work. Do not hold a pooled… <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Schema Evolution and Online Migrations <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Schema Evolution and Online Migrations <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  v1[v1: write old, read old]
+  dual[Dual-write or expand]
+  v2[v2: read new, stop writing old]
+  drop[Drop old]
+  v1 --> dual --> v2 --> drop
+```
+
+*Expand / migrate / contract. Never rename a column in one deploy that still has old readers.*
+
+---
+
+### Schema Evolution and Online Migrations <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when a deploy and a `ALTER TABLE` must not lock checkout. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Expand / migrate / contract. Never rename a column in one deploy that still has old readers. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [Buf](https://buf.build/) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: migrations are deploys. If old replicas cannot run against the new schema, you do not have a rolling deploy — you have an outage… <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
 ### Summary: Databases and Storage <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
 
 ---
@@ -3513,6 +4554,232 @@ flowchart TB
 
 ---
 
+### Cache-Aside vs Read-Through <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Cache-Aside vs Read-Through <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  subgraph aside [Cache-aside]
+    a1[App] --> c1[Cache]
+    a1 --> d1[Origin]
+  end
+  subgraph through [Read-through]
+    a2[App] --> c2[Cache]
+    c2 --> d2[Origin]
+  end
+```
+
+*Aside: two clients in the app (cache + DB). Through: one client (the cache), which knows the origin. Same hit/miss math. Different ownership of the stampede.*
+
+---
+
+### Cache-Aside vs Read-Through <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when the write-policy heading already made cache-aside the default and you still need the other fill picture. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Aside: two clients in the app (cache + DB). Through: one client (the cache), which knows the origin. Same hit/miss… <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: aside unless the product is a loading cache (DAX, CDN pull, Caffeine loader). Do not mix: aside fill plus write-through… <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### TTLs, Jitter, and Stale-While-Revalidate <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### TTLs, Jitter, and Stale-While-Revalidate <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  exp[TTL ends]
+  jitter[TTL + random skew]
+  swr[Serve stale, refresh in background]
+  exp --> stampede[Aligned miss storm]
+  jitter --> spread[Misses spread]
+  swr --> one[One fill, others hit stale]
+```
+
+*Aligned TTLs stampede. Jitter spreads. SWR keeps serving.*
+
+---
+
+### TTLs, Jitter, and Stale-While-Revalidate <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when every hot key expires at the same second (a deploy, a round TTL) or you can serve slightly stale while one…. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Aligned TTLs stampede. Jitter spreads. SWR keeps serving. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: never a round TTL on a hot key without jitter or SWR. If stale is forbidden, you cannot SWR — you must coalesce the fill… <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Cache Key Design and Negative Caching <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Cache Key Design and Negative Caching <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  bad[user:9 vs User:9 vs gzip vs locale]
+  good["v2:user:9:en:gzip"]
+  neg[404 for /missing → short TTL]
+  bad --> miss[False miss / leak]
+  good --> hit[True hit]
+  neg --> protect[Origin protected]
+```
+
+*Keys must include every input that changes the bytes. Missing keys need a short negative TTL.*
+
+---
+
+### Cache Key Design and Negative Caching <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when the cache "works" in staging and collides or never hits in prod. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Keys must include every input that changes the bytes. Missing keys need a short negative TTL. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: write the key formula on the sketch. Cache 404s for seconds, not hours, unless the miss is truly immutable. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Redis vs Memcached <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Redis vs Memcached <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  r[Redis / Valkey]
+  m[Memcached]
+  r --> ds[Data structures, TTL, optional persist]
+  m --> slab[Simple slab cache, multithreaded GET]
+```
+
+*Redis is a data structure server you might persist. Memcached is a cache. If you need a lock, a counter, or a stream, you already left Memcached.*
+
+---
+
+### Redis vs Memcached <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when the sketch says "a cache" and you must pick the product. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Redis is a data structure server you might persist. Memcached is a cache. If you need a lock, a counter, or a stream,… <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [Memcached](https://memcached.org/) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [Amazon ElastiCache Memcached](https://aws.amazon.com/elasticache/) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: Memcached for dumb bytes. Redis for everything else people call a cache. Neither is the system of record for money. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Cache Warming and Refresh-Ahead <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Cache Warming and Refresh-Ahead <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  empty[Empty replica]
+  warm[Warm: replay top-N / shadow]
+  ahead[Refresh-ahead: extend before TTL]
+  empty --> origin[Origin storm]
+  warm --> ready[Hits on day one]
+  ahead --> quiet[No aligned expiry]
+```
+
+*Warm before you take traffic. Refresh-ahead is SWR with a predictor.*
+
+---
+
+### Cache Warming and Refresh-Ahead <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when a deploy, a scale-out, or a new region starts empty and the first five minutes are an incident. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Warm before you take traffic. Refresh-ahead is SWR with a predictor. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: a new cache node is not ready at 0% hit ratio. Warm or slow-start. Refresh-ahead only on keys you know are hot. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Query-Level vs Object-Level Caching <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Query-Level vs Object-Level Caching <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  q[Query cache: hash SQL → rows]
+  o[Object cache: user:9 → JSON]
+  q --> hard[Hard to invalidate]
+  o --> del[DEL user:9]
+```
+
+*Query keys go stale in mysterious sets. Object keys die with the object.*
+
+---
+
+### Query-Level vs Object-Level Caching <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when you hashed `SELECT …` as the key and a single cell change cannot be invalidated. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Query keys go stale in mysterious sets. Object keys die with the object. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: cache objects with ids. If you cache a query, list every invalidation that query depends on — or use a 1–2 s TTL and accept… <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Browser and HTTP Cache Headers <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Browser and HTTP Cache Headers <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  b[Browser cache]
+  cdn[Shared CDN]
+  origin[Origin]
+  b -->|private| origin
+  b -->|public| cdn --> origin
+```
+
+*`private` stops at the browser. `public` may live on a shared CDN. `no-store` means do not remember.*
+
+---
+
+### Browser and HTTP Cache Headers <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when the CDN heading is about PoPs and you still need the headers the browser obeys. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* `private` stops at the browser. `public` may live on a shared CDN. `no-store` means do not remember. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: hashed filenames + long `max-age` for static. Personalized HTML is `private` or `no-store`. Write `Vary` whenever the body… <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Origin Shield and CDN Cache Keys <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Origin Shield and CDN Cache Keys <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  p1[PoP 1]
+  p2[PoP 2]
+  p3[PoP 3]
+  shield[Origin shield PoP]
+  origin[Origin]
+  p1 --> shield
+  p2 --> shield
+  p3 --> shield
+  shield --> origin
+```
+
+*Three PoPs miss. One shield talks to origin. Cache keys must match or the shield never hits.*
+
+---
+
+### Origin Shield and CDN Cache Keys <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when many PoPs miss at once and the origin sees a fan-in storm. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Three PoPs miss. One shield talks to origin. Cache keys must match or the shield never hits. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: shield the origin. Name the cache key. If marketing query params are in the key, you do not have a CDN — you have a very… <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
 ### Summary: Caching and Content Delivery Networks <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
 
 ---
@@ -3921,6 +5188,244 @@ flowchart TB
 * Groups: SFU, not N² P2P — [mediasoup](https://mediasoup.org/), [Janus](https://janus.conf.meetecho.com/), [LiveKit](https://livekit.io/), [Pion](https://github.com/pion/webrtc) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
 * Hosted: [Twilio](https://www.twilio.com/docs/video) Video, [Daily](https://www.daily.co/), [Agora](https://www.agora.io/), [Amazon Chime SDK](https://aws.amazon.com/chime/chime-sdk/) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
 * Design Zoom later reuses SFU vs MCU; this heading is the two paths <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Kafka vs RabbitMQ vs SQS vs Pulsar <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Kafka vs RabbitMQ vs SQS vs Pulsar <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  job[One worker should do it once] --> q[SQS / RabbitMQ]
+  facts[Many teams replay the same facts] --> log[Kafka / Pulsar log]
+  fan[Push copies now] --> pub[SNS / Pub/Sub]
+  both[Queue and log in one product] --> pulsar[Pulsar]
+```
+
+*Job vs fact vs fan-out. Kafka is not a nicer SQS. SQS is not a worse Kafka.*
+
+---
+
+### Kafka vs RabbitMQ vs SQS vs Pulsar <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when Message Brokers already listed products and you need a pick, not a catalog. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Job vs fact vs fan-out. Kafka is not a nicer SQS. SQS is not a worse Kafka. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [Amazon SQS](https://aws.amazon.com/sqs/) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [SNS](https://aws.amazon.com/sns/) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: emails, thumbnails, "do this once" → queue. Event of record, many consumers, rewind → log. Do not put Kafka in the sketch to… <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Consumer Groups, Partitions, and Ordering <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Consumer Groups, Partitions, and Ordering <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  t[Topic]
+  p0[Partition 0]
+  p1[Partition 1]
+  t --> p0
+  t --> p1
+  subgraph g [Group billing]
+    c1[Consumer A]
+    c2[Consumer B]
+  end
+  p0 --> c1
+  p1 --> c2
+```
+
+*A partition is the unit of order and of parallelism. A group: each partition to one member. A second group starts at its own offset.*
+
+---
+
+### Consumer Groups, Partitions, and Ordering <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when the log heading said "offset" and you need who shares work and what stays ordered. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* A partition is the unit of order and of parallelism. A group: each partition to one member. A second group starts at… <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [Apache Kafka](https://kafka.apache.org/) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [Amazon Kinesis](https://aws.amazon.com/kinesis/) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: write partition key and group name on the sketch. If you need global order, you accepted a single-partition ceiling. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Dead-Letter Queues and Delayed Messages <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Dead-Letter Queues and Delayed Messages <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  q[Work queue]
+  retry[Retry with backoff]
+  dlq[DLQ]
+  delay[Delayed / scheduled]
+  q --> retry --> q
+  retry -->|max attempts| dlq
+  delay -->|visible at T| q
+```
+
+*Retries are the loop. DLQ is the parking lot. Delay is a clock, not a failure.*
+
+---
+
+### Dead-Letter Queues and Delayed Messages <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when poison-message handling (earlier) needs a place and a clock. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Retries are the loop. DLQ is the parking lot. Delay is a clock, not a failure. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [Amazon SQS DLQ](https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-dead-letter-queues.html) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [RabbitMQ](https://www.rabbitmq.com/) dead-letter exchanges**; **[Azure Service Bus](https://azure.microsoft.com/products/service-bus) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: every work queue names a DLQ + alert. Delay is a first-class clock. Poison without a DLQ is an infinite retry (Large-Scale… <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Transactional Outbox and Inbox <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Transactional Outbox and Inbox <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  tx[One DB tx: row + outbox]
+  pub[Publisher / CDC]
+  bus[Broker]
+  in[Inbox table]
+  work[Side effect]
+  tx --> pub --> bus --> in --> work
+```
+
+*Producer: outbox in the same transaction. Consumer: inbox unique key before the effect. Dual-write is the bug this exists to prevent.*
+
+---
+
+### Transactional Outbox and Inbox <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when the database commit and the "I published" bit must not diverge. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Producer: outbox in the same transaction. Consumer: inbox unique key before the effect. Dual-write is the bug this… <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: never `COMMIT` then `PUBLISH` as two hopes. Outbox or CDC. Consumers upsert on event id. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Competing Consumers vs Fan-out <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Competing Consumers vs Fan-out <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  subgraph compete [Competing]
+    q[Queue]
+    q --> w1[W1]
+    q --> w2[W2]
+  end
+  subgraph fan [Fan-out]
+    t[Topic]
+    t --> a[Group A]
+    t --> b[Group B]
+  end
+```
+
+*Competing: one winner. Fan-out: every group gets a copy. Kafka does fan-out with*
+
+---
+
+### Competing Consumers vs Fan-out <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when you must say whether one worker or every subscription should see the message. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Competing: one winner. Fan-out: every group gets a copy. Kafka does fan-out with <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: if two teams must not share a failure, they do not share a queue. Fan-out to two buffers. If only one side effect should happen,… <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Offset Commits, Replay, and Retention <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Offset Commits, Replay, and Retention <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  log[Partition log]
+  off[Committed offset]
+  ret[Retention: time / size / compact]
+  log --> off
+  ret --> log
+```
+
+*The consumer's offset is the checkpoint. Retention is when the bytes vanish. Compacted topics keep the latest value per key.*
+
+---
+
+### Offset Commits, Replay, and Retention <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when "we can replay Kafka" is the claim and nobody named who moves the cursor. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* The consumer's offset is the checkpoint. Retention is when the bytes vanish. Compacted topics keep the latest value… <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: commit offset after the inbox/effect. Write retention on the topic. Replay is a runbook, not a personality. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Schema Registry for Events <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Schema Registry for Events <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  prod[Producer]
+  reg[Schema Registry]
+  topic[Topic]
+  cons[Consumer]
+  prod --> reg
+  prod --> topic --> cons
+  cons --> reg
+```
+
+*The registry is the contract. Incompatible schema does not enter the topic (if you enforce it).*
+
+---
+
+### Schema Registry for Events <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when producers and consumers ship on different days and JSON "we'll be careful" is the contract. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* The registry is the contract. Incompatible schema does not enter the topic (if you enforce it). <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [Confluent Schema Registry](https://docs.confluent.io/platform/current/schema-registry/index.html) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [Karapace](https://karapace.io/) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: events have a schema id, not "the JSON looks right." Breaking changes get a new type or a new topic — same expand/contract as… <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Push vs Pull Delivery <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Push vs Pull Delivery <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  pull[Worker pulls / long-polls]
+  push[Broker pushes HTTP / gRPC]
+  pull --> worker1[Worker]
+  push --> worker2[Worker]
+```
+
+*Pull: worker asks (SQS long poll, Kafka poll). Push: broker calls you (SNS HTTP, Pub/Sub push, webhooks).*
+
+---
+
+### Push vs Pull Delivery <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when you must say who opens the connection. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Pull: worker asks (SQS long poll, Kafka poll). Push: broker calls you (SNS HTTP, Pub/Sub push, webhooks). <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: pull when you own the worker fleet. Push when the platform should wake you. Either way the effect is idempotent. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
 
 ---
 
@@ -4593,6 +6098,271 @@ flowchart TB
 
 ---
 
+### Client-Server, Peer-to-Peer, and Hexagonal Architecture <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Client-Server, Peer-to-Peer, and Hexagonal Architecture <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  subgraph cs [Client-server]
+    c[Client] --> s[Server]
+  end
+  subgraph p2p [Peer-to-peer]
+    a[Peer] <--> b[Peer]
+  end
+  subgraph hex [Hexagonal]
+    dom[Domain]
+    http[HTTP adapter]
+    sql[SQL adapter]
+    http --> dom
+    sql --> dom
+  end
+```
+
+*Client-server is this book's default. P2P is when there is no center (WebRTC, some CDNs, blockchains). Hexagonal: adapters face inward — N-tier already named it; this is the picture.*
+
+---
+
+### Client-Server, Peer-to-Peer, and Hexagonal Architecture <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when N-tier already drew layers and you still need the other two classic shapes, plus hexagonal as the dependency…. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Client-server is this book's default. P2P is when there is no center (WebRTC, some CDNs, blockchains). Hexagonal:… <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: default client-server + hexagonal inside the server. Draw P2P only when a peer actually talks to a peer. Do not invert… <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Strangler Fig and Incremental Extraction <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Strangler Fig and Incremental Extraction <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  user[User]
+  facade[Facade / gateway]
+  old[Monolith]
+  neu[New service]
+  user --> facade
+  facade -->|legacy routes| old
+  facade -->|strangled routes| neu
+```
+
+*New work goes to the new service. The facade shrinks the monolith. Both run. One URL space.*
+
+---
+
+### Strangler Fig and Incremental Extraction <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when the monolith heading said "extract later" and you need the routing picture. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* New work goes to the new service. The facade shrinks the monolith. Both run. One URL space. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: extract one bounded context with its own data. A big-bang "microservices rewrite" is not strangler — it is a second monolith in… <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Sidecar, Ambassador, and Adapter <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Sidecar, Ambassador, and Adapter <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  subgraph pod [Pod]
+    app[App]
+    side[Sidecar: mesh / logs]
+    amb[Ambassador: outbound proxy]
+    adp[Adapter: reshape]
+    app --> side
+    app --> amb
+    app --> adp
+  end
+```
+
+*Sidecar: helper next to the app (Envoy, log shipper). Ambassador: outbound specialist. Adapter: translate a legacy protocol. Library vs sidecar is the ops trade-off.*
+
+---
+
+### Sidecar, Ambassador, and Adapter <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when the mesh heading said "sidecar" and you need the other two container-pattern cousins. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Sidecar: helper next to the app (Envoy, log shipper). Ambassador: outbound specialist. Adapter: translate a legacy… <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: a sidecar is ops and policy, not business logic. If the helper is domain code, it is a service, not a sidecar. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Cell-Based Architecture <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Cell-Based Architecture <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  router[Cell router]
+  subgraph c1 [Cell 1]
+    a1[App]
+    d1[(Data)]
+  end
+  subgraph c2 [Cell 2]
+    a2[App]
+    d2[(Data)]
+  end
+  router --> c1
+  router --> c2
+```
+
+*Users or tenants map to a cell. A bad deploy or a hot key stays in that cell. Cross-cell is rare and explicit.*
+
+---
+
+### Cell-Based Architecture <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when blast radius (Large-Scale extra) must be a hard wall, not a bulkhead on a thread pool. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Users or tenants map to a cell. A bad deploy or a hot key stays in that cell. Cross-cell is rare and explicit. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: a cell is data + compute + deploy. If cells share the writer, you drew a bulkhead and called it a cell. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Serverless and FaaS <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Serverless and FaaS <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  ev[HTTP / queue / schedule]
+  fn[Function]
+  managed[(Managed store)]
+  ev --> fn --> managed
+```
+
+*Event in, short compute, state out. Cold start and connection pooling are the tax. The function is not a 4-hour batch.*
+
+---
+
+### Serverless and FaaS <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when the unit of compute should be a function the platform scales, not a replica you SSH into. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Event in, short compute, state out. Cold start and connection pooling are the tax. The function is not a 4-hour batch. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [AWS Lambda](https://aws.amazon.com/lambda/) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [Google Cloud Functions](https://cloud.google.com/functions) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: serverless for bursty, stateless, short work. A 24/7 hot API with a stable QPS may be cheaper as always-on replicas. Draw the… <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Rolling, Blue-Green, and Canary Deploys <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Rolling, Blue-Green, and Canary Deploys <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  roll[Rolling: replace a few at a time]
+  bg[Blue-green: two fleets, flip]
+  can[Canary: 1 percent, then more]
+```
+
+*Rolling is the default. Blue-green is a fast flip (and 2× cost). Canary is a measured bet. All three need a health check and a rollback.*
+
+---
+
+### Rolling, Blue-Green, and Canary Deploys <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when "we deploy" is a risk and you have not named the traffic move. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Rolling is the default. Blue-green is a fast flip (and 2× cost). Canary is a measured bet. All three need a health… <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: pick rolling unless you need instant rollback (blue-green) or a tiny blast radius (canary). Mix of binaries + mix of schemas =… <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Database per Service vs Shared Database <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Database per Service vs Shared Database <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  subgraph shared [Shared DB]
+    s1[Svc A] --> db[(One schema)]
+    s2[Svc B] --> db
+  end
+  subgraph owned [DB per service]
+    a2[Svc A] --> da[(A data)]
+    b2[Svc B] --> db2[(B data)]
+    a2 -->|API or event| b2
+  end
+```
+
+*Shared tables are one blast radius and one on-call. Ownership is an API or an event, not a foreign key across teams.*
+
+---
+
+### Database per Service vs Shared Database <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when two "microservices" still `JOIN` across the same tables. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Shared tables are one blast radius and one on-call. Ownership is an API or an event, not a foreign key across teams. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: if you cannot drop the other team's table without a meeting, you do not have two services. You have two processes and one… <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Multi-Tenancy Models <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Multi-Tenancy Models <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  silo[Silo: cell per tenant]
+  bridge[Bridge: shared compute, DB per tenant]
+  pool[Pool: shared everything, tenant_id]
+```
+
+*Silo is isolation. Pool is efficiency. Bridge is the messy middle. Security later owns authz; here you own noisy-neighbor and data cut.*
+
+---
+
+### Multi-Tenancy Models <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when more than one customer shares the product and you have not said what they share. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Silo is isolation. Pool is efficiency. Bridge is the messy middle. Security later owns authz; here you own… <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: write silo / bridge / pool on the sketch. Pool without `tenant_id` in the cache key is a data leak, not a cache. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Feature Flags and Progressive Delivery <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Feature Flags and Progressive Delivery <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  flag[Flag service]
+  app[App]
+  user[User / tenant]
+  flag --> app --> user
+```
+
+*The binary is already everywhere. The flag picks the path. Rollback is a toggle, not a redeploy — until the old path is deleted.*
+
+---
+
+### Feature Flags and Progressive Delivery <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when a deploy is too coarse and you need who sees the code path. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* The binary is already everywhere. The flag picks the path. Rollback is a toggle, not a redeploy — until the old path… <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [LaunchDarkly](https://launchdarkly.com/) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [Unleash](https://www.getunleash.io/) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: a flag is a short-lived fork. Name the owner and the delete date. A flag that is always on is just the product — delete the old… <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
 ### Summary: Architectural Patterns, Microservices, and Cloud-Native Architecture <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
 
 ---
@@ -5116,6 +6886,181 @@ flowchart LR
 * [MirrorMaker 2](https://kafka.apache.org/documentation/#georeplication) / [Cluster Linking](https://docs.confluent.io/platform/current/multi-dc-deployments/cluster-linking/index.html): offsets are not a stretched cluster <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
 * [CRDTs](https://crdt.tech/) merge; sketches (next chapter) do not <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
 * Working rule: two regions get a witness or go passive; draw voters on the map <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Consistency Models: Linearizability, Sequential, and Causal <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Consistency Models: Linearizability, Sequential, and Causal <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  lin[Linearizable: one real-time order]
+  seq[Sequential: one agreed order, not real-time]
+  caus[Causal: cause before effect]
+  ev[Eventual: converge later]
+  lin --> seq --> caus --> ev
+```
+
+*Linearizable is the strictest common word. Sequential is a single order without the real-time cut. Causal is "I saw B because I saw A." Eventual is "later."*
+
+---
+
+### Consistency Models: Linearizability, Sequential, and Causal <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when "strong consistency" is too vague and you need a word the test can fail. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Linearizable is the strictest common word. Sequential is a single order without the real-time cut. Causal is "I saw B… <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: if a stale read is a bug, say linearizable (or "primary read") and pay the latency. If "happens-before" is enough, say causal.… <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Dual Writes vs a Single Transaction <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Dual Writes vs a Single Transaction <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+sequenceDiagram
+  participant A as App
+  participant D as Database
+  participant Q as Queue
+  A->>D: COMMIT order
+  Note over A,Q: process dies here
+  A->>Q: publish order.created
+  Note over Q: never sent
+```
+
+*Two commits is two hopes. The crash in the middle is the product.*
+
+---
+
+### Dual Writes vs a Single Transaction <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when the sketch updates two stores in two `COMMIT`s and calls it fine. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Two commits is two hopes. The crash in the middle is the product. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: two stores → outbox, CDC, or a saga. If you cannot name which, you dual-wrote. Draw the crash. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Shared-Nothing vs Shared-Disk <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Shared-Nothing vs Shared-Disk <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  subgraph sn [Shared-nothing]
+    n1[Node + its disk]
+    n2[Node + its disk]
+  end
+  subgraph sd [Shared-disk]
+    a[Node A]
+    b[Node B]
+    disk[(Shared storage)]
+    a --> disk
+    b --> disk
+  end
+```
+
+*Shared-nothing: each node owns bytes; replication copies them. Shared-disk: two computers, one storage — fencing the disk is the whole plot.*
+
+---
+
+### Shared-Nothing vs Shared-Disk <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when you add a second node and have not said whether they share a disk. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Shared-nothing: each node owns bytes; replication copies them. Shared-disk: two computers, one storage — fencing the… <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: default shared-nothing. If two nodes can write one volume, you need fencing, not hope. Do not "share EBS" to skip replication. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Causal Order vs Total Order <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Causal Order vs Total Order <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  subgraph causal [Causal]
+    a[Post]
+    b[Reply]
+    a --> b
+  end
+  subgraph total [Total]
+    t[Single log: A then B then C]
+  end
+```
+
+*Causal: cause before effect; concurrent events may stay unordered. Total: every pair has a winner. Total is expensive. Causal is usually enough.*
+
+---
+
+### Causal Order vs Total Order <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when the sketch says "ordered" and you need whose order. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Causal: cause before effect; concurrent events may stay unordered. Total: every pair has a winner. Total is expensive.… <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: write causal unless the product names a single sequence. If you need total, name the one log / leader. "The queue is ordered"… <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Generation Numbers and Epochs <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Generation Numbers and Epochs <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+sequenceDiagram
+  participant Old as Leader term 4
+  participant New as Leader term 5
+  participant F as Follower
+  Note over Old: partitioned, still sending
+  New->>F: append term=5
+  Old->>F: append term=4
+  F-->>Old: reject stale generation
+```
+
+*A generation / term / epoch / fencing token is a number that only goes up. Lower loses.*
+
+---
+
+### Generation Numbers and Epochs <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when a leader, a lock, or a replica set restarts and stale messages from the previous life must not win. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* A generation / term / epoch / fencing token is a number that only goes up. Lower loses. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: every failover story names a generation that only increases. If the old primary can still write without that check, you have… <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Leases vs Locks <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Leases vs Locks <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  lease[Lease: time-bounded liveness]
+  lock[Lock: at most one holder]
+  fence[Fence: resource checks token]
+  lease --> lock
+  lock --> fence
+```
+
+*Lease: heartbeat / TTL. Lock: mutual exclusion. Fence: the storage refuses the old holder. You want all three for money.*
+
+---
+
+### Leases vs Locks <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when the lock heading gave you fencing and you still need the clock that says "I am alive. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Lease: heartbeat / TTL. Lock: mutual exclusion. Fence: the storage refuses the old holder. You want all three for money. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: TTL-only locks are hints. For correctness, the write checks a generation. If you cannot change the resource, you cannot lock it… <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
 
 ---
 
