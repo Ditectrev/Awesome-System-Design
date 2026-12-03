@@ -187,6 +187,11 @@ We are so thankful for every contribution, which makes sure we can deliver top-n
     - [diagrams.net and Cloud Icon Sets](#diagramsnet-and-cloud-icon-sets)
     - [Miro, FigJam, and Other Whiteboards You May Be Handed](#miro-figjam-and-other-whiteboards-you-may-be-handed)
   - [How this book is organized](#how-this-book-is-organized)
+  - [Functional vs Non-Functional Requirements](#functional-vs-non-functional-requirements)
+  - [The Request Path You Always Draw](#the-request-path-you-always-draw)
+  - [Trade-offs You Will Keep Making](#trade-offs-you-will-keep-making)
+  - [Stateless vs Stateful at the First Sketch](#stateless-vs-stateful-at-the-first-sketch)
+  - [Concurrency vs Parallelism](#concurrency-vs-parallelism)
   - [Summary: Introduction to System Design](#summary-introduction-to-system-design)
 - [Large-Scale Systems: Scalability, Availability, Reliability, and Performance](#large-scale-systems-scalability-availability-reliability-and-performance)
   - [What Large-Scale Means](#what-large-scale-means)
@@ -213,6 +218,14 @@ We are so thankful for every contribution, which makes sure we can deliver top-n
     - [RPO, RTO, and Backup Strategies](#rpo-rto-and-backup-strategies)
     - [Multi-Region and Multi-Datacenter Failover](#multi-region-and-multi-datacenter-failover)
   - [Capacity Planning and Back-of-the-Envelope Math](#capacity-planning-and-back-of-the-envelope-math)
+  - [Consistency vs Availability as a Quality](#consistency-vs-availability-as-a-quality)
+  - [Consistency Patterns: Weak, Eventual, and Strong](#consistency-patterns-weak-eventual-and-strong)
+  - [Overload, Load Shedding, and Graceful Degradation](#overload-load-shedding-and-graceful-degradation)
+  - [Elasticity and Auto-Scaling](#elasticity-and-auto-scaling)
+  - [MTTF, MTTR, and Error Budgets](#mttf-mttr-and-error-budgets)
+  - [Isolation and Blast Radius](#isolation-and-blast-radius)
+  - [Read-Heavy vs Write-Heavy vs Mixed Workloads](#read-heavy-vs-write-heavy-vs-mixed-workloads)
+  - [Little's Law](#littles-law)
   - [Summary: Large-Scale Systems: Scalability, Availability, Reliability, and Performance](#summary-large-scale-systems-scalability-availability-reliability-and-performance)
 - [Networking, Protocols, and Web Concepts](#networking-protocols-and-web-concepts)
   - [IP Addressing](#ip-addressing)
@@ -236,6 +249,13 @@ We are so thankful for every contribution, which makes sure we can deliver top-n
     - [Health Checks, Sticky Sessions, and Failover](#health-checks-sticky-sessions-and-failover)
   - [Clustering vs Load Balancing](#clustering-vs-load-balancing)
   - [Checksums and Integrity on the Wire](#checksums-and-integrity-on-the-wire)
+  - [Recursive vs Iterative DNS Queries](#recursive-vs-iterative-dns-queries)
+  - [HTTP/2, HTTP/3, and Head-of-Line Blocking](#http2-http3-and-head-of-line-blocking)
+  - [TLS Termination and Re-encryption](#tls-termination-and-re-encryption)
+  - [Connection Pooling and Keep-Alive](#connection-pooling-and-keep-alive)
+  - [Anycast, GeoDNS, and Global Traffic Steering](#anycast-geodns-and-global-traffic-steering)
+  - [Software vs Hardware vs DNS Load Balancing](#software-vs-hardware-vs-dns-load-balancing)
+  - [TCP Handshake, Slow Start, and Congestion Control](#tcp-handshake-slow-start-and-congestion-control)
   - [Summary: Networking, Protocols, and Web Concepts](#summary-networking-protocols-and-web-concepts)
 - [API Design](#api-design)
   - [What an API Must Make Obvious](#what-an-api-must-make-obvious)
@@ -251,6 +271,13 @@ We are so thankful for every contribution, which makes sure we can deliver top-n
   - [Idempotency in APIs](#idempotency-in-apis)
   - [Rate Limiting as an API Concern](#rate-limiting-as-an-api-concern)
   - [Error Contracts and Backward Compatibility](#error-contracts-and-backward-compatibility)
+  - [OpenAPI, Protobuf, Avro, and Thrift](#openapi-protobuf-avro-and-thrift)
+  - [ETags, Conditional Requests, and HTTP Caching for APIs](#etags-conditional-requests-and-http-caching-for-apis)
+  - [Long-Running and Asynchronous APIs](#long-running-and-asynchronous-apis)
+  - [GraphQL N+1 and Batching](#graphql-n1-and-batching)
+  - [gRPC Unary vs Streaming](#grpc-unary-vs-streaming)
+  - [Timeouts, Retries, and Deadlines](#timeouts-retries-and-deadlines)
+  - [Public vs Internal APIs](#public-vs-internal-apis)
   - [Summary: API Design](#summary-api-design)
 - [Databases and Storage](#databases-and-storage)
   - [What a Database Is in System Design](#what-a-database-is-in-system-design)
@@ -274,6 +301,14 @@ We are so thankful for every contribution, which makes sure we can deliver top-n
     - [Shard Keys That Age Well](#shard-keys-that-age-well)
     - [Resharding and Directory-Based Routing](#resharding-and-directory-based-routing)
   - [When to Pick SQL vs NoSQL](#when-to-pick-sql-vs-nosql)
+  - [Isolation Levels and MVCC as a Picture](#isolation-levels-and-mvcc-as-a-picture)
+  - [OLTP vs OLAP and Column vs Row Stores](#oltp-vs-olap-and-column-vs-row-stores)
+  - [Read Replicas and Read-Your-Writes](#read-replicas-and-read-your-writes)
+  - [Change Data Capture](#change-data-capture)
+  - [NewSQL and Distributed SQL](#newsql-and-distributed-sql)
+  - [Time-Series, Search, and Multi-Model Stores](#time-series-search-and-multi-model-stores)
+  - [Connection Pooling and Database Proxies](#connection-pooling-and-database-proxies)
+  - [Schema Evolution and Online Migrations](#schema-evolution-and-online-migrations)
   - [Summary: Databases and Storage](#summary-databases-and-storage)
 - [Caching and Content Delivery Networks](#caching-and-content-delivery-networks)
   - [Why Caching Shows Up in Almost Every Design](#why-caching-shows-up-in-almost-every-design)
@@ -286,6 +321,14 @@ We are so thankful for every contribution, which makes sure we can deliver top-n
   - [Content Delivery Networks](#content-delivery-networks)
     - [Push CDNs vs Pull CDNs](#push-cdns-vs-pull-cdns)
     - [What a CDN Does Not Solve](#what-a-cdn-does-not-solve)
+  - [Cache-Aside vs Read-Through](#cache-aside-vs-read-through)
+  - [TTLs, Jitter, and Stale-While-Revalidate](#ttls-jitter-and-stale-while-revalidate)
+  - [Cache Key Design and Negative Caching](#cache-key-design-and-negative-caching)
+  - [Redis vs Memcached](#redis-vs-memcached)
+  - [Cache Warming and Refresh-Ahead](#cache-warming-and-refresh-ahead)
+  - [Query-Level vs Object-Level Caching](#query-level-vs-object-level-caching)
+  - [Browser and HTTP Cache Headers](#browser-and-http-cache-headers)
+  - [Origin Shield and CDN Cache Keys](#origin-shield-and-cdn-cache-keys)
   - [Summary: Caching and Content Delivery Networks](#summary-caching-and-content-delivery-networks)
 - [Message Queues, Streams, and Real-Time Communication](#message-queues-streams-and-real-time-communication)
   - [Synchronous vs Asynchronous Paths](#synchronous-vs-asynchronous-paths)
@@ -298,6 +341,14 @@ We are so thankful for every contribution, which makes sure we can deliver top-n
   - [Task Queues](#task-queues)
   - [Long Polling, WebSockets, and Server-Sent Events](#long-polling-websockets-and-server-sent-events)
   - [WebRTC and Real-Time Media Paths](#webrtc-and-real-time-media-paths)
+  - [Kafka vs RabbitMQ vs SQS vs Pulsar](#kafka-vs-rabbitmq-vs-sqs-vs-pulsar)
+  - [Consumer Groups, Partitions, and Ordering](#consumer-groups-partitions-and-ordering)
+  - [Dead-Letter Queues and Delayed Messages](#dead-letter-queues-and-delayed-messages)
+  - [Transactional Outbox and Inbox](#transactional-outbox-and-inbox)
+  - [Competing Consumers vs Fan-out](#competing-consumers-vs-fan-out)
+  - [Offset Commits, Replay, and Retention](#offset-commits-replay-and-retention)
+  - [Schema Registry for Events](#schema-registry-for-events)
+  - [Push vs Pull Delivery](#push-vs-pull-delivery)
   - [Summary: Message Queues, Streams, and Real-Time Communication](#summary-message-queues-streams-and-real-time-communication)
 - [Architectural Patterns, Microservices, and Cloud-Native Architecture](#architectural-patterns-microservices-and-cloud-native-architecture)
   - [N-Tier and Layered Architectures](#n-tier-and-layered-architectures)
@@ -319,6 +370,15 @@ We are so thankful for every contribution, which makes sure we can deliver top-n
     - [VMs vs Containers](#vms-vs-containers)
     - [Orchestration, Twelve-Factor, and Stateless Services](#orchestration-twelve-factor-and-stateless-services)
     - [Managed Building Blocks vs Running Your Own](#managed-building-blocks-vs-running-your-own)
+  - [Client-Server, Peer-to-Peer, and Hexagonal Architecture](#client-server-peer-to-peer-and-hexagonal-architecture)
+  - [Strangler Fig and Incremental Extraction](#strangler-fig-and-incremental-extraction)
+  - [Sidecar, Ambassador, and Adapter](#sidecar-ambassador-and-adapter)
+  - [Cell-Based Architecture](#cell-based-architecture)
+  - [Serverless and FaaS](#serverless-and-faas)
+  - [Rolling, Blue-Green, and Canary Deploys](#rolling-blue-green-and-canary-deploys)
+  - [Database per Service vs Shared Database](#database-per-service-vs-shared-database)
+  - [Multi-Tenancy Models](#multi-tenancy-models)
+  - [Feature Flags and Progressive Delivery](#feature-flags-and-progressive-delivery)
   - [Summary: Architectural Patterns, Microservices, and Cloud-Native Architecture](#summary-architectural-patterns-microservices-and-cloud-native-architecture)
 - [Distributed Systems](#distributed-systems)
   - [Why Distributed Systems Fail Differently](#why-distributed-systems-fail-differently)
@@ -329,6 +389,12 @@ We are so thankful for every contribution, which makes sure we can deliver top-n
   - [Split Brain and Network Partitions](#split-brain-and-network-partitions)
   - [Idempotency, Dedup, and Exactly-Once Illusions](#idempotency-dedup-and-exactly-once-illusions)
   - [Multi-Datacenter Designs](#multi-datacenter-designs)
+  - [Consistency Models: Linearizability, Sequential, and Causal](#consistency-models-linearizability-sequential-and-causal)
+  - [Dual Writes vs a Single Transaction](#dual-writes-vs-a-single-transaction)
+  - [Shared-Nothing vs Shared-Disk](#shared-nothing-vs-shared-disk)
+  - [Causal Order vs Total Order](#causal-order-vs-total-order)
+  - [Generation Numbers and Epochs](#generation-numbers-and-epochs)
+  - [Leases vs Locks](#leases-vs-locks)
   - [Summary: Distributed Systems](#summary-distributed-systems)
 - [Algorithms and Data Structures for System Design](#algorithms-and-data-structures-for-system-design)
   - [Which Algorithms Show Up in System Design](#which-algorithms-show-up-in-system-design)
@@ -884,9 +950,151 @@ Do not collect twenty cloud accounts today. Collect a canvas ([Excalidraw](https
 
 Your loop for the rest of today: finish this chapter, then in Large-Scale Systems: Scalability, Availability, Reliability, and Performance learn the qualities every later path is judged by.
 
+### Functional vs Non-Functional Requirements
+
+**You use this when** you are about to draw boxes and have not yet written what must be **true**. Functional requirements are **what** the path does. Non-functional requirements (NFRs) are **how well** it must do it. Mixing them is how a sketch grows logos with no SLO.
+
+```mermaid
+flowchart TB
+  subgraph fn [Functional]
+    f1[Shorten a URL]
+    f2[Redirect]
+    f3[Show click count]
+  end
+  subgraph nfn [Non-functional]
+    n1[p99 redirect under 50 ms]
+    n2[99.9 percent available]
+    n3[Writes durable across one AZ death]
+  end
+  fn --> sketch[Boxes]
+  nfn --> sketch
+```
+
+*Functional names the verbs. NFRs name the numbers. Boxes come third.*
+
+**Walkthrough.** A URL shortener that "works" is not a design. `POST /links` returns a code, `GET /{code}` redirects — that is functional (API Design will write the contract). p99 redirect under 50 ms, 99.9% availability, RPO of 0 for the mapping, 10 k QPS — those are NFRs (Large-Scale Systems will give you the vocabulary). If the interviewer (or your tech spec) only listed verbs, **you** invent the NFRs and say them out loud. Wrong numbers are cheaper than missing numbers.
+
+The later optional chapter **Clarify Functional and Non-Functional Requirements** is the same split under a clock. Here it is the habit for every sketch in this book.
+
+**Working rule:** two lists before the first cylinder. Verbs on the left. Qualities with **units** on the right. If an NFR has no number, it is a wish.
+
+### The Request Path You Always Draw
+
+**You use this when** someone asks "what is the system?" and you are tempted to open with a product logo. The answer is a **path**: who talks to whom, in order, for one request.
+
+```mermaid
+flowchart LR
+  user[User]
+  dns[DNS]
+  cdn[CDN / edge]
+  lb[Load balancer]
+  app[Stateless app]
+  cache[Cache]
+  db[(Datastore)]
+  user --> dns --> cdn --> lb --> app
+  app --> cache
+  app --> db
+```
+
+*One read. Name every hop. Later chapters own the hops; this heading owns the habit of drawing them in this order.*
+
+**Walkthrough.** A browser (or mobile app) asks DNS for a name ([Amazon Route 53](https://aws.amazon.com/route53/), [Cloudflare DNS](https://www.cloudflare.com/application-services/products/dns/)). The name often points at an edge ([Cloudflare](https://www.cloudflare.com/), [Amazon CloudFront](https://aws.amazon.com/cloudfront/)). The edge forwards to a load balancer ([AWS Elastic Load Balancing](https://aws.amazon.com/elasticloadbalancing/), [NGINX](https://nginx.org/), [Envoy](https://www.envoyproxy.io/)). The balancer picks a **stateless** replica. That replica looks in a cache ([Redis](https://redis.io/), [Memcached](https://memcached.org/)) and, on miss, in a datastore ([PostgreSQL](https://www.postgresql.org/), [Amazon DynamoDB](https://aws.amazon.com/dynamodb/)). Writes may fork to a queue ([Apache Kafka](https://kafka.apache.org/), [Amazon SQS](https://aws.amazon.com/sqs/)) so the user is not held hostage by email or thumbnails.
+
+You do not need every hop on day one. You **do** need to know which hop you skipped and why. Skipping DNS is how failover TTLs surprise you. Skipping the cache is how you "fix" load by adding app replicas that all hammer the same primary.
+
+Draw this in [Excalidraw](https://excalidraw.com/). Networking, Caching, Databases, and Message Queues are the chapters that fill the boxes. This chapter is the empty path you will reuse.
+
+**Working rule:** one request, left to right, every hop named. If you cannot say what a miss does at a hop, that hop is decoration.
+
+### Trade-offs You Will Keep Making
+
+**You use this when** two options both work and you need a **criterion**, not a brand preference. System design is not collecting patterns. It is picking one side of a trade-off and surviving the other side.
+
+```mermaid
+flowchart LR
+  a[Option A]
+  b[Option B]
+  c[Criterion]
+  a --> pick[Pick]
+  b --> pick
+  c --> pick
+```
+
+*A trade-off has two options and one criterion. "We use Kubernetes" is not a trade-off. "We pick eventual consistency because a 80 ms WAN RTT would break the p99" is.*
+
+**Walkthrough.** Recurring pairs you will meet in later chapters (do not solve them here — **name** them):
+
+| Pair | Typical criterion | Where this book walks it |
+| --- | --- | --- |
+| Vertical vs horizontal | State on the box, ceiling of one VM | Large-Scale Systems |
+| Consistency vs availability in a partition | Whether a stale read is a product bug | Databases (CAP / PACELC); Distributed Systems |
+| Latency vs durability | RPO you can say | Large-Scale Systems; Databases replication |
+| Sync vs async | Whether the user waits for the side effect | Message Queues |
+| SQL vs a specialist store | Query shape vs a second failure mode | Databases |
+| Monolith vs services | One on-call vs many, data ownership | Architectural Patterns |
+
+**[Excalidraw](https://excalidraw.com/)** is where you write the pair on the sketch: two arrows, one sentence. [AWS Well-Architected](https://aws.amazon.com/architecture/well-architected/) and [Google Cloud Architecture Framework](https://cloud.google.com/architecture/framework) are checklists of the same pairs with cloud names. They are not a substitute for the sentence.
+
+**Working rule:** every extra box costs a failure mode. Add it when you can name the criterion. Remove it when you cannot.
+
+### Stateless vs Stateful at the First Sketch
+
+**You use this when** you are about to draw a second app replica and have not said where **session, cart, upload, or leader** lives. Stateless replicas scale behind a load balancer. Stateful replicas need a protocol (replication, sticky sessions, or a shared store).
+
+```mermaid
+flowchart TB
+  subgraph stateless [Stateless hop]
+    lb[LB]
+    a1[App]
+    a2[App]
+    store[(Redis / DB / S3)]
+    lb --> a1
+    lb --> a2
+    a1 --> store
+    a2 --> store
+  end
+```
+
+*The app process can die. The store keeps the session. That is the default first sketch in this book.*
+
+**Walkthrough.** A replica that holds the only copy of a login session in RAM is **stateful**, even if you called it "the API." Kill it and those users bounce to a replica that does not know them. Fixes, in order: put the session in [Redis](https://redis.io/) / [Amazon ElastiCache](https://aws.amazon.com/elasticache/), put files in [Amazon S3](https://aws.amazon.com/s3/), put rows in [PostgreSQL](https://www.postgresql.org/). Sticky sessions on [AWS Elastic Load Balancing](https://aws.amazon.com/elasticloadbalancing/) or [NGINX](https://nginx.org/) are a **migration crutch** (Networking). Architectural Patterns will call the same idea Twelve-Factor / disposable processes.
+
+**State you should not pretend is stateless:** uploads in local disk, WebSocket connection maps without a pub/sub ([Redis](https://redis.io/) Pub/Sub, [Apache Kafka](https://kafka.apache.org/)), leader-only jobs without a lock (Distributed Systems). **State that belongs on the box:** a local LRU ([Caffeine](https://github.com/ben-manes/caffeine)) that may vanish — that is a cache, not the record.
+
+**Working rule:** if a replica restart must not lose a user-visible fact, that fact is **not** in the replica. Draw the store. If losing it is OK, write the TTL.
+
+### Concurrency vs Parallelism
+
+**You use this when** someone says "we will parallelize it" and you need to know whether they mean **overlapping waits** or **more CPUs**. They are not the same lever. Mixing them is how a single-threaded event loop and a 64-core VM both get blamed for the wrong incident.
+
+```mermaid
+flowchart TB
+  subgraph conc [Concurrency]
+    c1[Req A waiting on DB]
+    c2[Req B running]
+    c1 -.-> c2
+  end
+  subgraph par [Parallelism]
+    p1[Shard 1 CPU]
+    p2[Shard 2 CPU]
+  end
+```
+
+*Concurrency: more than one request is in flight. Parallelism: more than one core (or machine) is actually computing at the same instant.*
+
+**Walkthrough.** An API process that multiplexes 10 000 open HTTP connections is **concurrent** ([Node.js](https://nodejs.org/), [Go](https://go.dev/) goroutines, [Java](https://www.java.com/) virtual threads, [nginx](https://nginx.org/) event loop). That does **not** mean 10 000 cores. A MapReduce / [Apache Spark](https://spark.apache.org/) job that splits a file across 100 workers is **parallel**. Horizontal scaling (next chapter) is parallelism of **replicas**. Async queues (Message Queues) are concurrency of **work** the user is not waiting on.
+
+Design consequences:
+
+- A lock held across a remote call kills concurrency: every other request waits on the network.
+- More replicas do not help a **global** lock or a single [PostgreSQL](https://www.postgresql.org/) row.
+- Tail latency is often **concurrency on a hot key**, not missing parallelism (Large-Scale Systems, Caching hot keys).
+
+**Working rule:** say "in flight" for concurrency and "on more cores / boxes" for parallelism. If the bottleneck is one row, neither word saves you — that is a data-model problem (Databases).
+
 ### Summary: Introduction to System Design
 
-System design is choosing components, contracts, and operational qualities so a path still works as load, data, and failure grow — not software design inside one service, not an architecture map, and not a cloud-logo collage. The problems it solves are load, data, failure, latency versus correctness, and change. The building blocks you will keep naming are products such as [Amazon Web Services (AWS)](https://aws.amazon.com/), [Google Cloud](https://cloud.google.com/), [Microsoft Azure](https://azure.microsoft.com/), [PostgreSQL](https://www.postgresql.org/), [Redis](https://redis.io/), [Apache Kafka](https://kafka.apache.org/), and [Cloudflare](https://www.cloudflare.com/). Practice on [Excalidraw](https://excalidraw.com/), keep [diagrams.net](https://www.diagrams.net/) for notes, and treat [Miro](https://miro.com/), [FigJam](https://www.figma.com/figjam/), and [CoderPad](https://coderpad.io/) as tools you may be handed. This book is foundations first, then an optional interview add-on, then applied designs. Next is **Large-Scale Systems: Scalability, Availability, Reliability, and Performance**.
+System design is choosing components, contracts, and operational qualities so a path still works as load, data, and failure grow — not software design inside one service, not an architecture map, and not a cloud-logo collage. The problems it solves are load, data, failure, latency versus correctness, and change. The building blocks you will keep naming are products such as [Amazon Web Services (AWS)](https://aws.amazon.com/), [Google Cloud](https://cloud.google.com/), [Microsoft Azure](https://azure.microsoft.com/), [PostgreSQL](https://www.postgresql.org/), [Redis](https://redis.io/), [Apache Kafka](https://kafka.apache.org/), and [Cloudflare](https://www.cloudflare.com/). Practice on [Excalidraw](https://excalidraw.com/), keep [diagrams.net](https://www.diagrams.net/) for notes, and treat [Miro](https://miro.com/), [FigJam](https://www.figma.com/figjam/), and [CoderPad](https://coderpad.io/) as tools you may be handed. Extras after the working loop: functional vs non-functional lists, the request path, trade-offs, stateless vs stateful, and concurrency vs parallelism. This book is foundations first, then an optional interview add-on, then applied designs. Next is **Large-Scale Systems: Scalability, Availability, Reliability, and Performance**.
 
 ## Large-Scale Systems: Scalability, Availability, Reliability, and Performance
 
@@ -1499,9 +1707,184 @@ Draw the four numbers on the [Excalidraw](https://excalidraw.com/) sketch next t
 
 **Working rule:** QPS, storage, bandwidth, boxes — in that order — with powers of ten. Then pick vertical vs horizontal vs a different data path.
 
+### Consistency vs Availability as a Quality
+
+**You use this when** a replica or a region is unreachable and you must say whether the remaining side **answers** or **waits**. This is a quality on the sketch, not a personality. CAP and PACELC (Databases) are the theorems. This heading is the product sentence.
+
+```mermaid
+flowchart TB
+  client[Client]
+  subgraph partition [Partition]
+    a[Replica A]
+    b[Replica B]
+  end
+  client --> a
+  a -.-x b
+  a -->|AP: answer maybe stale| client
+  a -->|CP: wait or 503| client
+```
+
+*The wire to B is gone. AP: A still answers. CP: A refuses to guess. Both are valid. Only one matches the NFR.*
+
+**Walkthrough.** A shopping-cart read that may be 2 seconds stale is usually **available** (answer). A bank-balance debit that might double-spend is usually **consistent** (wait or error). [Amazon S3](https://aws.amazon.com/s3/) made a famous "eventual then strong" journey; [Amazon DynamoDB](https://aws.amazon.com/dynamodb/) lets you pick strongly consistent reads per request at a cost; [Google Cloud Spanner](https://cloud.google.com/spanner) sells external consistency and you **pay in latency**. You do not "pick CAP" — you pick the **partition behavior** for **this** operation.
+
+Cross-link: Databases for CAP / PACELC and isolation. Distributed Systems for what a majority actually is. Do not paste those proofs here.
+
+**Working rule:** write "on partition, this read still answers / this write waits" on the box. If both must hold for the same operation, you have not designed the partition yet.
+
+### Consistency Patterns: Weak, Eventual, and Strong
+
+**You use this when** you need a word for **how stale a read may be** on the happy path, not only in a partition. The primer-shaped trio is enough for a sketch. Linearizability and friends wait for Distributed Systems.
+
+```mermaid
+flowchart LR
+  w[Weak: no promise]
+  e[Eventual: same if writes stop]
+  s[Strong: latest committed]
+  w --> e --> s
+```
+
+*Three promises. Weak is UDP-shaped. Eventual is DNS and many replicas. Strong is "the primary said so."*
+
+**Walkthrough.**
+
+| Pattern | Promise | You will meet it as |
+| --- | --- | --- |
+| **Weak** | A read may never see a given write | UDP, some caches without invalidation, "best effort" metrics |
+| **Eventual** | If writes stop, replicas **converge** | DNS TTLs, [Amazon S3](https://aws.amazon.com/s3/) (legacy semantics), [Apache Cassandra](https://cassandra.apache.org/) with repair, CDN caches |
+| **Strong** | A read sees the latest **committed** write (for that key / transaction) | Single [PostgreSQL](https://www.postgresql.org/) primary, [Spanner](https://cloud.google.com/spanner), DynamoDB strong reads |
+
+**Read-your-writes** and **monotonic reads** are session-shaped extras on top of eventual: the same user should not see their own post vanish after a refresh. You get them with sticky sessions, a user→primary hint, or a version the client sends. Databases replication walks the replica lag.
+
+**Working rule:** pick **eventual** only when you can say who **repairs** (TTL, read repair, a rebuild). Pick **strong** when a stale read is a bug. "Weak" is not a design unless the data is allowed to vanish.
+
+### Overload, Load Shedding, and Graceful Degradation
+
+**You use this when** traffic or a dependency is already over the SLO and adding replicas will not land in time. Scalability is how you grow. This heading is how you **survive the spike** without melting the origin.
+
+```mermaid
+flowchart LR
+  in[Incoming]
+  shed[Shed / 503]
+  degrade[Degrade: skip optional]
+  serve[Serve core]
+  in --> shed
+  in --> degrade
+  in --> serve
+```
+
+*Three exits under overload. Shed work you will not finish. Degrade features that are not the core. Keep the core path inside the SLO.*
+
+**Walkthrough.** **Load shedding** refuses work on purpose: `503` + `Retry-After`, a queue that returns "full," an edge rule ([Cloudflare](https://www.cloudflare.com/) / [AWS WAF](https://aws.amazon.com/waf/) rate limit, [Envoy](https://www.envoyproxy.io/) overload manager, [nginx](https://nginx.org/) `limit_req`). Shedding random users is worse than shedding **expensive** routes (`POST /export` before `GET /healthz`). **Graceful degradation** keeps checkout and login and **drops** recommendations, recs, or a personalization hop when that hop is slow ([AWS Fault Injection Service](https://aws.amazon.com/fis/) is how you practice the hop dying). Circuit breakers and bulkheads (Architectural Patterns) are the **dependency** version of the same idea.
+
+**Admission control** is shedding at the front door **before** a thread pool is exhausted. A full [Amazon SQS](https://aws.amazon.com/sqs/) plus a 503 is better than 10 000 hung requests holding database connections (Little's Law, next).
+
+**Working rule:** name what you **drop first**. If the only plan is "auto-scale," you will run out of IPs, connections, or money during the event. Shed, then scale.
+
+### Elasticity and Auto-Scaling
+
+**You use this when** load changes faster than a human can resize, and the **stateless** hop can actually use another replica. Horizontal scaling (earlier) is the lever. Elasticity is the **policy** that pulls it.
+
+```mermaid
+flowchart LR
+  metric[CPU / QPS / lag]
+  policy[Scaling policy]
+  add[Add replica]
+  metric --> policy --> add
+```
+
+*A metric, a policy, a new box. If the bottleneck is the primary, the new box is a tourist.*
+
+**Walkthrough.** **[AWS Auto Scaling](https://aws.amazon.com/autoscaling/)**, **[Google Cloud Managed Instance Groups](https://cloud.google.com/compute/docs/instance-groups)**, **[Azure Virtual Machine Scale Sets](https://azure.microsoft.com/products/virtual-machine-scale-sets)**, and **[Kubernetes Horizontal Pod Autoscaler](https://kubernetes.io/docs/tasks/run-application/horizontal-pod-autoscale/)** all need: a metric, a target, a cooldown, and a **readiness** gate so a cold replica does not take traffic. Scale on **QPS, lag, or custom SLO** when you can; CPU is a proxy that lies for IO-bound APIs. **[KEDA](https://keda.sh/)** scales Pods from queue depth ([Amazon SQS](https://aws.amazon.com/sqs/), [Apache Kafka](https://kafka.apache.org/) lag) — the right metric for workers.
+
+Cold start: a new replica with an empty cache **stampedes** the origin (Caching). Warm a cache, use a slow-start on the load balancer, or scale **before** the event (scheduled scale for a launch). Scale-**in** is how you strand sticky sessions and in-flight jobs — drain first (Networking).
+
+**Working rule:** auto-scale the hop whose bottleneck **moves with replica count**. Do not auto-scale past the datastore, the NAT gateway, or the connection pool. Write the metric.
+
+### MTTF, MTTR, and Error Budgets
+
+**You use this when** "more nines" is the argument and you need **time**, not a poster. Availability ≈ MTTF / (MTTF + MTTR) for a simple repairable box. Error budgets (already under SLA / SLO / SLI) are how you **spend** unavailability on purpose.
+
+```mermaid
+flowchart LR
+  fail[Failure]
+  detect[Detect]
+  repair[Repair]
+  fail --> detect --> repair
+```
+
+*MTTR is detect plus repair. Fancy redundancy that you cannot fail over is a large MTTF fantasy and a large MTTR in practice.*
+
+**Walkthrough.** **MTTF** (mean time to failure) is how long a component runs before it breaks. **MTTR** (mean time to repair) is how long until the path is good again: detect, page, failover, certify. You raise availability by **raising MTTF** (less cruft, less SPOF) **or lowering MTTR** (health checks, practiced failover, runbooks). The second is usually cheaper. [Google SRE](https://sre.google/sre-book/table-of-contents/) treats the error budget as `1 − SLO`: spend it on deploys and experiments; freeze when it is gone. [PagerDuty](https://www.pagerduty.com/) / [Opsgenie](https://www.atlassian.com/software/opsgenie) / [Amazon CloudWatch](https://aws.amazon.com/cloudwatch/) alarms without a runbook are detection without repair — MTTR stays huge.
+
+**Working rule:** write MTTF and MTTR as **times**. A nine you cannot fail over to is a wish. Spend error budget on purpose.
+
+### Isolation and Blast Radius
+
+**You use this when** one tenant, one shard, one AZ, or one deploy must not take the whole product with it. Fault tolerance asked "what dies?" This heading asks "**how much** dies with it?"
+
+```mermaid
+flowchart TB
+  subgraph cellA [Cell A]
+    a1[App]
+    d1[(Shard A)]
+  end
+  subgraph cellB [Cell B]
+    a2[App]
+    d2[(Shard B)]
+  end
+  u1[Users A] --> cellA
+  u2[Users B] --> cellB
+```
+
+*Two cells. A bad deploy or a hot key in A leaves B up. Bulkheads (Architectural Patterns) are the same idea on a thread pool.*
+
+**Walkthrough.** Shrink blast radius with: **cells** / shards / partitions (Architectural Patterns will name cell-based architecture), **bulkheads** (separate pools for a bad dependency), **staged deploys** (one AZ, one cell, then the fleet), **per-tenant limits** (API rate limits). [Amazon Route 53](https://aws.amazon.com/route53/) and [AWS Fault Isolation Boundaries](https://docs.aws.amazon.com/whitepapers/latest/aws-fault-isolation-boundaries/welcome.html) are the cloud vocabulary: AZ, region, partition. A lockstep deploy of every replica is one failure — Horizontal Scaling already said so; here you **draw the boundary** on the napkin.
+
+**Working rule:** name the largest thing that dies with one fault. If the answer is "the company," you need a cell, a bulkhead, or a slower deploy — not a bigger box.
+
+### Read-Heavy vs Write-Heavy vs Mixed Workloads
+
+**You use this when** you are about to pick a cache, a replica, or a log and have not said **which direction is the firehose**. Capacity planning needs QPS. This heading splits QPS into **reads vs writes**.
+
+```mermaid
+flowchart LR
+  r[Read-heavy]
+  w[Write-heavy]
+  m[Mixed]
+  r --> cache[Cache / CDN / read replica]
+  w --> log[Log / LSM / queue]
+  m --> split[Split the paths]
+```
+
+*The lever follows the firehose. Caching a write-heavy ledger is how you serve lies. Logging a read-heavy homepage is how you pay for a stream nobody consumes.*
+
+**Walkthrough.** **Read-heavy:** feeds, product pages, DNS, public assets. Default tools: CDN ([Cloudflare](https://www.cloudflare.com/), [Amazon CloudFront](https://aws.amazon.com/cloudfront/)), cache ([Redis](https://redis.io/)), read replicas ([Amazon RDS](https://aws.amazon.com/rds/) read replica). **Write-heavy:** ingest, click streams, IoT. Default tools: a log ([Apache Kafka](https://kafka.apache.org/)), LSM stores ([Apache Cassandra](https://cassandra.apache.org/), [Amazon DynamoDB](https://aws.amazon.com/dynamodb/)), batch later. **Mixed:** checkout — reads that must see the write. Default: primary reads for that session, or a version token, not a 30 s CDN TTL.
+
+**Working rule:** write `reads:writes` as a ratio on the napkin (100:1 vs 1:1 vs 1:10). Then pick the lever. If you cannot estimate the ratio, you are not ready to pick a store.
+
+### Little's Law
+
+**You use this when** latency is "fine on average" and the site still **falls over** as QPS rises. Little's Law: `L = λW` — in-flight work = arrival rate × time in the system. You do not need a queueing-theory course. You need the **units**.
+
+```mermaid
+flowchart LR
+  lam[λ arrivals per second]
+  w[W seconds in system]
+  l[L in-flight]
+  lam --> l
+  w --> l
+```
+
+*50 QPS × 0.2 s = 10 in-flight. 50 QPS × 2 s = 100 in-flight. Same QPS. Ten times the connections, RAM, and pool slots.*
+
+**Walkthrough.** An API with a 200 ms p50 that degrades to 2 s p99 **multiplies** concurrency by 10. Connection pools ([PgBouncer](https://www.pgbouncer.org/), [HikariCP](https://github.com/brettwooldridge/HikariCP)), thread pools, and [Amazon SQS](https://aws.amazon.com/sqs/) in-flight limits all **are** `L`. You raise capacity by **lowering W** (faster queries, timeouts, shedding) or **raising the pool** (until the datastore melts). [AWS Load Balancer](https://aws.amazon.com/elasticloadbalancing/) connection counts and [nginx](https://nginx.org/) `worker_connections` are the same law with different names.
+
+**Working rule:** when QPS is stable and the site dies, look at **time in system**. Timeout plus shed lowers `W`. More replicas help only if they lower `W` or raise the safe `L`. Draw `L = λW` on the napkin once per design.
+
 ### Summary: Large-Scale Systems: Scalability, Availability, Reliability, and Performance
 
-Large-scale starts when one box, one disk, or one failure domain is no longer the whole story. **Scalability** is growth: vertical first ([Amazon EC2](https://aws.amazon.com/ec2/), [Amazon RDS](https://aws.amazon.com/rds/) sizes), then horizontal ([AWS Auto Scaling](https://aws.amazon.com/autoscaling/), [Kubernetes Horizontal Pod Autoscaler](https://kubernetes.io/docs/tasks/run-application/horizontal-pod-autoscale/), a load balancer). Fast is not scalable. **Availability** is whether the path answers — nines from the [Google SRE availability table](https://sre.google/sre-book/availability-table/), sequence multiplies, independent replicas recover, and HA is not the same as fault tolerance. **Fault tolerance** is the death story: SPOFs, redundancy plus tested failover ([Amazon RDS Multi-AZ](https://aws.amazon.com/rds/features/multi-az/), health checks, [Amazon Route 53](https://aws.amazon.com/route53/)), active-passive versus active-active. **Reliability** is correctness over time, measured as SLIs, targeted as SLOs, contracted as SLAs ([Service Level Objectives](https://sre.google/sre-book/service-level-objectives/), [Prometheus](https://prometheus.io/), [Datadog](https://www.datadoghq.com/), vendor [AWS Service Level Agreements](https://aws.amazon.com/legal/service-level-agreements/)). **Performance** is latency, throughput, and bandwidth as separate axes; SLO the tail; memorize the gaps on [Colin Scott's latency visualization](https://colin-scott.github.io/personal_website/research/interactive_latency.html). **Disaster recovery** is RPO, RTO, backups you restore ([AWS Backup](https://aws.amazon.com/backup/)), and multi-region as a WAN-and-data decision, not a second process. **Capacity planning** is QPS, storage, bandwidth, and boxes on a napkin — [Excalidraw](https://excalidraw.com/) for the picture, a pricing calculator when money is the constraint. Next is **Networking, Protocols, and Web Concepts**.
+Large-scale starts when one box, one disk, or one failure domain is no longer the whole story. **Scalability** is growth: vertical first ([Amazon EC2](https://aws.amazon.com/ec2/), [Amazon RDS](https://aws.amazon.com/rds/) sizes), then horizontal ([AWS Auto Scaling](https://aws.amazon.com/autoscaling/), [Kubernetes Horizontal Pod Autoscaler](https://kubernetes.io/docs/tasks/run-application/horizontal-pod-autoscale/), a load balancer). Fast is not scalable. **Availability** is whether the path answers — nines from the [Google SRE availability table](https://sre.google/sre-book/availability-table/), sequence multiplies, independent replicas recover, and HA is not the same as fault tolerance. **Fault tolerance** is the death story: SPOFs, redundancy plus tested failover ([Amazon RDS Multi-AZ](https://aws.amazon.com/rds/features/multi-az/), health checks, [Amazon Route 53](https://aws.amazon.com/route53/)), active-passive versus active-active. **Reliability** is correctness over time, measured as SLIs, targeted as SLOs, contracted as SLAs ([Service Level Objectives](https://sre.google/sre-book/service-level-objectives/), [Prometheus](https://prometheus.io/), [Datadog](https://www.datadoghq.com/), vendor [AWS Service Level Agreements](https://aws.amazon.com/legal/service-level-agreements/)). **Performance** is latency, throughput, and bandwidth as separate axes; SLO the tail; memorize the gaps on [Colin Scott's latency visualization](https://colin-scott.github.io/personal_website/research/interactive_latency.html). **Disaster recovery** is RPO, RTO, backups you restore ([AWS Backup](https://aws.amazon.com/backup/)), and multi-region as a WAN-and-data decision, not a second process. **Capacity planning** is QPS, storage, bandwidth, and boxes on a napkin — [Excalidraw](https://excalidraw.com/) for the picture, a pricing calculator when money is the constraint. Extras: consistency as a quality, weak/eventual/strong, load shedding, auto-scaling, MTTF/MTTR, blast radius, read vs write firehose, Little's Law. Next is **Networking, Protocols, and Web Concepts**.
 
 ## Networking, Protocols, and Web Concepts
 
@@ -2110,9 +2493,175 @@ A **checksum** is a compact fingerprint of bytes so a hop can ask "did this get 
 
 **Working rule:** checksums detect accidents; TLS (or a MAC) detects tampering. TCP's checksum is not your object store's integrity story. After TLS termination, say what still protects the next hop.
 
+### Recursive vs Iterative DNS Queries
+
+**You use this when** DNS is slow or wrong and you need to know **who** is doing the walking. The earlier heading drew stub → recursor → root / TLD / auth. This heading names the two query styles so you do not debug the wrong hop.
+
+```mermaid
+flowchart TB
+  subgraph recursive [Recursive]
+    stub1[Stub] --> rec[Recursor]
+    rec --> root1[Root]
+    rec --> tld1[TLD]
+    rec --> auth1[Auth]
+  end
+  subgraph iterative [Iterative]
+    rec2[Recursor] --> root2[Root]
+    root2 -.->|referral| rec2
+    rec2 --> tld2[TLD]
+    tld2 -.->|referral| rec2
+    rec2 --> auth2[Auth]
+  end
+```
+
+*Recursive: the recursor finishes the job for the stub. Iterative: each server answers "I don't know; try this peer." Roots and TLDs are iterative. Your laptop is recursive.*
+
+**Walkthrough.** Your OS stub asks a **recursor** ([1.1.1.1](https://one.one.one.one/), [Google Public DNS](https://developers.google.com/speed/public-dns), [Amazon Route 53 Resolver](https://aws.amazon.com/route53/resolver/), corporate [Unbound](https://nlnetlabs.nl/projects/unbound/about/) / [BIND](https://www.isc.org/bind/)). That recursor **iterates**: root returns TLD NS, TLD returns authoritative NS, authoritative returns the `A`/`AAAA`. **Non-recursive** queries (`dig +norecurse`) are how you ask a server only for **what it already knows** — use them to prove a cache. [dig](https://bind9.readthedocs.io/en/latest/manpages.html#dig-dns-lookup-utility) `+trace` walks the iterative path on purpose.
+
+**Working rule:** users talk **recursive**. Authority talks **iterative**. If the recursor is poisoned or stale, the auth can be perfect and Chrome still lies. Prove with `dig` against the recursor **and** the auth.
+
+### HTTP/2, HTTP/3, and Head-of-Line Blocking
+
+**You use this when** the sketch still says "HTTP" and the p99 is **one lost packet** stalling every stream. The request-path heading named the versions. This heading is the **picture**.
+
+```mermaid
+flowchart TB
+  subgraph h1 [HTTP/1.1]
+    c1[Conn 1: req A]
+    c2[Conn 2: req B]
+  end
+  subgraph h2 [HTTP/2 on TCP]
+    t[One TCP conn]
+    s1[Stream A]
+    s2[Stream B]
+    t --> s1
+    t --> s2
+    lost[Lost packet] -.-> t
+  end
+  subgraph h3 [HTTP/3 on QUIC]
+    q[QUIC]
+    u1[Stream A recovered]
+    u2[Stream B still moving]
+    q --> u1
+    q --> u2
+  end
+```
+
+*HTTP/1.1 buys extra TCP connections. HTTP/2 multiplexes on one TCP — a loss stalls all streams (head-of-line). HTTP/3 / [QUIC](https://www.rfc-editor.org/rfc/rfc9000) recovers per stream.*
+
+**Walkthrough.** **[HTTP/2](https://www.rfc-editor.org/rfc/rfc9113)** ([RFC 9113](https://www.rfc-editor.org/rfc/rfc9113)): one TLS connection, many streams, HPACK headers, server push (usually off). Fine until TCP HOL blocking on a lossy mobile hop. **[HTTP/3](https://www.rfc-editor.org/rfc/rfc9114)** on **[QUIC](https://www.rfc-editor.org/rfc/rfc9000)**: UDP, crypto in the handshake, 0-RTT or 1-RTT, per-stream loss recovery. [Cloudflare](https://www.cloudflare.com/), [Amazon CloudFront](https://aws.amazon.com/cloudfront/), [Google Cloud CDN](https://cloud.google.com/cdn), and [nginx](https://nginx.org/) / [Envoy](https://www.envoyproxy.io/) terminate HTTP/3 at the **edge** so origins can stay on HTTP/1.1 or HTTP/2. gRPC (API Design) still mostly wants HTTP/2 on the mesh.
+
+**Working rule:** name HTTP/2 on the **mesh**. Name HTTP/3 at the **edge** if mobile loss is in the NFR. Do not run QUIC to [PostgreSQL](https://www.postgresql.org/). If p99 is HOL, draw the lost packet, not another replica.
+
+### TLS Termination and Re-encryption
+
+**You use this when** someone says "we do TLS" and you need to know **which hop is plaintext**. Termination is a hop, not a checkbox. Connection draining stays under Health Checks — here is the crypto boundary.
+
+```mermaid
+flowchart LR
+  client[Client]
+  lb[LB terminates TLS]
+  app[App]
+  client -->|TLS| lb
+  lb -->|HTTP or TLS again| app
+```
+
+*The padlock in the browser stops at the terminator. The hop behind it is only as trusted as that network — or you TLS again (mTLS).*
+
+**Walkthrough.** Browsers send **SNI** (Server Name Indication) so the terminator can pick the cert for `api.example.com` vs `cdn.example.com` on one IP. Products: [AWS ACM](https://aws.amazon.com/certificate-manager/) on [ALB](https://aws.amazon.com/elasticloadbalancing/application-load-balancer/) / [CloudFront](https://aws.amazon.com/cloudfront/), [Google-managed certs](https://cloud.google.com/certificate-manager/docs/certificates), [Azure Key Vault](https://azure.microsoft.com/products/key-vault) certs, [Let's Encrypt](https://letsencrypt.org/) on [nginx](https://nginx.org/) / [Caddy](https://caddyserver.com/) / [Traefik](https://traefik.io/). **Passthrough** (L4 / [NLB](https://aws.amazon.com/elasticloadbalancing/network-load-balancer/)) keeps TLS to the app — the balancer cannot read paths. **Re-encrypt** (TLS to the app, or mesh **mTLS** with [Istio](https://istio.io/) / [Linkerd](https://linkerd.io/) / [Cilium](https://cilium.io/)) is how you do not treat the VPC as a castle.
+
+**Working rule:** mark the terminator on the sketch. If the next hop is HTTP, write "trusted network" or **do not claim** end-to-end TLS. SNI is how many sites share an anycast IP.
+
+### Connection Pooling and Keep-Alive
+
+**You use this when** latency is "a handshake per request" or the datastore is dying from **sessions**, not queries. New TCP + TLS is expensive (slow start, next heading). Pools reuse the expensive part.
+
+```mermaid
+flowchart LR
+  app[App workers]
+  pool[Pool of warm conns]
+  dest[LB / Postgres / Redis]
+  app --> pool --> dest
+```
+
+*Workers borrow a warm connection. They do not handshake the world on every GET.*
+
+**Walkthrough.** **HTTP keep-alive** ([RFC 9112](https://www.rfc-editor.org/rfc/rfc9112)) reuses client↔proxy TCP. **HTTP/2 multiplexing** reuses one connection for many streams. **Database pools:** [PgBouncer](https://www.pgbouncer.org/) in front of [PostgreSQL](https://www.postgresql.org/), [Amazon RDS Proxy](https://aws.amazon.com/rds/proxy/), [HikariCP](https://github.com/brettwooldridge/HikariCP), [sqlalchemy](https://www.sqlalchemy.org/) pool, [node-pg-pool](https://node-postgres.com/features/pooling). **[Redis](https://redis.io/)** clients pool too. Idle timeouts on [AWS Elastic Load Balancing](https://aws.amazon.com/elasticloadbalancing/) (~60 s default on some SKUs) **kill** quiet keep-alives — ping or accept reconnects. Pool **too large** and you have Little's Law vs the primary (Large-Scale Systems).
+
+**Working rule:** pool the hop whose handshake you cannot afford per request (TLS, Postgres). Size the pool from `L = λW`, not from "max connections = 10 000." Drain on deploy.
+
+### Anycast, GeoDNS, and Global Traffic Steering
+
+**You use this when** users are on more than one continent and a single regional load balancer is the p99. Failover (previous chapter) moves traffic when a region dies. This heading **steers** healthy traffic to a nearby front door.
+
+```mermaid
+flowchart TB
+  u1[User EU]
+  u2[User US]
+  any[Anycast IP]
+  geo[GeoDNS name]
+  eu[EU PoP / region]
+  us[US PoP / region]
+  u1 --> any --> eu
+  u2 --> any --> us
+  u1 --> geo --> eu
+  u2 --> geo --> us
+```
+
+*Anycast: the same prefix, many places, BGP picks nearby. GeoDNS: the same name, different answers, the authoritative DNS picks.*
+
+**Walkthrough.** **Anycast:** [Cloudflare](https://www.cloudflare.com/), [AWS Global Accelerator](https://aws.amazon.com/global-accelerator/), [Azure Front Door](https://azure.microsoft.com/products/frontdoor) anycast, many DNS roots. A dead PoP must **withdraw** the route; anycast is not a health check. **GeoDNS / latency DNS:** [Amazon Route 53](https://aws.amazon.com/route53/) geolocation and latency policies, [Azure Traffic Manager](https://azure.microsoft.com/products/traffic-manager), [Cloudflare Load Balancing](https://www.cloudflare.com/application-services/products/load-balancing/). TTL is still the floor. CDNs (next caching chapter) are anycast **plus** a cache; this heading is only the **steering**.
+
+**Working rule:** pick **anycast** when the front door is an edge network you do not want to CNAME per region. Pick **GeoDNS** when two origins must stay distinct and DNS is the switch. Write the TTL. Health checks still live on the balancer.
+
+### Software vs Hardware vs DNS Load Balancing
+
+**You use this when** the sketch says "LB" and you need the **SKU class**. Layer 4 vs 7 (earlier) is the OSI split. This heading is **where the balancer runs**.
+
+```mermaid
+flowchart LR
+  dns[DNS: many A/AAAA]
+  hw[Hardware / appliance]
+  sw[Software: nginx / HAProxy / Envoy]
+  mclb[Managed cloud LB]
+  dns --> origins[Origins]
+  hw --> origins
+  sw --> origins
+  mclb --> origins
+```
+
+*Four places a "load balancer" lives. Cloud SKUs are software in someone else's rack. DNS is not health-checked unless you added a product that is.*
+
+**Walkthrough.** **DNS load balancing:** several `A` records, clients pick (or the recursor does). Cheap; bad at draining; TTL-bounded. **Hardware:** classic F5 / appliance era — still in some enterprises; you will not buy one for a new design in this book. **Software:** [NGINX](https://nginx.org/), [HAProxy](https://www.haproxy.org/), [Envoy](https://www.envoyproxy.io/), [Traefik](https://traefik.io/), [Caddy](https://caddyserver.com/) on VMs or as sidecars. **Managed:** [AWS Elastic Load Balancing](https://aws.amazon.com/elasticloadbalancing/), [Google Cloud Load Balancing](https://cloud.google.com/load-balancing), [Azure Load Balancer](https://azure.microsoft.com/products/load-balancer) / [Azure Application Gateway](https://azure.microsoft.com/products/application-gateway). Redundant load balancers (karan-shaped): two software LBs with VRRP / anycast / a cloud SKU that already has AZs — a **single** [HAProxy](https://www.haproxy.org/) VM is a SPOF.
+
+**Working rule:** default **managed L4/L7 in two AZs**. Software when you need a directive the SKU lacks. DNS as the **only** balancer only for truly interchangeable, health-agnostic origins — almost never the API.
+
+### TCP Handshake, Slow Start, and Congestion Control
+
+**You use this when** a far user is slow on **the first** request and you were about to add a cache for a 2 kB JSON. The bytes are not the cost. The **round trips** are.
+
+```mermaid
+sequenceDiagram
+  participant C as Client
+  participant S as Server
+  C->>S: SYN
+  S->>C: SYN-ACK
+  C->>S: ACK
+  Note over C,S: 1 RTT before HTTP
+  C->>S: TLS ClientHello
+  Note over C,S: more RTTs unless TLS 1.3 / 0-RTT
+  Note over C,S: slow start: cwnd grows, far RTT stays large
+```
+
+*A new connection to a far region pays handshake + TLS + slow start. Keep-alive and a nearby PoP exist because of this picture.*
+
+**Walkthrough.** **Three-way handshake** ([RFC 9293](https://www.rfc-editor.org/rfc/rfc9293)): SYN, SYN-ACK, ACK — one RTT before HTTP. **TLS 1.3** ([RFC 8446](https://www.rfc-editor.org/rfc/rfc8446)) folds crypto into fewer RTTs; 0-RTT has replay caveats. **Slow start:** congestion window starts small and grows with ACKs; a short response on a new transatlantic connection never leaves slow start. **Congestion control** ([CUBIC](https://www.rfc-editor.org/rfc/rfc9438), [BBR](https://cloud.google.com/blog/products/networking/tcp-bbr-congestion-control-comes-to-gcp-your-google-cloud-gets-faster)) reacts to loss or measured bandwidth. You do not tune CUBIC in an interview. You **reuse connections**, terminate near the user ([Cloudflare](https://www.cloudflare.com/), [Amazon CloudFront](https://aws.amazon.com/cloudfront/)), and avoid a new TCP per API call.
+
+**Working rule:** if the payload is tiny and the user is far, draw **RTTs**, not JSON size. Pool, HTTP/2 or HTTP/3, and an edge. A bigger VM does not shrink the speed of light.
+
 ### Summary: Networking, Protocols, and Web Concepts
 
-The request path on the wire is address, transport, name, HTTP, TLS, then a proxy or balancer. **IP** is public versus [RFC 1918](https://www.rfc-editor.org/rfc/rfc1918) private, planned as CIDR in [Amazon VPC](https://aws.amazon.com/vpc/) (or [Google Cloud VPC](https://cloud.google.com/vpc), [Azure Virtual Network](https://azure.microsoft.com/products/virtual-network)), with NAT and an internet gateway as the door. **OSI** is vocabulary: design at L3, L4, and L7. **TCP** is the reliable stream ([RFC 9293](https://www.rfc-editor.org/rfc/rfc9293)); **UDP** is datagrams; **HTTP/3** is [QUIC](https://www.rfc-editor.org/rfc/rfc9000) on UDP. **DNS** ([Amazon Route 53](https://aws.amazon.com/route53/), [Cloudflare DNS](https://www.cloudflare.com/application-services/products/dns/), [CoreDNS](https://coredns.io/)) is a lookup chain plus a TTL that *is* failover math; prove it with [dig](https://bind9.readthedocs.io/en/latest/manpages.html#dig-dns-lookup-utility). **HTTP** ([RFC 9110](https://www.rfc-editor.org/rfc/rfc9110), [MDN](https://developer.mozilla.org/en-US/docs/Web/HTTP)) is method, status, headers, cookies, and CORS-for-browsers; sessions survive replica death in [Redis](https://redis.io/), not in sticky RAM. **TLS 1.3** ([RFC 8446](https://www.rfc-editor.org/rfc/rfc8446)) terminates at an edge, a balancer, or the app, with certs from [Let's Encrypt](https://letsencrypt.org/), [ACM](https://aws.amazon.com/certificate-manager/), or [cert-manager](https://cert-manager.io/); mTLS is workload identity ([SPIFFE](https://spiffe.io/)), not a public CA. **Forward proxies** ([Squid](https://www.squid-cache.org/)) are egress; **reverse proxies** ([NGINX](https://nginx.org/), [Envoy](https://www.envoyproxy.io/)) are ingress. **Load balancing** is L4 vs L7 ([AWS Network Load Balancer](https://aws.amazon.com/elasticloadbalancing/network-load-balancer/) vs [AWS Application Load Balancer](https://aws.amazon.com/elasticloadbalancing/application-load-balancer/)), an algorithm, health checks, draining, and stickiness as a crutch. **Clustering** is membership and state; it is not a synonym for balancing. **Checksums** catch accidents; TLS AEAD catches tampering. Draw the hops in [Excalidraw](https://excalidraw.com/). Next is **API Design**.
+The request path on the wire is address, transport, name, HTTP, TLS, then a proxy or balancer. **IP** is public versus [RFC 1918](https://www.rfc-editor.org/rfc/rfc1918) private, planned as CIDR in [Amazon VPC](https://aws.amazon.com/vpc/) (or [Google Cloud VPC](https://cloud.google.com/vpc), [Azure Virtual Network](https://azure.microsoft.com/products/virtual-network)), with NAT and an internet gateway as the door. **OSI** is vocabulary: design at L3, L4, and L7. **TCP** is the reliable stream ([RFC 9293](https://www.rfc-editor.org/rfc/rfc9293)); **UDP** is datagrams; **HTTP/3** is [QUIC](https://www.rfc-editor.org/rfc/rfc9000) on UDP. **DNS** ([Amazon Route 53](https://aws.amazon.com/route53/), [Cloudflare DNS](https://www.cloudflare.com/application-services/products/dns/), [CoreDNS](https://coredns.io/)) is a lookup chain plus a TTL that *is* failover math; prove it with [dig](https://bind9.readthedocs.io/en/latest/manpages.html#dig-dns-lookup-utility). **HTTP** ([RFC 9110](https://www.rfc-editor.org/rfc/rfc9110), [MDN](https://developer.mozilla.org/en-US/docs/Web/HTTP)) is method, status, headers, cookies, and CORS-for-browsers; sessions survive replica death in [Redis](https://redis.io/), not in sticky RAM. **TLS 1.3** ([RFC 8446](https://www.rfc-editor.org/rfc/rfc8446)) terminates at an edge, a balancer, or the app, with certs from [Let's Encrypt](https://letsencrypt.org/), [ACM](https://aws.amazon.com/certificate-manager/), or [cert-manager](https://cert-manager.io/); mTLS is workload identity ([SPIFFE](https://spiffe.io/)), not a public CA. **Forward proxies** ([Squid](https://www.squid-cache.org/)) are egress; **reverse proxies** ([NGINX](https://nginx.org/), [Envoy](https://www.envoyproxy.io/)) are ingress. **Load balancing** is L4 vs L7 ([AWS Network Load Balancer](https://aws.amazon.com/elasticloadbalancing/network-load-balancer/) vs [AWS Application Load Balancer](https://aws.amazon.com/elasticloadbalancing/application-load-balancer/)), an algorithm, health checks, draining, and stickiness as a crutch. **Clustering** is membership and state; it is not a synonym for balancing. **Checksums** catch accidents; TLS AEAD catches tampering. Draw the hops in [Excalidraw](https://excalidraw.com/). Extras: recursive vs iterative DNS, HTTP/2 vs HTTP/3 HOL, TLS termination, connection pools, anycast/GeoDNS, software vs DNS LBs, TCP slow start. Next is **API Design**.
 
 ## API Design
 
@@ -2544,9 +3093,154 @@ Clients parse errors with code. A string poem in `message` is for humans; a **st
 
 **Working rule:** status + stable `code` + `request_id`, in a Problem Details body for HTTP. Compatible means old clients keep working without a release. Everything else is a new version with a sunset.
 
+### OpenAPI, Protobuf, Avro, and Thrift
+
+**You use this when** the contract must be **machine-checked**, not a wiki. REST already pointed at [OpenAPI](https://www.openapis.org/). gRPC already pointed at [Protocol Buffers](https://protobuf.dev/). This heading is **which IDL for which hop**.
+
+```mermaid
+flowchart TB
+  rest[Public HTTP] --> oas[OpenAPI]
+  grpc[Service to service] --> pb[Protobuf]
+  log[Event log] --> avro[Avro / Protobuf]
+  legacy[Old RPC] --> thrift[Thrift]
+```
+
+*One IDL per hop type is enough. Two IDLs for the same JSON is how you drift.*
+
+**Walkthrough.** **[OpenAPI Specification](https://www.openapis.org/)** + **[Swagger UI](https://github.com/swagger-api/swagger-ui)** / **[Swagger Editor](https://editor.swagger.io/)** / **[Spectral](https://stoplight.io/open-source/spectral)** / **[OpenAPI Generator](https://openapi-generator.tech/)**: HTTP paths, status, JSON Schema. Default for public REST. **[Protocol Buffers](https://protobuf.dev/)** + **[Buf](https://buf.build/)**: gRPC and many internal events; breaking-change CI. **[Apache Avro](https://avro.apache.org/)**: [Apache Kafka](https://kafka.apache.org/) + [Confluent Schema Registry](https://docs.confluent.io/platform/current/schema-registry/index.html) (Message Queues extra). **[Apache Thrift](https://thrift.apache.org/)**: older multi-language RPC; name it when the estate already has it, do not start a new public API on it. **[JSON Schema](https://json-schema.org/)** is already inside OpenAPI — not a fourth stack.
+
+**Working rule:** public HTTP → OpenAPI. Mesh RPC → Protobuf. Log of record → Avro or Protobuf **with a registry**. Do not hand-wave "the JSON is the schema."
+
+### ETags, Conditional Requests, and HTTP Caching for APIs
+
+**You use this when** clients `GET` the same resource in a loop and you were about to invent a custom "version" header. HTTP already has validators. Caching (next chapter) is where CDNs use them; here is the **API contract**.
+
+```mermaid
+sequenceDiagram
+  participant C as Client
+  participant A as API
+  C->>A: GET /orders/9
+  A-->>C: 200 ETag "v7" body
+  C->>A: GET If-None-Match "v7"
+  A-->>C: 304 empty
+  C->>A: PATCH If-Match "v7"
+  A-->>C: 409 or 200
+```
+
+*ETag is a version token. `If-None-Match` skips the body. `If-Match` makes a write lose to a newer version.*
+
+**Walkthrough.** **[ETag](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/ETag)** ([RFC 9110](https://www.rfc-editor.org/rfc/rfc9110)): strong (byte-exact) or weak (`W/"…"`). **`If-None-Match`**: `304 Not Modified` — mobile and [Cloudflare](https://www.cloudflare.com/) love this. **`If-Match`**: `412 Precondition Failed` if someone else wrote — optimistic concurrency without a homemade `version` field (you may still store a version and **emit** it as ETag). **`Cache-Control`**: `private` vs `public`, `max-age`, `no-store` for authed JSON. Authed personalized GET is usually `Cache-Control: private, no-store` at the CDN and a short private cache in the app. [MDN HTTP caching](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Caching) is the readable map.
+
+**Working rule:** list endpoints that may 304. Do not `public` cache a response that contains another user's data. `If-Match` on PATCH is cheaper than "last write wins" in the client.
+
+### Long-Running and Asynchronous APIs
+
+**You use this when** the work cannot finish inside the gateway timeout (often 29–60 s) and you were about to hold the HTTP socket. `202 Accepted` is a contract, not a shrug. Queues own the worker; this heading owns what the **client** sees.
+
+```mermaid
+sequenceDiagram
+  participant C as Client
+  participant A as API
+  participant Q as Queue
+  participant W as Worker
+  C->>A: POST /exports
+  A->>Q: job id
+  A-->>C: 202 Location /exports/abc
+  W->>Q: take job
+  C->>A: GET /exports/abc
+  A-->>C: 200 status=done url=...
+```
+
+*Accept, return a resource, poll or webhook. The POST is not the job.*
+
+**Walkthrough.** Patterns: **`202` + `Location`** (poll `GET /jobs/{id}`), **callback / webhook** (API Design already), **chunked / SSE** for progress (Message Queues real-time heading). Products: [Amazon API Gateway](https://aws.amazon.com/api-gateway/) timeouts, [AWS Step Functions](https://aws.amazon.com/step-functions/), [Cloudflare](https://www.cloudflare.com/) 100 s limits — the **edge** will hang up even if your app would not. Idempotency keys still apply to the **create job** POST.
+
+**Working rule:** if p99 work > gateway timeout, the API returns **202 and a URL** (or a webhook). Never "the client retries the expensive POST until 200."
+
+### GraphQL N+1 and Batching
+
+**You use this when** the GraphQL heading already warned you and you still need a **picture** for the resolver layer. REST N+1 is Databases. This is **per-field resolvers** that each hit a store.
+
+```mermaid
+flowchart TB
+  q[GraphQL query for orders and items]
+  q --> o1[Order 1]
+  q --> o2[Order 2]
+  q --> o3[Order 3]
+  o1 --> i1[items query]
+  o2 --> i2[items query]
+  o3 --> i3[items query]
+  q --> batch[DataLoader batch: items IN ids]
+```
+
+*Naive GraphQL: 1 + N store calls. Batched: 1 + 1. The query looked cheap. The resolver was not.*
+
+**Walkthrough.** **[DataLoader](https://github.com/graphql/dataloader)** (and language cousins) **batch and cache per request**: collect keys, one `WHERE id IN (…)`, fill. [Apollo Server](https://www.apollographql.com/docs/apollo-server) / [GraphQL Yoga](https://the-guild.dev/graphql/yoga-server) / [AWS AppSync](https://aws.amazon.com/appsync/) (pipeline resolvers / batching) still need this discipline. **Persisted queries** and **depth / complexity limits** stop a client from asking the whole graph. Subscriptions are a **real-time** path (Message Queues) — do not hide a fan-out mesh inside a resolver.
+
+**Working rule:** every GraphQL sketch names **batched resolvers** and a **complexity cap**. "GraphQL is one round trip" is the client story, not the datastore story.
+
+### gRPC Unary vs Streaming
+
+**You use this when** the gRPC heading listed four call types and you need to **pick one** on the sketch. Unary is RPC. Streaming is a different failure mode.
+
+```mermaid
+flowchart LR
+  u[Unary: one req, one res]
+  cs[Client stream]
+  ss[Server stream]
+  b[Bidi]
+```
+
+*Four pictures. Timeouts, retries, and load balancing change with the picture. Do not say "gRPC" when you mean a server stream of ticks.*
+
+**Walkthrough.** **Unary:** `GetOrder` — closest to REST GET/POST; retries and hedging are straightforward. **Server streaming:** `SubscribeTicks` — the balancer must support HTTP/2; an [NLB](https://aws.amazon.com/elasticloadbalancing/network-load-balancer/) TCP forward can break it; [Envoy](https://www.envoyproxy.io/) / [ALB gRPC](https://aws.amazon.com/elasticloadbalancing/application-load-balancer/) / a mesh are the usual front doors. **Client streaming:** upload without a huge unary. **Bidi:** chatty protocols; harder idle timeouts. Prove with **[grpcurl](https://github.com/fullstorydev/grpcurl)** the way [curl](https://curl.se/) proves REST. Browsers: [Connect](https://connectrpc.com/), [gRPC-Web](https://github.com/grpc/grpc-web), or a REST gateway — not raw HTTP/2 gRPC.
+
+**Working rule:** default **unary**. Stream only when the product is a stream. Write the call type on the arrow.
+
+### Timeouts, Retries, and Deadlines
+
+**You use this when** a slow dependency will otherwise hold **every** caller. Rate limiting refuses **too many**. This heading refuses **too slow**, and stops retries from becoming a stampede.
+
+```mermaid
+sequenceDiagram
+  participant C as Client
+  participant A as API
+  participant D as Dependency
+  C->>A: deadline 200ms
+  A->>D: timeout 150ms
+  D-->>A: miss
+  A-->>C: 504 or 503
+  Note over C,A: retry only if idempotent, with jitter
+```
+
+*Deadlines shrink as you go down. A client 200 ms budget cannot retry three 150 ms calls.*
+
+**Walkthrough.** **Timeout** on each hop: [Envoy](https://www.envoyproxy.io/) / [nginx](https://nginx.org/) / [AWS ALB](https://aws.amazon.com/elasticloadbalancing/application-load-balancer/) idle and request timeouts, gRPC `grpc-timeout`, [Resilience4j](https://resilience4j.readme.io/) / [AWS SDK retry](https://docs.aws.amazon.com/sdkref/latest/guide/feature-retry-behavior.html). **Deadline** is the remaining budget, not a fresh 30 s at every hop. **Retries:** only **idempotent** methods (GET, PUT, idempotent POST with a key); **exponential backoff + jitter**; a **retry budget** (Envoy) so retries cannot consume the cluster. Circuit breakers (Architectural Patterns) open when the hop is **already** dead. [RFC 9110](https://www.rfc-editor.org/rfc/rfc9110) `Retry-After` is the cooperative version.
+
+**Working rule:** write timeout < caller deadline. Retry only with a key and jitter. If retries are unbounded, you built a thundering herd (Caching / Large-Scale load shedding).
+
+### Public vs Internal APIs
+
+**You use this when** one OpenAPI file is trying to be both the mobile contract and the mesh contract. They age differently. Gateways and BFFs (earlier) are the boxes; this heading is the **audience**.
+
+```mermaid
+flowchart TB
+  mobile[Mobile / partner]
+  gw[Public gateway]
+  bff[BFF]
+  mesh[Internal gRPC / REST]
+  mobile --> gw --> bff --> mesh
+```
+
+*Public: versioned, rate-limited, boring. Internal: may be protobuf, may break with a lockstep deploy if one team owns both sides.*
+
+**Walkthrough.** **Public:** [Amazon API Gateway](https://aws.amazon.com/api-gateway/), [Kong](https://konghq.com/), [Apigee](https://cloud.google.com/apigee), [Cloudflare API Gateway](https://www.cloudflare.com/application-services/products/api-gateway/) — auth, quota, OpenAPI, `/v1` that lives for years. **Internal:** [Envoy](https://www.envoyproxy.io/) / mesh, [gRPC](https://grpc.io/), maybe additive protobuf only, no partner SLO. Do not expose internal DTOs as the public resource (field names, error stacks, admin verbs). **Zero-trust** still wants mTLS inside; Security is the later chapter — here you only split **who may call**.
+
+**Working rule:** two contracts if you have two audiences. A BFF is allowed to be ugly. A public `/v1` is not.
+
 ### Summary: API Design
 
-An API is a **contract**: audience, surface, failure, replay, shape, quota — written in [OpenAPI](https://www.openapis.org/), [GraphQL](https://graphql.org/) SDL, or [Protocol Buffers](https://protobuf.dev/), exercised with [curl](https://curl.se/) / [Bruno](https://www.usebruno.com/), linted with [Spectral](https://stoplight.io/open-source/spectral) or [Buf](https://buf.build/). **REST** is resources, verbs, and status ([RFC 9110](https://www.rfc-editor.org/rfc/rfc9110)); paginate with opaque cursors; version in the URL when you must break. **GraphQL** is one graph for many client shapes, with batched resolvers ([DataLoader](https://github.com/graphql/dataloader)) and field authz — not a datastore ([Apollo](https://www.apollographql.com/), [AWS AppSync](https://aws.amazon.com/appsync/)). **gRPC** is typed RPC on HTTP/2 for service-to-service; browsers get [Connect](https://connectrpc.com/) or REST. **Gateways** ([Amazon API Gateway](https://aws.amazon.com/api-gateway/), [Kong](https://konghq.com/), [Apigee](https://cloud.google.com/apigee)) enforce policy; **BFFs** ([Backends for Frontends](https://samnewman.io/patterns/architectural/bff/)) shape per client. **Webhooks** are signed outbound HTTP ([Standard Webhooks](https://www.standardwebhooks.com/), [CloudEvents](https://cloudevents.io/)) with retries. **Idempotency keys** plus a store ([Redis](https://redis.io/), [PostgreSQL](https://www.postgresql.org/), [Amazon DynamoDB](https://aws.amazon.com/dynamodb/)) make POST safe to retry. **Rate limits** name a key, a layer, and `429` + `Retry-After`. **Errors** are [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) plus a stable code; compatibility is additive or a sunset. Draw the contract in [Excalidraw](https://excalidraw.com/). Next is **Databases and Storage**.
+An API is a **contract**: audience, surface, failure, replay, shape, quota — written in [OpenAPI](https://www.openapis.org/), [GraphQL](https://graphql.org/) SDL, or [Protocol Buffers](https://protobuf.dev/), exercised with [curl](https://curl.se/) / [Bruno](https://www.usebruno.com/), linted with [Spectral](https://stoplight.io/open-source/spectral) or [Buf](https://buf.build/). **REST** is resources, verbs, and status ([RFC 9110](https://www.rfc-editor.org/rfc/rfc9110)); paginate with opaque cursors; version in the URL when you must break. **GraphQL** is one graph for many client shapes, with batched resolvers ([DataLoader](https://github.com/graphql/dataloader)) and field authz — not a datastore ([Apollo](https://www.apollographql.com/), [AWS AppSync](https://aws.amazon.com/appsync/)). **gRPC** is typed RPC on HTTP/2 for service-to-service; browsers get [Connect](https://connectrpc.com/) or REST. **Gateways** ([Amazon API Gateway](https://aws.amazon.com/api-gateway/), [Kong](https://konghq.com/), [Apigee](https://cloud.google.com/apigee)) enforce policy; **BFFs** ([Backends for Frontends](https://samnewman.io/patterns/architectural/bff/)) shape per client. **Webhooks** are signed outbound HTTP ([Standard Webhooks](https://www.standardwebhooks.com/), [CloudEvents](https://cloudevents.io/)) with retries. **Idempotency keys** plus a store ([Redis](https://redis.io/), [PostgreSQL](https://www.postgresql.org/), [Amazon DynamoDB](https://aws.amazon.com/dynamodb/)) make POST safe to retry. **Rate limits** name a key, a layer, and `429` + `Retry-After`. **Errors** are [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) plus a stable code; compatibility is additive or a sunset. Draw the contract in [Excalidraw](https://excalidraw.com/). Extras: IDL choice, ETags, 202 jobs, GraphQL N+1, gRPC call types, deadlines, public vs internal. Next is **Databases and Storage**.
 
 ## Databases and Storage
 
@@ -3141,9 +3835,163 @@ flowchart TB
 
 **Working rule:** SQL for the record unless a named access path and a named scale number forbid it. Blobs out. Derived stores extra. If you cannot explain the shard key and the replica lag, you are not ready to leave one primary.
 
+### Isolation Levels and MVCC as a Picture
+
+**You use this when** "we use transactions" is the answer and two requests still **see each other's half-writes**. Local Transactions already listed the SQL names. This heading is the **walkthrough** so the levels are not a memorized list.
+
+```mermaid
+sequenceDiagram
+  participant A as Tx A
+  participant B as Tx B
+  A->>A: read balance 100
+  B->>B: read balance 100
+  A->>A: write 40
+  B->>B: write 40
+  Note over A,B: Read Committed can lose a write. Serializable / a constraint does not.
+```
+
+*Two withdrawals. Isolation is which histories you allow. MVCC is how readers avoid waiting on writers.*
+
+**Walkthrough.** [PostgreSQL isolation](https://www.postgresql.org/docs/current/transaction-iso.html): **Read Uncommitted** (mostly a no-op in Postgres), **Read Committed** (default — each statement sees latest committed), **Repeatable Read** / **Snapshot** (one snapshot for the tx), **Serializable** (conflicts abort). **Dirty / non-repeatable / phantom** are the anomalies the levels refuse. **[MVCC](https://www.postgresql.org/docs/current/mvcc.html)** keeps old row versions: readers do not block writers; **VACUUM** / undo is the tax; long transactions bloat. [MySQL](https://www.mysql.com/) InnoDB, [SQL Server](https://www.microsoft.com/sql-server), [Oracle](https://www.oracle.com/database/) have the same vocabulary with different defaults — **read the default**. [Jepsen](https://jepsen.io/) is how you learn what a vendor **actually** ships.
+
+**Working rule:** default Read Committed plus **constraints** (unique, `UPDATE … WHERE version`). Promote isolation when the anomaly is a **product bug**. Do not hold a transaction open across HTTP.
+
+### OLTP vs OLAP and Column vs Row Stores
+
+**You use this when** the analytics query is about to share a primary with checkout. Architectural Patterns already has lakes and warehouses. This heading is the **record vs scan** split on the database box.
+
+```mermaid
+flowchart LR
+  oltp[OLTP: one row, a transaction]
+  olap[OLAP: many rows, a scan]
+  row[Row store: Postgres]
+  col[Column store: warehouse]
+  oltp --> row
+  olap --> col
+```
+
+*Checkout is OLTP. Yesterday's revenue is OLAP. One engine can pretend to do both until a scan takes the row locks.*
+
+**Walkthrough.** **OLTP:** [PostgreSQL](https://www.postgresql.org/), [MySQL](https://www.mysql.com/), [Amazon DynamoDB](https://aws.amazon.com/dynamodb/) — point reads, small writes, indexes. **OLAP:** [Snowflake](https://www.snowflake.com/), [BigQuery](https://cloud.google.com/bigquery), [Amazon Redshift](https://aws.amazon.com/redshift/), [ClickHouse](https://clickhouse.com/), [Apache Pinot](https://pinot.apache.org/) — columnar, compression, scans. **Row store:** whole tuple together (good for `SELECT * WHERE id=`). **Column store:** one column together (good for `SUM(amount) WHERE day=`). CDC (next heading) is how OLTP **feeds** OLAP without sharing the primary.
+
+**Working rule:** do not run the dashboard `GROUP BY` on the checkout primary. Copy (CDC, dump, stream) to a column store. If the product **is** the analytic (metrics, Search), pick that store on purpose.
+
+### Read Replicas and Read-Your-Writes
+
+**You use this when** reads are the firehose and you already have a **single-leader** (Replication). A replica is not a stronger primary. Lag is the NFR.
+
+```mermaid
+flowchart LR
+  w[Write] --> p[(Primary)]
+  p -->|async| r1[(Replica)]
+  p -->|async| r2[(Replica)]
+  session[Same user GET] --> p
+  other[Other reads] --> r1
+```
+
+*Replicas scale reads. The writer still hits the primary (or waits for apply) if they must see their own write.*
+
+**Walkthrough.** [Amazon RDS read replicas](https://aws.amazon.com/rds/features/read-replicas/), [PostgreSQL streaming](https://www.postgresql.org/docs/current/warm-standby.html), [Aurora reader endpoints](https://docs.aws.amazon.com/AmazonRDS/latest/AuroraUserGuide/Aurora.Overview.html), [MongoDB](https://www.mongodb.com/) secondaries. **Read-your-writes:** sticky to primary for that session, a "primary" hint, `WAIT FOR` / sync replica (latency), or a version the client already has. **Monotonic reads:** do not bounce a user between a fresh replica and a stale one. Routing: [ProxySQL](https://www.proxysql.com/), [PgBouncer](https://www.pgbouncer.org/) with a split, [RDS Proxy](https://aws.amazon.com/rds/proxy/), application `/* writer */` comments — pick one.
+
+**Working rule:** replicas are **eventual** unless you paid for sync. Session reads after a write go to the **leader** (or wait). Draw the lag.
+
+### Change Data Capture
+
+**You use this when** another system must **follow** the primary without dual-writes. The outbox (Transactions) is the application-side cousin. CDC is the **log-side** cousin.
+
+```mermaid
+flowchart LR
+  db[(Primary WAL / binlog)]
+  cdc[CDC]
+  bus[Kafka / stream]
+  sink[Search / cache / warehouse]
+  db --> cdc --> bus --> sink
+```
+
+*The database already wrote a log. CDC tails it. Search and warehouses are derived — rebuildable.*
+
+**Walkthrough.** **[Debezium](https://debezium.io/)** tails [PostgreSQL](https://www.postgresql.org/) WAL, [MySQL](https://www.mysql.com/) binlog, [SQL Server](https://www.microsoft.com/sql-server), [MongoDB](https://www.mongodb.com/) change streams → [Apache Kafka](https://kafka.apache.org/) / [Kafka Connect](https://kafka.apache.org/documentation/#connect). Cloud: [AWS DMS](https://aws.amazon.com/dms/), [Amazon DynamoDB Streams](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/Streams.html), [Firestore](https://firebase.google.com/docs/firestore) listeners, [Azure Event Hubs](https://azure.microsoft.com/products/event-hubs) capture. Sinks: [Elasticsearch](https://www.elastic.co/elasticsearch) / [OpenSearch](https://opensearch.org/), caches, warehouses (OLAP heading). **Ordering** is per log / partition key. Schema changes are events too — Schema Evolution below.
+
+**Working rule:** CDC is **derived data**, not a second primary. If you cannot rebuild the sink from a snapshot + log, you dual-wrote in disguise.
+
+### NewSQL and Distributed SQL
+
+**You use this when** you want **SQL + transactions** across machines and were about to shard [PostgreSQL](https://www.postgresql.org/) by hand. This is a product class, not a fifth NoSQL model.
+
+```mermaid
+flowchart LR
+  client[SQL client]
+  gw[Query layer]
+  p1[(Shard / range)]
+  p2[(Shard / range)]
+  client --> gw
+  gw --> p1
+  gw --> p2
+```
+
+*SQL in, ranges or shards behind a protocol that votes. You buy the protocol. You do not reimplement Paxos on the whiteboard.*
+
+**Walkthrough.** **[Google Cloud Spanner](https://cloud.google.com/spanner)** (TrueTime, external consistency — Distributed Systems). **[CockroachDB](https://www.cockroachlabs.com/)** (Raft ranges, [HLC](https://cse.buffalo.edu/tech-reports/2014-04.pdf)). **[YugabyteDB](https://www.yugabyte.com/)** (Postgres-compatible / Cassandra-compatible APIs on Raft). **[Amazon Aurora](https://aws.amazon.com/rds/aurora/)** (storage failover, still one writer for SQL). **[Azure Cosmos DB](https://azure.microsoft.com/products/cosmos-db)** (multi-model, tunable consistency — not quite "Postgres everywhere"). You pick these when **multi-region SQL** is the NFR and you will **pay** operationally. You do not pick them to look modern on a single-AZ CRUD app.
+
+**Working rule:** if one primary [RDS](https://aws.amazon.com/rds/) meets the NFR, stop. If you need serializable **across regions**, name Spanner / Cockroach / Yugabyte and the **latency tax**. Sharding Postgres yourself is the other path (Sharding heading).
+
+### Time-Series, Search, and Multi-Model Stores
+
+**You use this when** the query is **time buckets**, **full text**, or **more than one model in one product** — and you were about to jam it into the OLTP row store. Key-value / document / wide-column / graph already have a table. These three are the specialists people skip, then rebuild.
+
+```mermaid
+flowchart TB
+  ts[Time-series: write now, query ranges]
+  search[Search: terms to docs]
+  mm[Multi-model: one product, several APIs]
+```
+
+*Three extra cheap paths. If the path is "logs by minute" or "typeahead," the row store is the wrong default.*
+
+**Walkthrough.** **Time-series:** [Prometheus](https://prometheus.io/) / [VictoriaMetrics](https://victoriametrics.com/) / [InfluxDB](https://www.influxdata.com/) / [TimescaleDB](https://www.timescale.com/) (Postgres extension) / [Amazon Timestream](https://aws.amazon.com/timestream/). Observability later owns metrics; here you only notice **append + downsample**. **Search:** [Elasticsearch](https://www.elastic.co/elasticsearch) / [OpenSearch](https://opensearch.org/) / [Meilisearch](https://www.meilisearch.com/) / [Typesense](https://typesense.org/) — inverted indexes (Algorithms). **Multi-model:** [Azure Cosmos DB](https://azure.microsoft.com/products/cosmos-db), [ArangoDB](https://arangodb.com/), [Fauna](https://fauna.com/) historically — one ops plane, still **one cheap path per query**. [MongoDB](https://www.mongodb.com/) Atlas search is a document store **plus** a search engine — two systems in one bill.
+
+**Working rule:** specialist store when the query is the specialist. Two stores need CDC or an outbox. "Multi-model" does not make joins free.
+
+### Connection Pooling and Database Proxies
+
+**You use this when** 200 app replicas × 20 connections each is **4 000 sessions** on a primary that wanted 200. Networking pooled HTTP. This heading pools **database sessions**.
+
+```mermaid
+flowchart LR
+  apps[Many app processes]
+  proxy[PgBouncer / RDS Proxy]
+  pg[(Postgres max_connections)]
+  apps --> proxy --> pg
+```
+
+*Apps think they have connections. The primary sees a few hundred. Transaction pooling vs session pooling is the trade-off.*
+
+**Walkthrough.** **[PgBouncer](https://www.pgbouncer.org/)** (transaction pooling is the usual scale move; session pooling if you need prepared statements / session state). **[Amazon RDS Proxy](https://aws.amazon.com/rds/proxy/)**, **[Cloud SQL Auth Proxy](https://cloud.google.com/sql/docs/mysql/sql-proxy)**, **[ProxySQL](https://www.proxysql.com/)** for MySQL. App pools: [HikariCP](https://github.com/brettwooldridge/HikariCP), [pgxpool](https://pkg.go.dev/github.com/jackc/pgx/v5/pgxpool). **Serverless** ([AWS Lambda](https://aws.amazon.com/lambda/)) **without** a proxy is how you 4 000-connect on a cold wave — RDS Proxy / PgBouncer exists for that. Little's Law (Large-Scale) sizes the pool from in-flight queries, not from replica count.
+
+**Working rule:** put a **proxy** in front of the primary before you raise `max_connections`. Size from in-flight work. Do not hold a pooled connection across a user wait.
+
+### Schema Evolution and Online Migrations
+
+**You use this when** a deploy and a `ALTER TABLE` must not lock checkout. Versioning APIs (API Design) is the HTTP cousin. This is the **table** cousin.
+
+```mermaid
+flowchart LR
+  v1[v1: write old, read old]
+  dual[Dual-write or expand]
+  v2[v2: read new, stop writing old]
+  drop[Drop old]
+  v1 --> dual --> v2 --> drop
+```
+
+*Expand / migrate / contract. Never rename a column in one deploy that still has old readers.*
+
+**Walkthrough.** **Expand-contract:** add nullable column, backfill ([pt-online-schema-change](https://docs.percona.com/percona-toolkit/pt-online-schema-change.html), [gh-ost](https://github.com/github/gh-ost), [pgroll](https://github.com/xataio/pgroll), [Liquibase](https://www.liquibase.org/), [Flyway](https://www.red-gate.com/products/flyway/), [Atlas](https://atlasgo.io/), [Prisma Migrate](https://www.prisma.io/docs/orm/prisma-migrate)), switch reads, drop old. [PostgreSQL](https://www.postgresql.org/) `ALTER` can still rewrite a table — read the version notes. **Compat:** old app + new schema must work (rolling deploys). CDC sinks need the same expand window. **[Buf](https://buf.build/)** / protobuf compatibility is the event analog (Queues schema registry).
+
+**Working rule:** migrations are **deploys**. If old replicas cannot run against the new schema, you do not have a rolling deploy — you have an outage with extra steps.
+
 ### Summary: Databases and Storage
 
-A database is a **durability and query contract**, not a logo. Put **metadata in a row store**, **bytes in object storage** ([Amazon S3](https://aws.amazon.com/s3/), [Google Cloud Storage](https://cloud.google.com/storage), [Azure Blob Storage](https://azure.microsoft.com/products/storage/blobs)), and **derived copies** somewhere you can rebuild. **Block vs file vs object** are different APIs; RAID survives a disk, NAS shares files, [HDFS](https://hadoop.apache.org/docs/current/hadoop-project-dist/hadoop-hdfs/HdfsDesign.html) / objects survive a machine — none of them is a second primary. **SQL** ([PostgreSQL](https://www.postgresql.org/), [MySQL](https://www.mysql.com/), [Amazon Aurora](https://aws.amazon.com/rds/aurora/)) is the default record: indexes you can [EXPLAIN](https://www.postgresql.org/docs/current/sql-explain.html), no N+1, normalize the record and denormalize copies. **NoSQL** is a model ([Amazon DynamoDB](https://aws.amazon.com/dynamodb/), [MongoDB](https://www.mongodb.com/), [Apache Cassandra](https://cassandra.apache.org/), [Neo4j](https://neo4j.com/)), not a personality. **ACID** is local; **BASE** is a repair story; **CAP** is a partition; **PACELC** ([Abadi](https://doi.org/10.1109/MC.2012.33)) is the latency-vs-consistency knob you actually turn. **Transactions** stay on one database; across systems use a **saga** or an **outbox** ([Debezium](https://debezium.io/)), not 2PC over HTTP. **Replication** names a topology (single-leader, multi-leader, leaderless) and **sync vs async** (RPO vs latency). **Sharding** needs a key that ages, a router ([Vitess](https://vitess.io/), [Citus](https://www.citusdata.com/)), and a reshard plan; pooling ([PgBouncer](https://www.pgbouncer.org/)) is not sharding. Draw the stores in [Excalidraw](https://excalidraw.com/). Next is **Caching and Content Delivery Networks**.
+A database is a **durability and query contract**, not a logo. Put **metadata in a row store**, **bytes in object storage** ([Amazon S3](https://aws.amazon.com/s3/), [Google Cloud Storage](https://cloud.google.com/storage), [Azure Blob Storage](https://azure.microsoft.com/products/storage/blobs)), and **derived copies** somewhere you can rebuild. **Block vs file vs object** are different APIs; RAID survives a disk, NAS shares files, [HDFS](https://hadoop.apache.org/docs/current/hadoop-project-dist/hadoop-hdfs/HdfsDesign.html) / objects survive a machine — none of them is a second primary. **SQL** ([PostgreSQL](https://www.postgresql.org/), [MySQL](https://www.mysql.com/), [Amazon Aurora](https://aws.amazon.com/rds/aurora/)) is the default record: indexes you can [EXPLAIN](https://www.postgresql.org/docs/current/sql-explain.html), no N+1, normalize the record and denormalize copies. **NoSQL** is a model ([Amazon DynamoDB](https://aws.amazon.com/dynamodb/), [MongoDB](https://www.mongodb.com/), [Apache Cassandra](https://cassandra.apache.org/), [Neo4j](https://neo4j.com/)), not a personality. **ACID** is local; **BASE** is a repair story; **CAP** is a partition; **PACELC** ([Abadi](https://doi.org/10.1109/MC.2012.33)) is the latency-vs-consistency knob you actually turn. **Transactions** stay on one database; across systems use a **saga** or an **outbox** ([Debezium](https://debezium.io/)), not 2PC over HTTP. **Replication** names a topology (single-leader, multi-leader, leaderless) and **sync vs async** (RPO vs latency). **Sharding** needs a key that ages, a router ([Vitess](https://vitess.io/), [Citus](https://www.citusdata.com/)), and a reshard plan; pooling ([PgBouncer](https://www.pgbouncer.org/)) is not sharding. Draw the stores in [Excalidraw](https://excalidraw.com/). Extras: isolation/MVCC picture, OLTP vs OLAP, read-your-writes, CDC, distributed SQL, time-series/search, DB proxies, online migrations. Next is **Caching and Content Delivery Networks**.
 
 ## Caching and Content Delivery Networks
 
@@ -3672,9 +4520,169 @@ flowchart TB
 
 **Working rule:** CDNs ship **cacheable GET bytes** close to users. They do not ship your consistency model, your POST, or your origin SLO. If the page is different per user, the edge holds a shell at most; the data path is this chapter's application cache, or no cache.
 
+### Cache-Aside vs Read-Through
+
+**You use this when** the write-policy heading already made cache-aside the default and you still need the **other** fill picture. Cache-aside: the **app** fills. Read-through: the **cache library / sidecar** fills.
+
+```mermaid
+flowchart TB
+  subgraph aside [Cache-aside]
+    a1[App] --> c1[Cache]
+    a1 --> d1[Origin]
+  end
+  subgraph through [Read-through]
+    a2[App] --> c2[Cache]
+    c2 --> d2[Origin]
+  end
+```
+
+*Aside: two clients in the app (cache + DB). Through: one client (the cache), which knows the origin. Same hit/miss math. Different ownership of the stampede.*
+
+**Walkthrough.** **Cache-aside** is [Redis](https://redis.io/) `GET`/`SET` in your handler — this book's default. **Read-through:** [Amazon DynamoDB DAX](https://aws.amazon.com/dynamodb/dax/), some [Hazelcast](https://hazelcast.com/) / [Ignite](https://ignite.apache.org/) usage, [Caffeine](https://github.com/ben-manes/caffeine) `LoadingCache`, CDN **pull** (a CDN is read-through for bytes). Read-through can **coalesce** fills inside the cache product. You still need a TTL and an invalidation story. Write-through (already a heading) is the write analog of read-through.
+
+**Working rule:** aside unless the product **is** a loading cache (DAX, CDN pull, Caffeine loader). Do not mix: aside fill plus write-through overwrite is how you invent races the write-policy heading already drew.
+
+### TTLs, Jitter, and Stale-While-Revalidate
+
+**You use this when** every hot key expires at the **same second** (a deploy, a round TTL) or you can serve **slightly stale** while one worker refreshes. Stampede controls listed these; this heading is the **clock picture**.
+
+```mermaid
+flowchart LR
+  exp[TTL ends]
+  jitter[TTL + random skew]
+  swr[Serve stale, refresh in background]
+  exp --> stampede[Aligned miss storm]
+  jitter --> spread[Misses spread]
+  swr --> one[One fill, others hit stale]
+```
+
+*Aligned TTLs stampede. Jitter spreads. SWR keeps serving.*
+
+**Walkthrough.** **TTL** is the lease; "forever" is a leak. **Jitter:** `ttl = base + random(0, skew)` so a fleet does not miss together — [Redis](https://redis.io/) `EXPIRE` with a random, CDN edge jitter. **Stale-while-revalidate:** [RFC 5861](https://www.rfc-editor.org/rfc/rfc5861) `Cache-Control: stale-while-revalidate=…` for HTTP; [Caffeine](https://github.com/ben-manes/caffeine) / [groupcache](https://github.com/golang/groupcache) / [Cloudflare](https://developers.cloudflare.com/cache/concepts/cache-control/) analogs for app caches: serve stale, one fill in flight. **Stale-if-error:** serve stale when origin 5xx — graceful degradation (Large-Scale).
+
+**Working rule:** never a round TTL on a hot key without jitter or SWR. If stale is forbidden, you cannot SWR — you must coalesce the fill (stampede table).
+
+### Cache Key Design and Negative Caching
+
+**You use this when** the cache "works" in staging and **collides or never hits** in prod. The key **is** the contract. Negative caching is caching **"not found"** so a missing slug cannot DOS the primary.
+
+```mermaid
+flowchart TB
+  bad[user:9 vs User:9 vs gzip vs locale]
+  good["v2:user:9:en:gzip"]
+  neg[404 for /missing → short TTL]
+  bad --> miss[False miss / leak]
+  good --> hit[True hit]
+  neg --> protect[Origin protected]
+```
+
+*Keys must include every input that changes the bytes. Missing keys need a short negative TTL.*
+
+**Walkthrough.** Include: **id**, **schema version**, **locale**, **authz audience** (or don't cache authed), **compression**, **normalized query**. Hash huge query strings; **canonicalize** param order. **Never** put PII in the key if the key hits logs. **Negative cache:** `NXDOMAIN` analog — `SET miss:slug 1 EX 30` after a 404 so attackers cannot enumerate via the database. HTTP: `Cache-Control` on 404s at the CDN ([Cloudflare](https://developers.cloudflare.com/cache/), [Amazon CloudFront](https://aws.amazon.com/cloudfront/) custom error TTLs). Too-long negative TTL caches a **false** 404 after you create the resource — invalidate on create.
+
+**Working rule:** write the key formula on the sketch. Cache 404s for **seconds**, not hours, unless the miss is truly immutable.
+
+### Redis vs Memcached
+
+**You use this when** the sketch says "a cache" and you must pick the **product**. Both are in-memory. They are not interchangeable.
+
+```mermaid
+flowchart LR
+  r[Redis / Valkey]
+  m[Memcached]
+  r --> ds[Data structures, TTL, optional persist]
+  m --> slab[Simple slab cache, multithreaded GET]
+```
+
+*Redis is a data structure server you might persist. Memcached is a cache. If you need a lock, a counter, or a stream, you already left Memcached.*
+
+**Walkthrough.** **[Memcached](https://memcached.org/)** / **[Amazon ElastiCache Memcached](https://aws.amazon.com/elasticache/)** / **[Google Memorystore for Memcached](https://cloud.google.com/memorystore)**: simple `get/set/delete`, slab allocator, very fast, **no** fancy types, **no** persistence, clustering is client-side (consistent hashing — Algorithms). **[Redis](https://redis.io/)** / **[Valkey](https://valkey.io/)** / **[Amazon ElastiCache](https://aws.amazon.com/elasticache/)** / **[Amazon MemoryDB](https://aws.amazon.com/memorydb/)**: strings **plus** hashes, lists, zsets, streams, pub/sub, Lua, optional AOF/RDB. **[KeyDB](https://docs.keydb.dev/)** / **[Dragonfly](https://www.dragonflydb.io/)** are Redis-protocol cousins. Default in this book: **Redis** unless you have a pure blob cache and a client that already speaks Memcached ([mcrouter](https://github.com/facebook/mcrouter)).
+
+**Working rule:** Memcached for **dumb bytes**. Redis for **everything else people call a cache**. Neither is the system of record for money.
+
+### Cache Warming and Refresh-Ahead
+
+**You use this when** a deploy, a scale-out, or a new region starts **empty** and the first five minutes are an incident. Stampede is many misses on one key. A **cold node** is misses on **all** keys.
+
+```mermaid
+flowchart LR
+  empty[Empty replica]
+  warm[Warm: replay top-N / shadow]
+  ahead[Refresh-ahead: extend before TTL]
+  empty --> origin[Origin storm]
+  warm --> ready[Hits on day one]
+  ahead --> quiet[No aligned expiry]
+```
+
+*Warm before you take traffic. Refresh-ahead is SWR with a predictor.*
+
+**Walkthrough.** **Warming:** replay access logs, copy from a peer ([Redis](https://redis.io/) replica, [groupcache](https://github.com/golang/groupcache)), pre-fill top-N from [Amazon S3](https://aws.amazon.com/s3/) / a job, **slow-start** on [ALB](https://aws.amazon.com/elasticloadbalancing/application-load-balancer/). **Refresh-ahead:** the cache refreshes a still-hot key **before** TTL (primer-shaped; [Caffeine](https://github.com/ben-manes/caffeine) / some CDN origin-shield behaviors). Predict wrong and you waste origin. **Shadow traffic** to a new cluster until hit ratio matches.
+
+**Working rule:** a new cache node is **not ready** at 0% hit ratio. Warm or slow-start. Refresh-ahead only on keys you **know** are hot.
+
+### Query-Level vs Object-Level Caching
+
+**You use this when** you hashed `SELECT …` as the key and a single cell change **cannot** be invalidated. Primer-shaped split: cache the **query string** vs cache the **object** the app already assembled.
+
+```mermaid
+flowchart TB
+  q[Query cache: hash SQL → rows]
+  o[Object cache: user:9 → JSON]
+  q --> hard[Hard to invalidate]
+  o --> del[DEL user:9]
+```
+
+*Query keys go stale in mysterious sets. Object keys die with the object.*
+
+**Walkthrough.** **Query-level:** MySQL query cache is gone for a reason; rolling your own `md5(sql)` in [Redis](https://redis.io/) has the same bug — one `UPDATE` should invalidate **every** query that touched the row. **Object-level:** `user:9`, `feed:42:page:1`, a rendered HTML fragment — invalidate by id. [Varnish](https://varnish-cache.org/) / [nginx](https://nginx.org/) microcaching of **GET URLs** is query-shaped for HTTP; purge by URL or surrogate key ([Fastly surrogate keys](https://www.fastly.com/documentation/guides/full-site-delivery/purging/working-with-surrogate-keys/), [Cloudflare Cache-Tag](https://developers.cloudflare.com/cache/how-to/purge-cache/purge-by-tags/)).
+
+**Working rule:** cache **objects with ids**. If you cache a query, list **every** invalidation that query depends on — or use a 1–2 s TTL and accept staleness.
+
+### Browser and HTTP Cache Headers
+
+**You use this when** the CDN heading is about PoPs and you still need the **headers the browser obeys**. API Design extra covered ETags for APIs. This heading is **shared caches vs private** for pages and assets.
+
+```mermaid
+flowchart LR
+  b[Browser cache]
+  cdn[Shared CDN]
+  origin[Origin]
+  b -->|private| origin
+  b -->|public| cdn --> origin
+```
+
+*`private` stops at the browser. `public` may live on a shared CDN. `no-store` means do not remember.*
+
+**Walkthrough.** [RFC 9111](https://www.rfc-editor.org/rfc/rfc9111): `Cache-Control: public, max-age=…` for hashed static assets (`app.9f3c.js` — immutable). `private` for per-user HTML. `no-store` for secrets and banking HTML. `Vary: Accept-Encoding, Cookie` — a missing `Vary` is how User A sees User B. [MDN caching](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Caching). Service workers ([MDN](https://developer.mozilla.org/en-US/docs/Web/API/Service_Worker_API)) are another cache — name them if the PWA is in the design.
+
+**Working rule:** hashed filenames + long `max-age` for static. Personalized HTML is `private` or `no-store`. Write `Vary` whenever the body depends on a header.
+
+### Origin Shield and CDN Cache Keys
+
+**You use this when** many PoPs **miss at once** and the origin sees a **fan-in storm**. Push vs Pull already explained fill direction. This heading is **who is allowed to miss to origin**.
+
+```mermaid
+flowchart TB
+  p1[PoP 1]
+  p2[PoP 2]
+  p3[PoP 3]
+  shield[Origin shield PoP]
+  origin[Origin]
+  p1 --> shield
+  p2 --> shield
+  p3 --> shield
+  shield --> origin
+```
+
+*Three PoPs miss. One shield talks to origin. Cache keys must match or the shield never hits.*
+
+**Walkthrough.** **Origin shield:** [Amazon CloudFront Origin Shield](https://aws.amazon.com/cloudfront/origin-shield/), [Fastly shielding](https://www.fastly.com/documentation/guides/concepts/shielding/), [Cloudflare](https://developers.cloudflare.com/cache/how-to/tiered-cache/). **Cache key:** host + path + **selected** query params + headers in `Vary`. Forwarding **all** query strings fragments the cache (tracking params). Strip at the edge. **Normalized** keys: sort query params, ignore `utm_*`. A wrong key is a 0% hit ratio with a "working" CDN.
+
+**Working rule:** shield the origin. **Name the cache key**. If marketing query params are in the key, you do not have a CDN — you have a very expensive reverse proxy.
+
 ### Summary: Caching and Content Delivery Networks
 
-A cache is a **derived copy** with a **hit, a miss, a TTL, and an origin that still works when the copy is gone** — not a smaller database. **Cache-aside** is the default read; **stampede** is the default incident (coalesce, lock, stale-while-revalidate, jitter, negative cache). **Layers** stack: client HTTP ([RFC 9111](https://www.rfc-editor.org/rfc/rfc9111)), CDN, reverse proxy ([Varnish Cache](https://varnish-cache.org/), [nginx](https://nginx.org/)), L1 ([Caffeine](https://github.com/ben-manes/caffeine)), L2 ([Redis](https://redis.io/), [Valkey](https://valkey.io/), [Memcached](https://memcached.org/), [Amazon ElastiCache](https://aws.amazon.com/elasticache/)), then the engine's own buffer pool ([Amazon DynamoDB DAX](https://aws.amazon.com/dynamodb/dax/) when you draw it). **Writes:** cache-aside + delete + TTL; write-through when a sidecar does it; write-back only with an RPO. **Eviction** is finite memory ([Redis `maxmemory-policy`](https://redis.io/docs/latest/develop/reference/eviction/), LRU / LFU / TinyLFU) — not invalidation. **Distributed caches** need a hash that agrees, a failover that does not 5xx the homepage unless you mean it, and a **hot-key** plan (L1, split, CDN). **CDNs** ([Amazon CloudFront](https://aws.amazon.com/cloudfront/), [Cloudflare](https://www.cloudflare.com/), [Fastly](https://www.fastly.com/), [Akamai](https://www.akamai.com/), [Google Cloud CDN](https://cloud.google.com/cdn), [Azure Front Door](https://azure.microsoft.com/products/frontdoor)) are global HTTP caches: pull by default, push when you ingest, origin shield against a global miss storm. They do not replace origin, authz, or personalized JSON. Draw the copies in [Excalidraw](https://excalidraw.com/). Next is **Message Queues, Streams, and Real-Time Communication**.
+A cache is a **derived copy** with a **hit, a miss, a TTL, and an origin that still works when the copy is gone** — not a smaller database. **Cache-aside** is the default read; **stampede** is the default incident (coalesce, lock, stale-while-revalidate, jitter, negative cache). **Layers** stack: client HTTP ([RFC 9111](https://www.rfc-editor.org/rfc/rfc9111)), CDN, reverse proxy ([Varnish Cache](https://varnish-cache.org/), [nginx](https://nginx.org/)), L1 ([Caffeine](https://github.com/ben-manes/caffeine)), L2 ([Redis](https://redis.io/), [Valkey](https://valkey.io/), [Memcached](https://memcached.org/), [Amazon ElastiCache](https://aws.amazon.com/elasticache/)), then the engine's own buffer pool ([Amazon DynamoDB DAX](https://aws.amazon.com/dynamodb/dax/) when you draw it). **Writes:** cache-aside + delete + TTL; write-through when a sidecar does it; write-back only with an RPO. **Eviction** is finite memory ([Redis `maxmemory-policy`](https://redis.io/docs/latest/develop/reference/eviction/), LRU / LFU / TinyLFU) — not invalidation. **Distributed caches** need a hash that agrees, a failover that does not 5xx the homepage unless you mean it, and a **hot-key** plan (L1, split, CDN). **CDNs** ([Amazon CloudFront](https://aws.amazon.com/cloudfront/), [Cloudflare](https://www.cloudflare.com/), [Fastly](https://www.fastly.com/), [Akamai](https://www.akamai.com/), [Google Cloud CDN](https://cloud.google.com/cdn), [Azure Front Door](https://azure.microsoft.com/products/frontdoor)) are global HTTP caches: pull by default, push when you ingest, origin shield against a global miss storm. They do not replace origin, authz, or personalized JSON. Draw the copies in [Excalidraw](https://excalidraw.com/). Extras: cache-aside vs read-through, TTL jitter/SWR, cache keys, Redis vs Memcached, warming, query vs object cache, HTTP cache headers, origin shield. Next is **Message Queues, Streams, and Real-Time Communication**.
 
 ## Message Queues, Streams, and Real-Time Communication
 
@@ -4162,9 +5170,175 @@ flowchart TB
 
 **Working rule:** **signaling** = this chapter's WebSocket/HTTPS (or a small queue). **Media** = ICE + STUN/TURN + (for groups) an SFU. UDP loss is expected; a message broker is the wrong transport. If the sketch has "video" and only [Amazon SQS](https://aws.amazon.com/sqs/), you are not done.
 
+### Kafka vs RabbitMQ vs SQS vs Pulsar
+
+**You use this when** Message Brokers already listed products and you need a **pick**, not a catalog. Shape first (queue vs log vs pub/sub). Then one logo.
+
+```mermaid
+flowchart TB
+  job[One worker should do it once] --> q[SQS / RabbitMQ]
+  facts[Many teams replay the same facts] --> log[Kafka / Pulsar log]
+  fan[Push copies now] --> pub[SNS / Pub/Sub]
+  both[Queue and log in one product] --> pulsar[Pulsar]
+```
+
+*Job vs fact vs fan-out. Kafka is not a nicer SQS. SQS is not a worse Kafka.*
+
+**Walkthrough.** **[Amazon SQS](https://aws.amazon.com/sqs/)** (+ **[SNS](https://aws.amazon.com/sns/)**): default AWS **job** buffer; visibility timeout; DLQ; no replay from offset 0. **[RabbitMQ](https://www.rabbitmq.com/)**: AMQP routing, competing consumers, DLX; ops you own (or **[Amazon MQ](https://aws.amazon.com/amazon-mq/)**). **[Apache Kafka](https://kafka.apache.org/)** / **[Amazon MSK](https://aws.amazon.com/msk/)** / **[Redpanda](https://www.redpanda.com/)**: **log**, consumer groups, retention, CDC. **[Apache Pulsar](https://pulsar.apache.org/)**: log **and** shared-queue subscriptions. **[Google Cloud Pub/Sub](https://cloud.google.com/pubsub)** / **[Azure Service Bus](https://azure.microsoft.com/products/service-bus)** / **[Azure Event Hubs](https://azure.microsoft.com/products/event-hubs)**: cloud-shaped cousins. **[NATS JetStream](https://docs.nats.io/nats-concepts/jetstream)** when the binary should stay small.
+
+**Working rule:** emails, thumbnails, "do this once" → **queue**. Event of record, many consumers, rewind → **log**. Do not put Kafka in the sketch to look busy.
+
+### Consumer Groups, Partitions, and Ordering
+
+**You use this when** the log heading said "offset" and you need **who** shares work and **what** stays ordered. Kafka-shaped. Other logs rhyme.
+
+```mermaid
+flowchart TB
+  t[Topic]
+  p0[Partition 0]
+  p1[Partition 1]
+  t --> p0
+  t --> p1
+  subgraph g [Group billing]
+    c1[Consumer A]
+    c2[Consumer B]
+  end
+  p0 --> c1
+  p1 --> c2
+```
+
+*A partition is the unit of order and of parallelism. A group: each partition to one member. A second group starts at its own offset.*
+
+**Walkthrough.** **[Apache Kafka](https://kafka.apache.org/)** consumer groups: rebalance when a member joins/leaves ([cooperative sticky](https://kafka.apache.org/documentation/#consumerconfigs_partition.assignment.strategy) is the grown-up setting). **Key → partition** so **one key is ordered**; different keys are not. One partition = one consumer in the group = throughput ceiling. **[Amazon Kinesis](https://aws.amazon.com/kinesis/)** shards, **[Event Hubs](https://azure.microsoft.com/products/event-hubs)** partitions, **[Pulsar](https://pulsar.apache.org/)** key_shared — same law. Total order across a topic is **one partition** (and a bottleneck you just named).
+
+**Working rule:** write **partition key** and **group name** on the sketch. If you need global order, you accepted a single-partition ceiling.
+
+### Dead-Letter Queues and Delayed Messages
+
+**You use this when** poison-message handling (earlier) needs a **place** and a **clock**. A poison message is the bad payload. A DLQ is where it **sits**. Delayed / scheduled messages are **not** retries.
+
+```mermaid
+flowchart LR
+  q[Work queue]
+  retry[Retry with backoff]
+  dlq[DLQ]
+  delay[Delayed / scheduled]
+  q --> retry --> q
+  retry -->|max attempts| dlq
+  delay -->|visible at T| q
+```
+
+*Retries are the loop. DLQ is the parking lot. Delay is a clock, not a failure.*
+
+**Walkthrough.** **[Amazon SQS DLQ](https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-dead-letter-queues.html)** + `maxReceiveCount`; **[RabbitMQ](https://www.rabbitmq.com/) dead-letter exchanges**; **[Azure Service Bus](https://azure.microsoft.com/products/service-bus)** DLQ; Kafka: a **`.dlq` topic** you actually consume (a topic nobody reads is `/dev/null`). **Delayed:** SQS delay seconds / [scheduling](https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-message-timers.html), [RabbitMQ delayed plugin](https://github.com/rabbitmq/rabbitmq-delayed-message-exchange) (ops caveat), [Amazon SQS](https://aws.amazon.com/sqs/) + scheduler, [Google Cloud Tasks](https://cloud.google.com/tasks). **Do not** busy-loop a "run at 03:00" job on the hot queue.
+
+**Working rule:** every work queue names a **DLQ + alert**. Delay is a first-class clock. Poison without a DLQ is an infinite retry (Large-Scale overload).
+
+### Transactional Outbox and Inbox
+
+**You use this when** the database commit and the "I published" bit must not **diverge**. Databases already named the outbox. This heading is the **queue-side picture** (and the inbox for consumers).
+
+```mermaid
+flowchart LR
+  tx[One DB tx: row + outbox]
+  pub[Publisher / CDC]
+  bus[Broker]
+  in[Inbox table]
+  work[Side effect]
+  tx --> pub --> bus --> in --> work
+```
+
+*Producer: outbox in the same transaction. Consumer: inbox unique key before the effect. Dual-write is the bug this exists to prevent.*
+
+**Walkthrough.** **Outbox:** insert `orders` + `outbox` in one [PostgreSQL](https://www.postgresql.org/) transaction; [Debezium](https://debezium.io/) or a poller publishes to [Apache Kafka](https://kafka.apache.org/) / [SQS](https://aws.amazon.com/sqs/). **Inbox:** consumer inserts `event_id` uniquely, then does the work; retries see the row. Distributed Systems will call dual-write an illusion. [Transactional messaging](https://microservices.io/patterns/data/transactional-outbox.html) is the pattern name; you already have the tools.
+
+**Working rule:** never `COMMIT` then `PUBLISH` as two hopes. Outbox or CDC. Consumers **upsert** on event id.
+
+### Competing Consumers vs Fan-out
+
+**You use this when** you must say whether **one** worker or **every** subscription should see the message. Queue vs log vs pub/sub named the shapes. This heading is the **worker picture**.
+
+```mermaid
+flowchart TB
+  subgraph compete [Competing]
+    q[Queue]
+    q --> w1[W1]
+    q --> w2[W2]
+  end
+  subgraph fan [Fan-out]
+    t[Topic]
+    t --> a[Group A]
+    t --> b[Group B]
+  end
+```
+
+*Competing: one winner. Fan-out: every group gets a copy. Kafka does fan-out with **groups**; SQS does competing; SNS→SQS does both.*
+
+**Walkthrough.** **Competing:** [SQS](https://aws.amazon.com/sqs/) standard, RabbitMQ competing consumers, Kafka **one** group. Scale by adding workers (and partitions for a log). **Fan-out:** [SNS](https://aws.amazon.com/sns/) to many SQS, Kafka **many groups**, [Pub/Sub](https://cloud.google.com/pubsub) subscriptions, [Redis](https://redis.io/) Pub/Sub (not durable). Mix: SNS → SQS per team so each team can fail independently (blast radius).
+
+**Working rule:** if two teams must not share a failure, they do not share a **queue**. Fan-out to two buffers. If only one side effect should happen, they **compete**.
+
+### Offset Commits, Replay, and Retention
+
+**You use this when** "we can replay Kafka" is the claim and nobody named **who** moves the cursor. Logs keep bytes for a **retention**. Replay is **seek**.
+
+```mermaid
+flowchart LR
+  log[Partition log]
+  off[Committed offset]
+  ret[Retention: time / size / compact]
+  log --> off
+  ret --> log
+```
+
+*The consumer's offset is the checkpoint. Retention is when the bytes vanish. Compacted topics keep the latest value per key.*
+
+**Walkthrough.** [Kafka](https://kafka.apache.org/) `enable.auto.commit` vs **manual commit after the side effect** (or you will skip work on a crash). Replay: reset to `earliest`, a timestamp, or a known offset ([Kafka](https://kafka.apache.org/documentation/#basic_ops_consumer_lag), [Kinesis](https://aws.amazon.com/kinesis/) `TRIM_HORIZON`). **Retention:** time (`7 days`), size, **compaction** ([log compaction](https://kafka.apache.org/documentation/#compaction)) for changelog topics (CQRS read models). If retention is 24 h and you need 30-day replay, you **lost** the argument — archive to [Amazon S3](https://aws.amazon.com/s3/) / a lake (Architectural Patterns).
+
+**Working rule:** commit offset **after** the inbox/effect. Write retention on the topic. Replay is a runbook, not a personality.
+
+### Schema Registry for Events
+
+**You use this when** producers and consumers ship on **different days** and JSON "we'll be careful" is the contract. API Design extra picked Avro/Protobuf. This heading is the **broker-side** checker.
+
+```mermaid
+flowchart LR
+  prod[Producer]
+  reg[Schema Registry]
+  topic[Topic]
+  cons[Consumer]
+  prod --> reg
+  prod --> topic --> cons
+  cons --> reg
+```
+
+*The registry is the contract. Incompatible schema does not enter the topic (if you enforce it).*
+
+**Walkthrough.** **[Confluent Schema Registry](https://docs.confluent.io/platform/current/schema-registry/index.html)** / **[Karapace](https://karapace.io/)** / **[AWS Glue Schema Registry](https://docs.aws.amazon.com/glue/latest/dg/schema-registry.html)** / **[Buf](https://buf.build/)** for protobuf. Modes: **backward** (new consumer reads old), **forward** (old consumer reads new), **full**. [Avro](https://avro.apache.org/) + registry is the Kafka default story; protobuf + Buf is the mesh+events story. Poison events that fail decode belong in a DLQ, not a crash loop.
+
+**Working rule:** events have a **schema id**, not "the JSON looks right." Breaking changes get a **new type** or a new topic — same expand/contract as database migrations.
+
+### Push vs Pull Delivery
+
+**You use this when** you must say **who** opens the connection. Long polling / WebSockets / SSE (later heading) are client-facing. This heading is **broker ↔ worker**.
+
+```mermaid
+flowchart LR
+  pull[Worker pulls / long-polls]
+  push[Broker pushes HTTP / gRPC]
+  pull --> worker1[Worker]
+  push --> worker2[Worker]
+```
+
+*Pull: worker asks (SQS long poll, Kafka poll). Push: broker calls you (SNS HTTP, Pub/Sub push, webhooks).*
+
+**Walkthrough.** **Pull:** [Amazon SQS](https://aws.amazon.com/sqs/) long poll, Kafka consumer poll, [Pub/Sub](https://cloud.google.com/pubsub) pull — worker scales independently, backpressure is "stop polling." **Push:** [SNS](https://aws.amazon.com/sns/) HTTP, Pub/Sub push to [Cloud Run](https://cloud.google.com/run) / [Lambda](https://aws.amazon.com/lambda/), webhooks — you must be reachable, retries are the broker's, **idempotency** is mandatory. Push to a down URL is a DLQ. Serverless often wants **push**; always-on workers often want **pull**.
+
+**Working rule:** pull when you own the worker fleet. Push when the platform should wake you. Either way the **effect** is idempotent.
+
 ### Summary: Message Queues, Streams, and Real-Time Communication
 
-Async is a **fork the client does not wait on** — a 202, a job, an event — not a personality. **Brokers** store and forward under a contract ([RabbitMQ](https://www.rabbitmq.com/), [Amazon SQS](https://aws.amazon.com/sqs/), [Amazon SNS](https://aws.amazon.com/sns/), [Apache Kafka](https://kafka.apache.org/), [Pulsar](https://pulsar.apache.org/), [NATS](https://nats.io/), [Google Cloud Pub/Sub](https://cloud.google.com/pubsub), [Azure Service Bus](https://azure.microsoft.com/products/service-bus)). **Queues** are competing consumers and delete-on-ack; default **at-least-once + idempotent workers**; **exactly-once** needs a key and a store, not a checkbox; **backpressure** and a **DLQ with an owner** are the operational contract. **Pub/sub** fans out; **logs** ([Kafka](https://kafka.apache.org/), [Kinesis](https://aws.amazon.com/kinesis/), [Event Hubs](https://azure.microsoft.com/products/event-hubs), [Redpanda](https://www.redpanda.com/)) retain and replay per consumer group. **Task queues** ([Celery](https://docs.celeryq.dev/), [Sidekiq](https://sidekiq.org/), [BullMQ](https://docs.bullmq.io/), [Cloud Tasks](https://cloud.google.com/tasks)) run functions — they are not an enterprise event bus. **Live clients:** long poll as fallback, [SSE](https://developer.mozilla.org/en-US/docs/Web/API/Server-sent_events) one-way, [WebSockets](https://developer.mozilla.org/en-US/docs/Web/API/WebSockets_API) two-way, plus a **backplane** so sockets scale. **WebRTC** splits **signaling** from **media** ([ICE](https://www.rfc-editor.org/rfc/rfc8445), [STUN](https://www.rfc-editor.org/rfc/rfc8489), [TURN](https://www.rfc-editor.org/rfc/rfc8656), [coturn](https://github.com/coturn/coturn), [LiveKit](https://livekit.io/)). Draw the fork in [Excalidraw](https://excalidraw.com/). Next is **Architectural Patterns, Microservices, and Cloud-Native Architecture**.
+Async is a **fork the client does not wait on** — a 202, a job, an event — not a personality. **Brokers** store and forward under a contract ([RabbitMQ](https://www.rabbitmq.com/), [Amazon SQS](https://aws.amazon.com/sqs/), [Amazon SNS](https://aws.amazon.com/sns/), [Apache Kafka](https://kafka.apache.org/), [Pulsar](https://pulsar.apache.org/), [NATS](https://nats.io/), [Google Cloud Pub/Sub](https://cloud.google.com/pubsub), [Azure Service Bus](https://azure.microsoft.com/products/service-bus)). **Queues** are competing consumers and delete-on-ack; default **at-least-once + idempotent workers**; **exactly-once** needs a key and a store, not a checkbox; **backpressure** and a **DLQ with an owner** are the operational contract. **Pub/sub** fans out; **logs** ([Kafka](https://kafka.apache.org/), [Kinesis](https://aws.amazon.com/kinesis/), [Event Hubs](https://azure.microsoft.com/products/event-hubs), [Redpanda](https://www.redpanda.com/)) retain and replay per consumer group. **Task queues** ([Celery](https://docs.celeryq.dev/), [Sidekiq](https://sidekiq.org/), [BullMQ](https://docs.bullmq.io/), [Cloud Tasks](https://cloud.google.com/tasks)) run functions — they are not an enterprise event bus. **Live clients:** long poll as fallback, [SSE](https://developer.mozilla.org/en-US/docs/Web/API/Server-sent_events) one-way, [WebSockets](https://developer.mozilla.org/en-US/docs/Web/API/WebSockets_API) two-way, plus a **backplane** so sockets scale. **WebRTC** splits **signaling** from **media** ([ICE](https://www.rfc-editor.org/rfc/rfc8445), [STUN](https://www.rfc-editor.org/rfc/rfc8489), [TURN](https://www.rfc-editor.org/rfc/rfc8656), [coturn](https://github.com/coturn/coturn), [LiveKit](https://livekit.io/)). Draw the fork in [Excalidraw](https://excalidraw.com/). Extras: Kafka vs queue vs Pulsar, consumer groups, DLQ/delay, outbox/inbox, competing vs fan-out, offsets, schema registry, push vs pull. Next is **Architectural Patterns, Microservices, and Cloud-Native Architecture**.
 
 ## Architectural Patterns, Microservices, and Cloud-Native Architecture
 
@@ -4930,9 +6104,198 @@ flowchart TB
 
 **Working rule:** **managed by default** for stores and queues this book already named. **Run your own** when you can name the SLO the vendor cannot meet — then budget the humans. A [CNCF Landscape](https://landscape.cncf.io/) screenshot is not a design.
 
+### Client-Server, Peer-to-Peer, and Hexagonal Architecture
+
+**You use this when** N-tier already drew layers and you still need the **other two** classic shapes, plus hexagonal as the **dependency rule**. Layers are inside a process. Client-server and P2P are how **processes** meet.
+
+```mermaid
+flowchart TB
+  subgraph cs [Client-server]
+    c[Client] --> s[Server]
+  end
+  subgraph p2p [Peer-to-peer]
+    a[Peer] <--> b[Peer]
+  end
+  subgraph hex [Hexagonal]
+    dom[Domain]
+    http[HTTP adapter]
+    sql[SQL adapter]
+    http --> dom
+    sql --> dom
+  end
+```
+
+*Client-server is this book's default. P2P is when there is no center (WebRTC, some CDNs, blockchains). Hexagonal: adapters face inward — N-tier already named it; this is the picture.*
+
+**Walkthrough.** **Client-server:** browser / mobile → API. **P2P:** [WebRTC](https://webrtc.org/) (Message Queues media heading), [BitTorrent](https://www.bittorrent.com/)-shaped delivery, mesh sidecars talking without a god box. **Hexagonal / ports and adapters** ([Cockburn](https://alistair.cockburn.us/hexagonal-architecture/)): domain in the middle; HTTP, SQL, and message adapters depend **inward**. Clean / onion is the same arrow. [Spring](https://spring.io/) / [Django](https://www.djangoproject.com/) are adapters, not the domain.
+
+**Working rule:** default **client-server + hexagonal inside the server**. Draw P2P only when a peer actually talks to a peer. Do not invert dependencies so the domain imports the ORM.
+
+### Strangler Fig and Incremental Extraction
+
+**You use this when** the monolith heading said "extract later" and you need the **routing picture**. Rewrites are how you get two systems that both work halfway.
+
+```mermaid
+flowchart LR
+  user[User]
+  facade[Facade / gateway]
+  old[Monolith]
+  neu[New service]
+  user --> facade
+  facade -->|legacy routes| old
+  facade -->|strangled routes| neu
+```
+
+*New work goes to the new service. The facade shrinks the monolith. Both run. One URL space.*
+
+**Walkthrough.** [Strangler Fig](https://martinfowler.com/bliki/StranglerFigApplication.html): a gateway ([Kong](https://konghq.com/), [Amazon API Gateway](https://aws.amazon.com/api-gateway/), [Envoy](https://www.envoyproxy.io/), even [nginx](https://nginx.org/) path rules) sends `/checkout` to the new app and everything else to the old. Data: **stop shared tables** first (Database per Service extra). Dual-run, compare, cut. **Anti-corruption layer** (adapter) so the new domain does not speak COBOL-shaped DTOs forever.
+
+**Working rule:** extract **one** bounded context with its **own data**. A big-bang "microservices rewrite" is not strangler — it is a second monolith in Kubernetes.
+
+### Sidecar, Ambassador, and Adapter
+
+**You use this when** the mesh heading said "sidecar" and you need the **other two** container-pattern cousins. Same pod, different jobs.
+
+```mermaid
+flowchart LR
+  subgraph pod [Pod]
+    app[App]
+    side[Sidecar: mesh / logs]
+    amb[Ambassador: outbound proxy]
+    adp[Adapter: reshape]
+    app --> side
+    app --> amb
+    app --> adp
+  end
+```
+
+*Sidecar: helper next to the app (Envoy, log shipper). Ambassador: outbound specialist. Adapter: translate a legacy protocol. Library vs sidecar is the ops trade-off.*
+
+**Walkthrough.** **Sidecar:** [Envoy](https://www.envoyproxy.io/) in [Istio](https://istio.io/) / [Linkerd](https://linkerd.io/), [Fluent Bit](https://fluentbit.io/), [Cloud SQL Auth Proxy](https://cloud.google.com/sql/docs/mysql/sql-proxy). **Ambassador:** a proxy for **egress** (legacy HTTP, auth injection). **Adapter:** [protocol translation](https://learn.microsoft.com/azure/architecture/patterns/anti-corruption-layer) — old SOAP to new JSON. [Cilium](https://cilium.io/) **sidecar-less** mesh is the other ops choice: eBPF instead of a container. [AWS App Mesh](https://aws.amazon.com/app-mesh/) / [Google Cloud Service Mesh](https://cloud.google.com/service-mesh) are managed versions of the same picture.
+
+**Working rule:** a sidecar is **ops and policy**, not business logic. If the helper is domain code, it is a **service**, not a sidecar.
+
+### Cell-Based Architecture
+
+**You use this when** blast radius (Large-Scale extra) must be a **hard wall**, not a bulkhead on a thread pool. A cell is a **mini-production**: its own compute, data, and deploys.
+
+```mermaid
+flowchart TB
+  router[Cell router]
+  subgraph c1 [Cell 1]
+    a1[App]
+    d1[(Data)]
+  end
+  subgraph c2 [Cell 2]
+    a2[App]
+    d2[(Data)]
+  end
+  router --> c1
+  router --> c2
+```
+
+*Users or tenants map to a cell. A bad deploy or a hot key stays in that cell. Cross-cell is rare and explicit.*
+
+**Walkthrough.** [AWS cell-based architecture](https://docs.aws.amazon.com/whitepapers/latest/reducing-scope-of-impact-with-cell-based-architecture/reducing-scope-of-impact-with-cell-based-architecture.html) is the vocabulary: shuffle-shard users, a routing layer, no shared datastore. [Azure](https://learn.microsoft.com/azure/architecture/) stamps / scale units rhyme. Routing: user id hash, [Amazon Route 53](https://aws.amazon.com/route53/) weighted, a small mapping service. **Do not** share the [PostgreSQL](https://www.postgresql.org/) primary "just for now."
+
+**Working rule:** a cell is **data + compute + deploy**. If cells share the writer, you drew a bulkhead and called it a cell.
+
+### Serverless and FaaS
+
+**You use this when** the unit of compute should be a **function** the platform scales, not a replica you SSH into. Cloud-native already said cattle. This heading is **run on invoke**.
+
+```mermaid
+flowchart LR
+  ev[HTTP / queue / schedule]
+  fn[Function]
+  managed[(Managed store)]
+  ev --> fn --> managed
+```
+
+*Event in, short compute, state out. Cold start and connection pooling are the tax. The function is not a 4-hour batch.*
+
+**Walkthrough.** **[AWS Lambda](https://aws.amazon.com/lambda/)**, **[Google Cloud Functions](https://cloud.google.com/functions)** / **[Cloud Run](https://cloud.google.com/run)** (container-shaped serverless), **[Azure Functions](https://azure.microsoft.com/products/functions)**, **[Cloudflare Workers](https://workers.cloudflare.com/)**, **[Vercel](https://vercel.com/)** / **[Netlify](https://www.netlify.com/)** at the edge. Triggers: HTTP, [SQS](https://aws.amazon.com/sqs/), [Kafka](https://kafka.apache.org/) (with care), cron. **Limits:** timeouts, payload size, **cold start**, **max connections** to [RDS](https://aws.amazon.com/rds/) (use [RDS Proxy](https://aws.amazon.com/rds/proxy/) — Databases extra). Not for: sticky in-memory sessions, huge binary CPU without a GPU story (AI chapter later).
+
+**Working rule:** serverless for **bursty, stateless, short** work. A 24/7 hot API with a stable QPS may be **cheaper as always-on replicas**. Draw the timeout.
+
+### Rolling, Blue-Green, and Canary Deploys
+
+**You use this when** "we deploy" is a **risk** and you have not named the **traffic move**. Orchestration (earlier) runs replicas. This heading **shifts** them.
+
+```mermaid
+flowchart TB
+  roll[Rolling: replace a few at a time]
+  bg[Blue-green: two fleets, flip]
+  can[Canary: 1 percent, then more]
+```
+
+*Rolling is the default. Blue-green is a fast flip (and 2× cost). Canary is a measured bet. All three need a health check and a rollback.*
+
+**Walkthrough.** **Rolling:** [Kubernetes RollingUpdate](https://kubernetes.io/docs/concepts/workloads/controllers/deployment/#rolling-update-deployment), [AWS rolling](https://docs.aws.amazon.com/codedeploy/latest/userguide/deployment-strategies.html). **Blue-green:** two environments, [Route 53](https://aws.amazon.com/route53/) / [ELB](https://aws.amazon.com/elasticloadbalancing/) / [Argo Rollouts](https://argo-rollouts.readthedocs.io/) flip. **Canary:** [Flagger](https://flagger.app/), [Argo Rollouts](https://argo-rollouts.readthedocs.io/), [AWS CodeDeploy canary](https://docs.aws.amazon.com/codedeploy/latest/userguide/deployment-configurations.html), [LaunchDarkly](https://launchdarkly.com/)-shaped **feature** canaries (next heading). Metrics: error rate, p99 — Observability later; here you **refuse** to proceed without them. Schema expand-contract (Databases extra) must land **before** a rolling mix of binaries.
+
+**Working rule:** pick **rolling** unless you need instant rollback (blue-green) or a tiny blast radius (canary). Mix of binaries + mix of schemas = outage.
+
+### Database per Service vs Shared Database
+
+**You use this when** two "microservices" still `JOIN` across the same tables. The distributed monolith heading named the smell. This heading is the **data cut**.
+
+```mermaid
+flowchart TB
+  subgraph shared [Shared DB]
+    s1[Svc A] --> db[(One schema)]
+    s2[Svc B] --> db
+  end
+  subgraph owned [DB per service]
+    a2[Svc A] --> da[(A data)]
+    b2[Svc B] --> db2[(B data)]
+    a2 -->|API or event| b2
+  end
+```
+
+*Shared tables are one blast radius and one on-call. Ownership is an API or an event, not a foreign key across teams.*
+
+**Walkthrough.** **Database per service** does **not** mean one [RDS](https://aws.amazon.com/rds/) **instance** per service on day one — a **schema** per service on one instance is an allowed stepping stone if **only that service** may `SELECT` it. Cross-read: API, view you can drop, or CDC event. [Sagas](https://microservices.io/patterns/data/saga.html) / outbox (Databases) replace the cross-table transaction. Shared **read replicas** of someone else's schema are still coupling.
+
+**Working rule:** if you cannot drop the other team's table without a meeting, you do not have two services. You have two processes and one database.
+
+### Multi-Tenancy Models
+
+**You use this when** more than one customer shares the product and you have not said **what they share**. Isolation (Large-Scale extra) asked blast radius. This heading is **silo vs pool**.
+
+```mermaid
+flowchart LR
+  silo[Silo: cell per tenant]
+  bridge[Bridge: shared compute, DB per tenant]
+  pool[Pool: shared everything, tenant_id]
+```
+
+*Silo is isolation. Pool is efficiency. Bridge is the messy middle. Security later owns authz; here you own noisy-neighbor and data cut.*
+
+**Walkthrough.** **Pool:** `tenant_id` on every row, [PostgreSQL](https://www.postgresql.org/) RLS, one [Redis](https://redis.io/) key prefix — cheapest, noisiest. **Silo:** cell per tenant (Cell-Based) — enterprise SKUs, data residency. **Bridge:** shared app, dedicated DB. Rate limits **per tenant** (API Design). Cache keys **include tenant** (Caching extra) or you leak User A's cart.
+
+**Working rule:** write silo / bridge / pool on the sketch. Pool without `tenant_id` in the **cache key** is a data leak, not a cache.
+
+### Feature Flags and Progressive Delivery
+
+**You use this when** a deploy is too coarse and you need **who sees the code path**. Canary shifts **replicas**. Flags shift **users**.
+
+```mermaid
+flowchart LR
+  flag[Flag service]
+  app[App]
+  user[User / tenant]
+  flag --> app --> user
+```
+
+*The binary is already everywhere. The flag picks the path. Rollback is a toggle, not a redeploy — until the old path is deleted.*
+
+**Walkthrough.** **[LaunchDarkly](https://launchdarkly.com/)**, **[Unleash](https://www.getunleash.io/)**, **[Flagsmith](https://www.flagsmith.com/)**, **[OpenFeature](https://openfeature.dev/)**, **[AWS AppConfig](https://aws.amazon.com/appconfig/)**, **[ConfigCat](https://configcat.com/)**. Use for: percentage rollout, tenant allowlists, kill switches. **Do not** leave flags forever (dead paths). Flags that change **schema** still need expand-contract. Combine with canary: 1% replicas **and** 1% users is how you debug the wrong 1%.
+
+**Working rule:** a flag is a **short-lived** fork. Name the owner and the delete date. A flag that is always on is just the product — delete the old branch.
+
 ### Summary: Architectural Patterns, Microservices, and Cloud-Native Architecture
 
-Architecture is **boundaries you can operate**, not a logo slide. **N-tier** is processes; **layers** are dependency direction ([hexagonal](https://alistair.cockburn.us/hexagonal-architecture/) ports face inward). Default **modular monolith**; **microservices** ([Fowler](https://martinfowler.com/articles/microservices.html)) when a cut has its **own data, SLO, and on-call** — not when you have [Kubernetes](https://kubernetes.io/). **SOA** put intelligence in the ESB; microservices keep **dumb pipes**. A **distributed monolith** is many processes with one blast radius — a mesh will not save it. **Discovery** is [Kubernetes](https://kubernetes.io/) DNS / [Consul](https://www.consul.io/) / [Cloud Map](https://aws.amazon.com/cloud-map/); a **mesh** ([Istio](https://istio.io/), [Linkerd](https://linkerd.io/), [Envoy](https://www.envoyproxy.io/), [Cilium](https://cilium.io/)) owns mTLS and retries. Every sync hop gets **timeout, retry budget, circuit breaker, bulkhead** ([Resilience4j](https://resilience4j.readme.io/), sidecar outlier detection). **EDA** is commands in, versioned events out (outbox); choreograph notifications, orchestrate money ([Temporal](https://temporal.io/), [Step Functions](https://aws.amazon.com/step-functions/)). **Event sourcing** is the log as record ([EventStoreDB](https://www.eventstore.com/), [Axon](https://axoniq.io/)); **CQRS** is two models and a lag SLO. **Big data:** batch vs stream ([Spark](https://spark.apache.org/), [Flink](https://flink.apache.org/), [Beam](https://beam.apache.org/)); **Lambda vs Kappa**; lake / warehouse / lakehouse ([Iceberg](https://iceberg.apache.org/), [Delta Lake](https://delta.io/), [Snowflake](https://www.snowflake.com/), [BigQuery](https://cloud.google.com/bigquery)); MapReduce as the shuffle you still draw. **Cloud-native** ([CNCF](https://www.cncf.io/), [Twelve-Factor](https://12factor.net/)): containers ([Docker](https://www.docker.com/), [containerd](https://containerd.io/)), orchestration ([Kubernetes](https://kubernetes.io/), [Amazon EKS](https://aws.amazon.com/eks/), [GKE](https://cloud.google.com/kubernetes-engine), [AKS](https://azure.microsoft.com/products/kubernetes-service), [Amazon ECS](https://aws.amazon.com/ecs/)), **stateless** processes, **managed** stores by default. Draw the cut in [Excalidraw](https://excalidraw.com/). Next is **Distributed Systems**.
+Architecture is **boundaries you can operate**, not a logo slide. **N-tier** is processes; **layers** are dependency direction ([hexagonal](https://alistair.cockburn.us/hexagonal-architecture/) ports face inward). Default **modular monolith**; **microservices** ([Fowler](https://martinfowler.com/articles/microservices.html)) when a cut has its **own data, SLO, and on-call** — not when you have [Kubernetes](https://kubernetes.io/). **SOA** put intelligence in the ESB; microservices keep **dumb pipes**. A **distributed monolith** is many processes with one blast radius — a mesh will not save it. **Discovery** is [Kubernetes](https://kubernetes.io/) DNS / [Consul](https://www.consul.io/) / [Cloud Map](https://aws.amazon.com/cloud-map/); a **mesh** ([Istio](https://istio.io/), [Linkerd](https://linkerd.io/), [Envoy](https://www.envoyproxy.io/), [Cilium](https://cilium.io/)) owns mTLS and retries. Every sync hop gets **timeout, retry budget, circuit breaker, bulkhead** ([Resilience4j](https://resilience4j.readme.io/), sidecar outlier detection). **EDA** is commands in, versioned events out (outbox); choreograph notifications, orchestrate money ([Temporal](https://temporal.io/), [Step Functions](https://aws.amazon.com/step-functions/)). **Event sourcing** is the log as record ([EventStoreDB](https://www.eventstore.com/), [Axon](https://axoniq.io/)); **CQRS** is two models and a lag SLO. **Big data:** batch vs stream ([Spark](https://spark.apache.org/), [Flink](https://flink.apache.org/), [Beam](https://beam.apache.org/)); **Lambda vs Kappa**; lake / warehouse / lakehouse ([Iceberg](https://iceberg.apache.org/), [Delta Lake](https://delta.io/), [Snowflake](https://www.snowflake.com/), [BigQuery](https://cloud.google.com/bigquery)); MapReduce as the shuffle you still draw. **Cloud-native** ([CNCF](https://www.cncf.io/), [Twelve-Factor](https://12factor.net/)): containers ([Docker](https://www.docker.com/), [containerd](https://containerd.io/)), orchestration ([Kubernetes](https://kubernetes.io/), [Amazon EKS](https://aws.amazon.com/eks/), [GKE](https://cloud.google.com/kubernetes-engine), [AKS](https://azure.microsoft.com/products/kubernetes-service), [Amazon ECS](https://aws.amazon.com/ecs/)), **stateless** processes, **managed** stores by default. Draw the cut in [Excalidraw](https://excalidraw.com/). Extras: hexagonal/P2P, strangler, sidecar/ambassador, cells, serverless, rolling/blue-green/canary, DB per service, multi-tenancy, feature flags. Next is **Distributed Systems**.
 
 ## Distributed Systems
 
@@ -5465,9 +6828,138 @@ flowchart LR
 
 **Working rule:** **two regions** get a **witness** or they get **active-passive**. **Three** voting regions get CP geo-SQL if the RTT is worth it. **Active-active same key** gets a **merge rule** you can say in one sentence. Cross-region **sync** is a latency budget, not a checkbox. Draw voters on the map in [Excalidraw](https://excalidraw.com/) — if they all sit in one blob, you do not have multi-region.
 
+### Consistency Models: Linearizability, Sequential, and Causal
+
+**You use this when** "strong consistency" is too vague and you need a **word the test can fail**. Large-Scale extra gave weak / eventual / strong as product sentences. This heading is the **history** those sentences sit on. Keep the pictures small.
+
+```mermaid
+flowchart TB
+  lin[Linearizable: one real-time order]
+  seq[Sequential: one agreed order, not real-time]
+  caus[Causal: cause before effect]
+  ev[Eventual: converge later]
+  lin --> seq --> caus --> ev
+```
+
+*Linearizable is the strictest common word. Sequential is a single order without the real-time cut. Causal is "I saw B because I saw A." Eventual is "later."*
+
+**Walkthrough.** **Linearizability:** a read returns the latest **completed** write (real-time overlap). [Jepsen](https://jepsen.io/) / [Elle](https://github.com/jepsen-io/elle) check this. Single [PostgreSQL](https://www.postgresql.org/) primary reads, [etcd](https://etcd.io/) / [Spanner](https://cloud.google.com/spanner) / DynamoDB **strong** reads — when the product actually means it. **Sequential:** operations of each client in order, plus some global order — not necessarily real-time. **Causal:** if A happened-before B (Clocks heading), everyone sees A then B; concurrent writes may diverge until a rule. **Session** extras (read-your-writes) are causal for **one** client.
+
+You do **not** need to prove a model on the whiteboard. You need to **name** which one the **read** uses after a partition. CAP (Databases) is linearizability-vs-availability in a partition, not "eventual vs SQL."
+
+**Working rule:** if a stale read is a bug, say **linearizable** (or "primary read") and pay the latency. If "happens-before" is enough, say **causal**. "Strong" without a model is trivia.
+
+### Dual Writes vs a Single Transaction
+
+**You use this when** the sketch updates **two stores** in two `COMMIT`s and calls it fine. Idempotency (later heading) is the consumer story. This heading is the **producer** bug, drawn slowly.
+
+```mermaid
+sequenceDiagram
+  participant A as App
+  participant D as Database
+  participant Q as Queue
+  A->>D: COMMIT order
+  Note over A,Q: process dies here
+  A->>Q: publish order.created
+  Note over Q: never sent
+```
+
+*Two commits is two hopes. The crash in the middle is the product.*
+
+**Walkthrough.** Symptoms: DB has the row, search/cache/queue does not — or the reverse (published, then DB rolled back). Fixes you already own: **one local transaction** (same [PostgreSQL](https://www.postgresql.org/)), **outbox** / **CDC** (Databases + Queues extras), a **saga** with compensation — not "retry the second write until it works" without a key. [Kafka transactions](https://kafka.apache.org/documentation/#transactions) do not make the SQL insert atomic with the produce unless you designed that (usually you did not).
+
+**Working rule:** two stores → outbox, CDC, or a saga. If you cannot name which, you dual-wrote. Draw the crash.
+
+### Shared-Nothing vs Shared-Disk
+
+**You use this when** you add a second node and have not said whether they **share a disk**. Most internet systems are shared-nothing. Shared-disk is a special product.
+
+```mermaid
+flowchart LR
+  subgraph sn [Shared-nothing]
+    n1[Node + its disk]
+    n2[Node + its disk]
+  end
+  subgraph sd [Shared-disk]
+    a[Node A]
+    b[Node B]
+    disk[(Shared storage)]
+    a --> disk
+    b --> disk
+  end
+```
+
+*Shared-nothing: each node owns bytes; replication copies them. Shared-disk: two computers, one storage — fencing the disk is the whole plot.*
+
+**Walkthrough.** **Shared-nothing:** [PostgreSQL](https://www.postgresql.org/) primary+replica (copies), [Cassandra](https://cassandra.apache.org/), [Kafka](https://kafka.apache.org/) brokers, [DynamoDB](https://aws.amazon.com/dynamodb/), almost every cloud SKU in this book. Scale by adding **nodes with disks**. **Shared-disk:** old Oracle RAC-shaped, some failover clusters, a [Kubernetes](https://kubernetes.io/) `ReadWriteOnce` volume attached to two Pods by mistake. Split brain (later heading) on shared-disk is **two writers, one disk** — [STONITH](https://clusterlabs.org/projects/pacemaker/doc/2.1/Pacemaker_Explained/html/fencing.html) exists for this. [Amazon EBS](https://aws.amazon.com/ebs/) is **one** AZ volume you attach to **one** instance unless you bought a multi-attach SKU and a cluster filesystem.
+
+**Working rule:** default **shared-nothing**. If two nodes can write one volume, you need **fencing**, not hope. Do not "share EBS" to skip replication.
+
+### Causal Order vs Total Order
+
+**You use this when** the sketch says "ordered" and you need **whose** order. Clocks defined happens-before. Queues said a partition is a total order. This heading puts the two on one napkin.
+
+```mermaid
+flowchart TB
+  subgraph causal [Causal]
+    a[Post]
+    b[Reply]
+    a --> b
+  end
+  subgraph total [Total]
+    t[Single log: A then B then C]
+  end
+```
+
+*Causal: cause before effect; concurrent events may stay unordered. Total: every pair has a winner. Total is expensive. Causal is usually enough.*
+
+**Walkthrough.** A reply should not appear **before** the post you replied to — **causal**. A leaderboard of "exactly the global sequence of all likes on earth" is **total** — one log, one bottleneck, or a consensus box ([Raft](https://raft.github.io/) / [Kafka](https://kafka.apache.org/) **one** partition). [Lamport](https://lamport.azurewebsites.net/pubs/time-clocks.pdf) clocks are **not** total order of concurrent events. A [Kafka](https://kafka.apache.org/) partition **is** total order for **that key**. [CRDTs](https://crdt.tech/) (Algorithms) merge concurrent updates **without** a total order.
+
+**Working rule:** write **causal** unless the product names a **single** sequence. If you need total, name the **one** log / leader. "The queue is ordered" without a key is a lie.
+
+### Generation Numbers and Epochs
+
+**You use this when** a leader, a lock, or a replica set **restarts** and stale messages from the **previous** life must not win. Raft already used **terms**. This heading is the **same idea** with a smaller picture.
+
+```mermaid
+sequenceDiagram
+  participant Old as Leader term 4
+  participant New as Leader term 5
+  participant F as Follower
+  Note over Old: partitioned, still sending
+  New->>F: append term=5
+  Old->>F: append term=4
+  F-->>Old: reject stale generation
+```
+
+*A generation / term / epoch / fencing token is a number that only goes up. Lower loses.*
+
+**Walkthrough.** Names: Raft **term**, Zab **epoch**, [Kubernetes](https://kubernetes.io/) **resourceVersion** / Lease `resourceVersion`, [etcd](https://etcd.io/) revision, [ZooKeeper](https://zookeeper.apache.org/) zxid, a SQL `generation` column. **Fencing** (Locks heading) is this number **checked by the resource**. A replica that was primary in term 4 and wakes in term 5 **must not** apply its old writes. [Patroni](https://patroni.readthedocs.io/) / [MongoDB](https://www.mongodb.com/) elections / [Kafka](https://kafka.apache.org/) controller epochs are products of this picture.
+
+**Working rule:** every failover story names a **generation that only increases**. If the old primary can still write without that check, you have split brain (next headings), not a failover.
+
+### Leases vs Locks
+
+**You use this when** the lock heading gave you fencing and you still need the **clock** that says "I am alive." A lock without a lease is forever. A lease without fencing is a TTL hope.
+
+```mermaid
+flowchart LR
+  lease[Lease: time-bounded liveness]
+  lock[Lock: at most one holder]
+  fence[Fence: resource checks token]
+  lease --> lock
+  lock --> fence
+```
+
+*Lease: heartbeat / TTL. Lock: mutual exclusion. Fence: the storage refuses the old holder. You want all three for money.*
+
+**Walkthrough.** **Lease:** [etcd](https://etcd.io/) lease, [Consul](https://www.consul.io/) session, [Kubernetes Lease](https://kubernetes.io/docs/concepts/architecture/leases/), [Redis](https://redis.io/) `PX` TTL. Crash-pause (GC) longer than the lease is how a **second** holder appears — first heading of this chapter. **Lock:** the key. **Fence:** version / token on the **write**. Heartbeats (SWIM / phi, Quorum heading) are membership; a lease is **this holder's** heartbeat.
+
+**Working rule:** TTL-only locks are **hints**. For correctness, the **write** checks a generation. If you cannot change the resource, you cannot lock it — Locks heading already said so; this is the clock you put next to it.
+
 ### Summary: Distributed Systems
 
-Distributed systems fail **in pieces**: crash-pause, not a clean crash. The [fallacies](https://en.wikipedia.org/wiki/Fallacies_of_distributed_computing) are the lies; [FLP](https://groups.csail.mit.edu/tds/papers/Lynch/jacm85.pdf) is why you use **timeouts**; [Jepsen](https://jepsen.io/) / [Chaos Mesh](https://chaos-mesh.org/) is how you prove it. **Clocks:** [NTP](https://www.ntp.org/) / [chrony](https://chrony-project.org/) / [Amazon Time Sync](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/set-time.html) are hygiene; [Lamport](https://lamport.azurewebsites.net/pubs/time-clocks.pdf) / vector / [HLC](https://cse.buffalo.edu/tech-reports/2014-04.pdf) / [TrueTime](https://cloud.google.com/spanner/docs/true-time-external-consistency) are **order**; wall-clock LWW is a policy. **Consensus** is a **majority log** ([Raft](https://raft.github.io/), [Paxos](https://lamport.azurewebsites.net/pubs/paxos-simple.pdf)) you **buy** as [etcd](https://etcd.io/), [ZooKeeper](https://zookeeper.apache.org/), [Consul](https://www.consul.io/), [KRaft](https://kafka.apache.org/documentation/#kraft), [CockroachDB](https://www.cockroachlabs.com/), [Spanner](https://cloud.google.com/spanner) — not a [Redis](https://redis.io/) TTL. **Quorum** overlaps reads and writes; **gossip** ([SWIM](https://www.cs.cornell.edu/projects/Quicksilver/public_pdfs/SWIM.pdf), [Cassandra](https://cassandra.apache.org/), [Serf](https://www.serf.io/)) is membership; do not gossip a debit. **Locks** need **fencing tokens** at the resource ([Kleppmann](https://martin.kleppmann.com/2016/02/08/how-to-do-distributed-locking.html)); [Redis](https://redis.io/) is a hint. **Split brain:** odd voters, majority to write, **fence** the old epoch ([Patroni](https://patroni.readthedocs.io/), [STONITH](https://clusterlabs.org/projects/pacemaker/doc/2.1/Pacemaker_Explained/html/fencing.html)). **Exactly-once** is an **effect**: idempotency keys, unique constraints, outbox, [Kafka EOS](https://kafka.apache.org/documentation/#semantics) only as far as [Apache Kafka](https://kafka.apache.org/). **Multi-DC:** witness or passive; geo-Raft if you pay RTT; active-active needs a merge ([CRDT](https://crdt.tech/) or LWW said out loud). Draw the partition in [Excalidraw](https://excalidraw.com/). Next is **Algorithms and Data Structures for System Design**.
+Distributed systems fail **in pieces**: crash-pause, not a clean crash. The [fallacies](https://en.wikipedia.org/wiki/Fallacies_of_distributed_computing) are the lies; [FLP](https://groups.csail.mit.edu/tds/papers/Lynch/jacm85.pdf) is why you use **timeouts**; [Jepsen](https://jepsen.io/) / [Chaos Mesh](https://chaos-mesh.org/) is how you prove it. **Clocks:** [NTP](https://www.ntp.org/) / [chrony](https://chrony-project.org/) / [Amazon Time Sync](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/set-time.html) are hygiene; [Lamport](https://lamport.azurewebsites.net/pubs/time-clocks.pdf) / vector / [HLC](https://cse.buffalo.edu/tech-reports/2014-04.pdf) / [TrueTime](https://cloud.google.com/spanner/docs/true-time-external-consistency) are **order**; wall-clock LWW is a policy. **Consensus** is a **majority log** ([Raft](https://raft.github.io/), [Paxos](https://lamport.azurewebsites.net/pubs/paxos-simple.pdf)) you **buy** as [etcd](https://etcd.io/), [ZooKeeper](https://zookeeper.apache.org/), [Consul](https://www.consul.io/), [KRaft](https://kafka.apache.org/documentation/#kraft), [CockroachDB](https://www.cockroachlabs.com/), [Spanner](https://cloud.google.com/spanner) — not a [Redis](https://redis.io/) TTL. **Quorum** overlaps reads and writes; **gossip** ([SWIM](https://www.cs.cornell.edu/projects/Quicksilver/public_pdfs/SWIM.pdf), [Cassandra](https://cassandra.apache.org/), [Serf](https://www.serf.io/)) is membership; do not gossip a debit. **Locks** need **fencing tokens** at the resource ([Kleppmann](https://martin.kleppmann.com/2016/02/08/how-to-do-distributed-locking.html)); [Redis](https://redis.io/) is a hint. **Split brain:** odd voters, majority to write, **fence** the old epoch ([Patroni](https://patroni.readthedocs.io/), [STONITH](https://clusterlabs.org/projects/pacemaker/doc/2.1/Pacemaker_Explained/html/fencing.html)). **Exactly-once** is an **effect**: idempotency keys, unique constraints, outbox, [Kafka EOS](https://kafka.apache.org/documentation/#semantics) only as far as [Apache Kafka](https://kafka.apache.org/). **Multi-DC:** witness or passive; geo-Raft if you pay RTT; active-active needs a merge ([CRDT](https://crdt.tech/) or LWW said out loud). Draw the partition in [Excalidraw](https://excalidraw.com/). Extras (short pictures): linearizability vs sequential vs causal, dual writes, shared-nothing, causal vs total order, generations/epochs, leases vs locks. Next is **Algorithms and Data Structures for System Design**.
 
 ## Algorithms and Data Structures for System Design
 
