@@ -8658,6 +8658,23 @@ flowchart TB
 
 ---
 
+### What Security Must Make Obvious <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  box[One box on the sketch]
+  box --> s[Spoof: fake identity]
+  box --> t[Tamper: change bytes]
+  box --> r[Repudiate: deny the action]
+  box --> i[Info: leak]
+  box --> d[Deny: flood]
+  box --> e[Elevate: become admin]
+```
+
+*[STRIDE](https://learn.microsoft.com/en-us/azure/security/develop/threat-modeling-tool-threats) on one box. Six questions, not a product logo.*
+
+---
+
 ### Authentication vs Authorization <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
 
 ---
@@ -8684,6 +8701,25 @@ flowchart TB
 * RBAC for a handful of roles; ABAC with [OPA](https://www.openpolicyagent.org/) / [Cedar](https://www.cedarpolicy.com/); ReBAC with [SpiceDB](https://authzed.com/spicedb) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
 * Prefer [passkeys](https://passkeys.dev/) / [OIDC](https://openid.net/connect/) over owning a password store <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
 * Working rule: never "they're logged in" as authz <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Authentication vs Authorization <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+sequenceDiagram
+  participant Ada
+  participant GW as Gateway
+  participant API
+  participant DB as Orders
+  Ada->>GW: GET /orders/bob plus cookie
+  GW->>API: identity = ada
+  API->>DB: load order bob
+  DB-->>API: user_id = bob
+  API-->>Ada: 403 Forbidden
+```
+
+*Gateway proved who. Handler proved may. Both boxes, or you shipped IDOR.*
 
 ---
 
@@ -8888,6 +8924,236 @@ flowchart TB
 
 ---
 
+### Password Hashing, MFA, and Passkeys <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Password Hashing, MFA, and Passkeys <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  pw[Password]
+  hash[Slow hash plus unique salt]
+  mfa[Second factor]
+  passkey[Passkey / WebAuthn]
+  pw --> hash
+  hash --> mfa
+  passkey --> done[Phishing-resistant login]
+  mfa --> maybe[Better than password alone]
+```
+
+*Hashing is for passwords you should prefer not to store. MFA is a second proof. Passkeys skip the shared secret.*
+
+---
+
+### Password Hashing, MFA, and Passkeys <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when the sketch still says we store passwords, or SMS is MFA <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [Argon2id](https://www.password-hashing.net/) plus unique salt; [HIBP](https://haveibeenpwned.com/Passwords) on set; SMS is last resort <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: if phishing is in the model, the login is [WebAuthn](https://www.w3.org/TR/webauthn-3/), not a better hash <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### PKCE, Refresh Rotation, and Token Binding <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### PKCE, Refresh Rotation, and Token Binding <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+sequenceDiagram
+  participant App
+  participant IdP
+  App->>App: PKCE verifier and challenge
+  App->>IdP: authorize plus challenge
+  IdP->>App: authorization code
+  Note over App,IdP: stolen code without verifier fails
+  App->>IdP: code plus verifier
+  IdP->>App: access plus rotating refresh
+```
+
+*PKCE binds the code to the client. Rotation binds the next refresh to the one you just used.*
+
+---
+
+### PKCE, Refresh Rotation, and Token Binding <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when OAuth picked authorization code and you still need stolen-code and stolen-refresh pictures <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [PKCE](https://www.rfc-editor.org/rfc/rfc7636) is the default; rotate refresh; reuse is theft; [DPoP](https://www.rfc-editor.org/rfc/rfc9449) binds the bearer <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: public clients get PKCE; long sessions get rotating refresh <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### JWT Validation, JWKS, and Revocation <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### JWT Validation, JWKS, and Revocation <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  tok[Access token]
+  tok --> iss[iss and aud match]
+  iss --> exp[exp in the future]
+  exp --> sig[Signature vs JWKS]
+  sig --> ok[Accept]
+  tok --> rev{Revoked?}
+  rev -->|denylist or introspect hit| no[Reject]
+```
+
+*Four checks, then a revoke story. Skip `aud` and you accept someone else's token.*
+
+---
+
+### JWT Validation, JWKS, and Revocation <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when the sketch says we verify the JWT and has not named the checks <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* `iss` + `aud` + `exp` + signature against JWKS; [RFC 8725](https://www.rfc-editor.org/rfc/rfc8725); [jwt.io](https://jwt.io/) is a debugger <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: name revoke — short TTL, [Redis](https://redis.io/) denylist, or [introspect](https://www.rfc-editor.org/rfc/rfc7662) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### CSRF, XSS, and Cookie Flags <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### CSRF, XSS, and Cookie Flags <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  subgraph csrf [CSRF]
+    evil[Evil site] -->|browser sends cookie| yours[Your POST]
+  end
+  subgraph xss [XSS]
+    script[Injected JS] -->|reads storage| tok[Bearer]
+  end
+```
+
+*CSRF attaches the cookie. XSS reads what JavaScript can read. `HttpOnly` stops the read. `SameSite` stops the attach.*
+
+---
+
+### CSRF, XSS, and Cookie Flags <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when the session lives in a browser cookie, or a bearer sat in `localStorage` <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [CSRF](https://developer.mozilla.org/en-US/docs/Glossary/CSRF): `SameSite` plus a token on POST. [XSS](https://owasp.org/www-community/attacks/xss/): never `localStorage` for tokens <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: browsers get `HttpOnly` + `Secure` + `SameSite`. No tokens in `localStorage` <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### RBAC vs ABAC vs ReBAC <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### RBAC vs ABAC vs ReBAC <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  p[Principal]
+  p --> rbac[RBAC: role may action]
+  p --> abac[ABAC: attributes must match]
+  p --> rebac[ReBAC: relation on this object]
+```
+
+*Roles for a small stable set. Attributes for numeric rules. Relations for who can see this doc.*
+
+---
+
+### RBAC vs ABAC vs ReBAC <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when authz is still "roles" and the product is a share graph, a dollar limit, or a folder <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* RBAC: [IAM](https://aws.amazon.com/iam/) / [Casbin](https://casbin.org/). ABAC: [OPA](https://www.openpolicyagent.org/) / [Cedar](https://www.cedarpolicy.com/). ReBAC: [SpiceDB](https://authzed.com/spicedb) / [OpenFGA](https://openfga.dev/) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: "they're an editor" without an object is how you leak every doc <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Workload Identity, mTLS, and SPIFFE <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Workload Identity, mTLS, and SPIFFE <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  a[Service A]
+  b[Service B]
+  ca[SPIFFE / mesh CA]
+  a -->|X509 SVID| ca
+  b -->|X509 SVID| ca
+  a -->|mTLS| b
+```
+
+*Each workload proves who it is with a short-lived cert. Rotate = new SVID, not a new `.env`.*
+
+---
+
+### Workload Identity, mTLS, and SPIFFE <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when service A calls B with a static API key and you called it mTLS <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [SPIFFE](https://spiffe.io/) / [SPIRE](https://spiffe.io/docs/latest/spire-about/); [Istio](https://istio.io/) / [Linkerd](https://linkerd.io/); IRSA / [Workload Identity](https://cloud.google.com/iam/docs/workload-identity-federation) / [managed identity](https://learn.microsoft.com/en-us/entra/identity/managed-identities-azure-resources/overview) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: if a human can `cat` the credential from the image, it is not a workload identity <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Envelope Encryption and Key Rotation <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Envelope Encryption and Key Rotation <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+sequenceDiagram
+  participant App
+  participant KMS
+  participant Disk
+  App->>KMS: generate data key
+  KMS-->>App: plaintext DEK plus wrapped DEK
+  App->>Disk: ciphertext plus wrapped DEK
+  Note over App,KMS: rotate CMK = rewrap DEKs
+```
+
+*KMS never sees the file. Disk never sees the CMK. Rotation rewraps small keys first.*
+
+---
+
+### Envelope Encryption and Key Rotation <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when encryption at rest is a volume checkbox and you have not drawn who wraps the data key <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Envelope: [AWS KMS](https://aws.amazon.com/kms/), [Cloud KMS](https://cloud.google.com/kms), [Key Vault](https://azure.microsoft.com/products/key-vault), [Vault Transit](https://developer.hashicorp.com/vault/docs/secrets/transit) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: rotate by rewrapping DEKs, not rewriting every object on day one <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### BOLA, Mass Assignment, and SSRF <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### BOLA, Mass Assignment, and SSRF <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  req[Authenticated request]
+  req --> bola{Does this principal own this id?}
+  bola -->|no| stop[403 or 404]
+  bola -->|yes| mass{Did we pick the fields?}
+  mass -->|client set role| bad[Mass assignment]
+  mass -->|allowlist| ssrf{Are we fetching a client URL?}
+  ssrf -->|into the VPC| ssrfHit[SSRF]
+  ssrf -->|no fetch / allowlist| ok[Handler]
+```
+
+*Three questions the WAF will not ask. BOLA is object authz. Mass assignment is field allowlists. SSRF is do not fetch attacker URLs.*
+
+---
+
+### BOLA, Mass Assignment, and SSRF <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when the edge is "secure" and the handler still trusts `id`, `role`, or a client URL <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [BOLA](https://owasp.org/API-Security/editions/2023/en/0xa1-broken-object-level-authorization/) on every `{id}`; allowlisted writes; no fetch into the VPC <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: the edge bought you volume, not these three <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
 ### Summary: Security and Authentication <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
 
 ---
@@ -8907,6 +9173,7 @@ flowchart TB
 * Wire: TLS / mTLS. Disk: KMS envelope <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
 * Secrets in [Vault](https://www.vaultproject.io/) / [Secrets Manager](https://aws.amazon.com/secrets-manager/) behind a workload identity, not git <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
 * Abuse: edge, then WAF and quota, then handler authz <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Extras: hashing/MFA/passkeys, PKCE, JWT+JWKS, CSRF/XSS, RBAC/ABAC/ReBAC, [SPIFFE](https://spiffe.io/), envelope rotation, BOLA <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
 * Draw the trust lines in [Excalidraw](https://excalidraw.com/) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
 * Next: Monitoring and Observability <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
         </textarea>

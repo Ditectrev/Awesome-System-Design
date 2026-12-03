@@ -452,6 +452,14 @@ We are so thankful for every contribution, which makes sure we can deliver top-n
   - [Encryption in Transit and at Rest](#encryption-in-transit-and-at-rest)
   - [Secrets, Keys, and Least Privilege](#secrets-keys-and-least-privilege)
   - [DDoS, Abuse, and API Security](#ddos-abuse-and-api-security)
+  - [Password Hashing, MFA, and Passkeys](#password-hashing-mfa-and-passkeys)
+  - [PKCE, Refresh Rotation, and Token Binding](#pkce-refresh-rotation-and-token-binding)
+  - [JWT Validation, JWKS, and Revocation](#jwt-validation-jwks-and-revocation)
+  - [CSRF, XSS, and Cookie Flags](#csrf-xss-and-cookie-flags)
+  - [RBAC vs ABAC vs ReBAC](#rbac-vs-abac-vs-rebac)
+  - [Workload Identity, mTLS, and SPIFFE](#workload-identity-mtls-and-spiffe)
+  - [Envelope Encryption and Key Rotation](#envelope-encryption-and-key-rotation)
+  - [BOLA, Mass Assignment, and SSRF](#bola-mass-assignment-and-ssrf)
   - [Summary: Security and Authentication](#summary-security-and-authentication)
 - [Monitoring and Observability](#monitoring-and-observability)
   - [Logs, Metrics, and Traces](#logs-metrics-and-traces)
@@ -8160,6 +8168,21 @@ flowchart TB
 
 *Name the asset, then pick the C, I, or A you are buying. A TLS cert buys confidentiality and integrity on the wire. It does not buy "this user may delete that order."*
 
+**Walkthrough — [STRIDE](https://learn.microsoft.com/en-us/azure/security/develop/threat-modeling-tool-threats) on one box.** Pick the origin (or the IdP, or the object store). For each letter, write one sentence or write "n/a":
+
+```mermaid
+flowchart TB
+  box[One box on the sketch]
+  box --> s[Spoof: fake identity]
+  box --> t[Tamper: change bytes]
+  box --> r[Repudiate: deny the action]
+  box --> i[Info: leak]
+  box --> d[Deny: flood]
+  box --> e[Elevate: become admin]
+```
+
+*Six questions, one box. Spoof is authn. Tamper/info is encryption and integrity. Deny is DDoS. Elevate is authz. Repudiation is an audit log you will need in Monitoring and Observability. [Microsoft Threat Modeling Tool](https://learn.microsoft.com/en-us/azure/security/develop/threat-modeling-tool) and [OWASP Threat Dragon](https://owasp.org/www-project-threat-dragon/) are the canvases; [Excalidraw](https://excalidraw.com/) is enough for an interview.*
+
 **[OWASP Top Ten](https://owasp.org/www-project-top-ten/)** is the public web list you should be able to point at: broken access control, cryptographic failures, injection, insecure design, misconfiguration, vulnerable components, authn failures, integrity failures, logging failures, SSRF. **[OWASP API Security Top 10](https://owasp.org/API-Security/)** is the same idea for APIs (BOLA/IDOR, broken auth, unconstrained resource consumption). Use them as a **review pass** after the sketch, not as the sketch. **[NIST SP 800-63](https://pages.nist.gov/800-63-4/)** is the identity handbook when someone asks how strong a login must be (passwords, MFA, passkeys).
 
 **What this chapter is not:** not a pentest report. Not "we use [Kubernetes](https://kubernetes.io/) NetworkPolicies so we are secure." Not copying a private key onto twelve VMs because Networking mentioned TLS. Defense in depth means **each** boundary does a job the next one can survive without.
@@ -8183,6 +8206,23 @@ flowchart TB
 ```
 
 *Authn is the first gate. Authz is the second. A single `if (loggedIn)` around `/orders/{id}` is neither — it never asked whether this identity owns `{id}`.*
+
+**Walkthrough — 401 then 403.** Expired cookie → `401` (try login). Logged-in Ada `GET /orders/bob` → `403` (or a `404` you chose as a product). The handler loaded the order and compared `order.user_id` to Ada. The gateway cannot do that unless it knows your schema.
+
+```mermaid
+sequenceDiagram
+  participant Ada
+  participant GW as Gateway
+  participant API
+  participant DB as Orders
+  Ada->>GW: GET /orders/bob plus cookie
+  GW->>API: identity = ada
+  API->>DB: load order bob
+  DB-->>API: user_id = bob
+  API-->>Ada: 403 Forbidden
+```
+
+*The gateway proved who. The handler proved may. Both boxes, or you shipped IDOR.*
 
 **How they prove who they are** (authn methods — pick one story):
 
@@ -8428,6 +8468,172 @@ flowchart TB
 
 **Working rule:** **edge absorbs volume, gateway enforces quota, handler enforces authz.** Buying [Cloudflare](https://www.cloudflare.com/) does not close `GET /users/{id}` without a check. Draw all three boxes.
 
+### Password Hashing, MFA, and Passkeys
+
+**You use this when** the sketch still says "we store passwords" (or "SMS is MFA") and you have not drawn the **credential** box. Prefer an IdP. If you own the store, this heading is the picture.
+
+```mermaid
+flowchart TB
+  pw[Password]
+  hash[Slow hash plus unique salt]
+  mfa[Second factor]
+  passkey[Passkey / WebAuthn]
+  pw --> hash
+  hash --> mfa
+  passkey --> done[Phishing-resistant login]
+  mfa --> maybe[Better than password alone]
+```
+
+*Hashing is for passwords you should prefer not to store. MFA is a second proof. Passkeys skip the shared secret. They are not the same box.*
+
+**Walkthrough.** **Store a [NIST 800-63](https://pages.nist.gov/800-63-4/) hash**, not the password: **[Argon2id](https://www.password-hashing.net/)** first, **[bcrypt](https://en.wikipedia.org/wiki/Bcrypt)** / **[scrypt](https://www.tarsnap.com/scrypt.html)** if the platform is stuck. Unique **salt** per row. Check [Have I Been Pwned](https://haveibeenpwned.com/) / [HIBP Pwned Passwords](https://haveibeenpwned.com/Passwords) (k-anonymity range API) on set, not a composition theater of "one symbol." **MFA:** [TOTP](https://www.rfc-editor.org/rfc/rfc6238) ([RFC 6238](https://www.rfc-editor.org/rfc/rfc6238)) or a hardware key; SMS is interceptable — last resort. **[Passkeys](https://passkeys.dev/) / [WebAuthn](https://www.w3.org/TR/webauthn-3/)** ([FIDO](https://fidoalliance.org/)): the origin challenges the authenticator; the private key never leaves the device. [Auth0](https://auth0.com/), [Amazon Cognito](https://aws.amazon.com/cognito/), [Clerk](https://clerk.com/), [Firebase Authentication](https://firebase.google.com/products/auth) ship this so you are not writing a ceremony. Password hashing is **not** encryption at rest for the rest of the row (Encryption heading).
+
+**Working rule:** **Argon2id + unique salt**, or do not own passwords. MFA is not a passkey. If phishing is in the threat model, the login is **WebAuthn**, not a better hash.
+
+### PKCE, Refresh Rotation, and Token Binding
+
+**You use this when** the OAuth heading picked authorization code and you still need the **stolen-code** and **stolen-refresh** pictures. PKCE is the code. Rotation is the refresh. Binding is "this token only works from this client."
+
+```mermaid
+sequenceDiagram
+  participant App
+  participant IdP
+  App->>App: PKCE verifier and challenge
+  App->>IdP: authorize plus challenge
+  IdP->>App: authorization code
+  Note over App,IdP: stolen code without verifier fails
+  App->>IdP: code plus verifier
+  IdP->>App: access plus rotating refresh
+```
+
+*PKCE binds the code to the client that started login. Rotation binds the next refresh to the one you just used. A replay of an old refresh is a theft signal.*
+
+**Walkthrough.** **[PKCE](https://www.rfc-editor.org/rfc/rfc7636)** ([RFC 7636](https://www.rfc-editor.org/rfc/rfc7636)): `code_verifier` stays on the client; `code_challenge` goes to the IdP. [OAuth 2.1](https://datatracker.ietf.org/doc/html/draft-ietf-oauth-v2-1) / [RFC 9700](https://www.rfc-editor.org/rfc/rfc9700) make this the browser and native default — implicit is gone. **Refresh rotation:** each use returns a **new** refresh and invalidates the old. Reuse of the old one means theft — revoke the family ([Auth0 refresh token rotation](https://auth0.com/docs/secure/tokens/refresh-tokens/refresh-token-rotation), [Okta](https://www.okta.com/), [Amazon Cognito refresh tokens](https://docs.aws.amazon.com/cognito/latest/developerguide/amazon-cognito-user-pools-using-tokens-with-identity-providers.html)). **Binding / sender-constrained:** [DPoP](https://www.rfc-editor.org/rfc/rfc9449) ([RFC 9449](https://www.rfc-editor.org/rfc/rfc9449)) or mTLS-bound tokens so a stolen bearer is not enough. [Ory Hydra](https://www.ory.sh/hydra/) / [Keycloak](https://www.keycloak.org/) document these knobs; turn them on, do not invent a grant.
+
+**Working rule:** public clients → **PKCE**. Long sessions → **rotating refresh**, treat reuse as compromise. Bearer-only access tokens are a **TTL bet**; DPoP or mTLS is the upgrade when theft is in the model.
+
+### JWT Validation, JWKS, and Revocation
+
+**You use this when** the sketch says "we verify the JWT" and you have not named **which** checks, **where** the keys live, or **how logout wins**. Sessions already picked opaque vs JWT. This heading is the **verify** loop.
+
+```mermaid
+flowchart TB
+  tok[Access token]
+  tok --> iss[iss and aud match]
+  iss --> exp[exp in the future]
+  exp --> sig[Signature vs JWKS]
+  sig --> ok[Accept]
+  tok --> rev{Revoked?}
+  rev -->|denylist or introspect hit| no[Reject]
+```
+
+*Four checks, then a revoke story. Skip `aud` and you accept a token minted for someone else's API. Skip revoke and logout is a UI lie until `exp`.*
+
+**Walkthrough.** Parse three segments ([RFC 7519](https://www.rfc-editor.org/rfc/rfc7519)). Reject `alg: none` and algorithm confusion ([RFC 8725](https://www.rfc-editor.org/rfc/rfc8725) JWT BCP). Fetch **JWKS** from the IdP's discovery document ([OpenID Connect Discovery](https://openid.net/specs/openid-connect-discovery-1_0.html) `jwks_uri`, [RFC 7517](https://www.rfc-editor.org/rfc/rfc7517)) and **cache** with a TTL plus `kid` rollover — do not hardcode a PEM in the image. [jwt.io](https://jwt.io/) is a debugger, not a library; use the IdP SDK or a maintained JWT library. **Revocation:** short `exp` (minutes), a **denylist** of `jti` in [Redis](https://redis.io/) until TTL, or **introspection** at the IdP ([RFC 7662](https://www.rfc-editor.org/rfc/rfc7662)). Opaque sessions revoke by deleting a key; JWTs need one of those three. Do not stuff secrets or PII in claims — they are readable.
+
+**Working rule:** verify **`iss` + `aud` + `exp` + signature against JWKS**. Then name revoke: short TTL, denylist, or introspect. If you cannot kill a stolen token within one access TTL, you do not have logout.
+
+### CSRF, XSS, and Cookie Flags
+
+**You use this when** the session lives in a **browser cookie** (or you put a bearer in `localStorage` and called it done). Sessions named the flags. This heading is the **two attacks** those flags exist for.
+
+```mermaid
+flowchart TB
+  subgraph csrf [CSRF]
+    evil[Evil site] -->|browser sends cookie| yours[Your POST /transfer]
+  end
+  subgraph xss [XSS]
+    script[Injected JS] -->|reads storage or DOM| tok[Bearer / session]
+  end
+```
+
+*CSRF: the browser attaches the cookie to a request the user did not mean. XSS: the attacker runs in your origin and can read what JavaScript can read. `HttpOnly` stops the read. `SameSite` stops the attach. Neither is a WAF.*
+
+**Walkthrough.** **[CSRF](https://developer.mozilla.org/en-US/docs/Glossary/CSRF):** cookie-authenticated **state-changing** POST. Defense: `SameSite=Lax` or `Strict` ([MDN SameSite](https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers/Set-Cookie/SameSite)) plus an anti-CSRF token on POST ([OWASP CSRF](https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html)). `SameSite=None` needs `Secure` and a real cross-site reason. **[XSS](https://owasp.org/www-community/attacks/xss/):** never put access tokens in `localStorage`. `HttpOnly` on the session cookie. **[Content-Security-Policy](https://developer.mozilla.org/en-US/docs/Web/HTTP/CSP)** as the belt. [OWASP Session Management](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html) is the cheat sheet. Bearer tokens in `Authorization` headers are **not** auto-sent cross-site — that is why SPAs like them, and why XSS then steals them.
+
+**Working rule:** browsers → **`HttpOnly` + `Secure` + `SameSite` cookie**. CSRF token on cookie-authenticated POST. No tokens in `localStorage`. XSS is a steal of whatever JS can touch.
+
+### RBAC vs ABAC vs ReBAC
+
+**You use this when** authz is still "roles" and the product is a **share graph**, a **dollar limit**, or a **folder**. Authentication vs Authorization named the models. This heading is **which picture to draw**.
+
+```mermaid
+flowchart TB
+  p[Principal]
+  p --> rbac[RBAC: role may action]
+  p --> abac[ABAC: attributes must match]
+  p --> rebac[ReBAC: relation on this object]
+```
+
+*RBAC: `editor` may `PATCH`. ABAC: `dept == finance AND amount < 500`. ReBAC: `ada` is `editor` of `doc:123`. Pick the question the product actually asks.*
+
+**Walkthrough.** **RBAC** when a handful of roles stay true for years — admin panels, [AWS IAM](https://aws.amazon.com/iam/) groups, [Casbin](https://casbin.org/) in-process. **ABAC** when the rule is attributes: [Open Policy Agent](https://www.openpolicyagent.org/) (OPA / Rego) as a sidecar, [Cedar](https://www.cedarpolicy.com/) / [AWS Verified Permissions](https://aws.amazon.com/verified-permissions/). **ReBAC** when sharing is a graph: [Zanzibar](https://research.google/pubs/zanzibar-googles-consistent-global-authorization-system/), [SpiceDB](https://authzed.com/spicedb), [Oso](https://www.osohq.com/), [OpenFGA](https://openfga.dev/). Object-level "does Ada own this row?" is still a **query**, not a role name — BOLA heading later. Do not encode the share graph as ten IAM policies.
+
+**Working rule:** **roles** for a small stable set. **Attributes** for numeric / dept rules. **Relations** for "who can see this doc." "They're an editor" without an object is how you leak every doc.
+
+### Workload Identity, mTLS, and SPIFFE
+
+**You use this when** service A calls service B with a **static API key** in an env var and you called it mTLS because Networking mentioned TLS. Humans get OIDC. Workloads get an **identity document**.
+
+```mermaid
+flowchart LR
+  a[Service A]
+  b[Service B]
+  ca[SPIFFE / mesh CA]
+  a -->|X509 SVID| ca
+  b -->|X509 SVID| ca
+  a -->|mTLS| b
+```
+
+*Each workload proves who it is with a short-lived cert. B verifies A, not a shared password. Rotate = issue a new SVID, not a new `.env`.*
+
+**Walkthrough.** **[SPIFFE](https://spiffe.io/) / [SPIRE](https://spiffe.io/docs/latest/spire-about/)** issues **SVIDs** (X.509 or JWT) to workloads; [Istio](https://istio.io/) / [Linkerd](https://linkerd.io/) consume them as mesh mTLS. Cloud-native cousins: [IAM Roles for Service Accounts](https://docs.aws.amazon.com/eks/latest/userguide/iam-roles-for-service-accounts.html) (IRSA) on [Amazon EKS](https://aws.amazon.com/eks/), [Workload Identity Federation](https://cloud.google.com/iam/docs/workload-identity-federation) on Google, [Azure managed identities](https://learn.microsoft.com/en-us/entra/identity/managed-identities-azure-resources/overview). Networking already drew TLS Termination and Re-encryption; here the **client cert is the principal**. Static `server.key` in a container image is a leaked key, not mTLS. Client-credentials OAuth is the **human-protocol** cousin for machines when there is no mesh — still rotate, still least privilege.
+
+**Working rule:** **no long-lived service passwords.** Workload identity (SPIFFE / IRSA / managed identity) plus mTLS or a short JWT. If a human can `cat` the credential from the image, it is not a workload identity.
+
+### Envelope Encryption and Key Rotation
+
+**You use this when** "encryption at rest" is a checkbox on the volume and you have not drawn **who wraps the data key**. Encryption in Transit and at Rest named envelope encryption. This heading is the **rotate** walkthrough.
+
+```mermaid
+sequenceDiagram
+  participant App
+  participant KMS
+  participant Disk
+  App->>KMS: generate data key
+  KMS-->>App: plaintext DEK plus wrapped DEK
+  App->>Disk: ciphertext plus wrapped DEK
+  Note over App,KMS: rotate CMK = rewrap DEKs, not rewrite every object
+```
+
+*The KMS never sees the file. The disk never sees the CMK. Rotation rewraps small keys first.*
+
+**Walkthrough.** **[AWS KMS](https://aws.amazon.com/kms/)** [envelope encryption](https://docs.aws.amazon.com/kms/latest/developerguide/concepts.html#enveloping): CMK in the HSM wraps a **data encryption key (DEK)**; you encrypt bytes with the DEK and store the wrapped DEK next to the ciphertext. Same picture: [Google Cloud KMS](https://cloud.google.com/kms), [Azure Key Vault](https://azure.microsoft.com/products/key-vault) / [Managed HSM](https://learn.microsoft.com/en-us/azure/key-vault/managed-hsm/overview), [HashiCorp Vault Transit](https://developer.hashicorp.com/vault/docs/secrets/transit). Bucket defaults ([S3 SSE-KMS](https://docs.aws.amazon.com/AmazonS3/latest/userguide/serv-side-encryption.html), [GCS](https://cloud.google.com/storage/docs/encryption), [Azure Storage encryption](https://learn.microsoft.com/en-us/azure/storage/common/storage-service-encryption)) are the on-switch. **Rotate the CMK:** rewrap DEKs; a background rewrite of objects is a later job, not day one. Application-level field encryption is for values the DBA should not see (Payment Systems will name PAN). Password hashing is still not this box.
+
+**Working rule:** **KMS wraps DEKs; DEKs encrypt bytes; rotation rewraps keys.** "The volume is encrypted" is necessary and not sufficient if the same IAM role that reads the disk also has `kms:Decrypt` on every key in the account.
+
+### BOLA, Mass Assignment, and SSRF
+
+**You use this when** the edge is "secure" and the handler still trusts **`id` in the path**, **`role` in the JSON**, or **a URL the client sent**. DDoS, Abuse, and API Security listed these. This heading is three **handler** pictures.
+
+```mermaid
+flowchart TB
+  req[Authenticated request]
+  req --> bola{Does this principal own this id?}
+  bola -->|no| stop[403 or 404]
+  bola -->|yes| mass{Did we pick the fields?}
+  mass -->|client set role| bad[Mass assignment]
+  mass -->|allowlist| ssrf{Are we fetching a client URL?}
+  ssrf -->|into the VPC| ssrfHit[SSRF]
+  ssrf -->|no fetch / allowlist| ok[Handler]
+```
+
+*Three questions the WAF will not ask. BOLA is object authz. Mass assignment is field allowlists. SSRF is "do not fetch attacker URLs."*
+
+**Walkthrough.** **[BOLA](https://owasp.org/API-Security/editions/2023/en/0xa1-broken-object-level-authorization/) / IDOR:** `GET /invoices/{id}` loads the row and checks **owner / relation**, not only a valid JWT ([OWASP API Security Top 10](https://owasp.org/API-Security/)). **Mass assignment / overpost:** the handler picks fields; the client does not set `role=admin` or `price=1`. **[SSRF](https://owasp.org/www-community/attacks/Server_Side_Request_Forgery):** the origin must not fetch attacker URLs into the VPC (metadata `169.254.169.254`, internal admin). Allowlist hosts, or do not fetch. **Signed webhooks** are the cousin: verify HMAC ([Stripe webhooks](https://stripe.com/docs/webhooks/signatures), [Svix](https://www.svix.com/) if you send them); do not trust source IPs alone.
+
+**Working rule:** **every `{id}` is an authz check.** Every write is an allowlisted field set. Every outbound fetch is an allowlisted host. The edge bought you volume, not these three.
+
 ### Summary: Security and Authentication
 
-Security is a **path**, not a product: **attacker, asset, trust line, control.** **Authn** is a principal ([OIDC](https://openid.net/connect/) + PKCE, passkeys, workload identity); **authz** is `(principal, action, resource)` ([RBAC](https://en.wikipedia.org/wiki/Role-based_access_control) / [OPA](https://www.openpolicyagent.org/) / [Cedar](https://www.cedarpolicy.com/) / [SpiceDB](https://authzed.com/spicedb)) — `401` then `403`, never "they're logged in." **[OAuth 2.0](https://oauth.net/2/)** delegates access; **OIDC** signs the human in; authorization code + PKCE is the default and implicit is retired. **SSO** is one IdP, many apps — [SAML](https://docs.oasis-open.org/security/saml/Post2.0/sstc-saml-tech-overview-2.0.html) for the workforce that already has it, OIDC everywhere else, a broker when each customer brings an IdP. **Sessions** default to an opaque id in an `HttpOnly` `Secure` `SameSite` cookie plus [Redis](https://redis.io/); JWTs are short, audience-checked, and still need a revoke story. **Encrypt the wire** (TLS / mTLS, [Let's Encrypt](https://letsencrypt.org/), [ACM](https://aws.amazon.com/certificate-manager/)) and **the disk** (KMS envelope: [AWS KMS](https://aws.amazon.com/kms/), [Google Cloud KMS](https://cloud.google.com/kms), [Azure Key Vault](https://azure.microsoft.com/products/key-vault)). **Secrets** live in [Vault](https://www.vaultproject.io/) / [Secrets Manager](https://aws.amazon.com/secrets-manager/) behind a workload identity, not in git. **Abuse** is layered: [Shield](https://aws.amazon.com/shield/) / [Cloudflare](https://www.cloudflare.com/) / [Cloud Armor](https://cloud.google.com/armor), then WAF and identity-keyed limits, then the handler's object authz ([OWASP API Security](https://owasp.org/API-Security/)). Draw the trust lines in [Excalidraw](https://excalidraw.com/). Next is **Monitoring and Observability**.
+Security is a **path**, not a product: **attacker, asset, trust line, control.** **Authn** is a principal ([OIDC](https://openid.net/connect/) + PKCE, passkeys, workload identity); **authz** is `(principal, action, resource)` ([RBAC](https://en.wikipedia.org/wiki/Role-based_access_control) / [OPA](https://www.openpolicyagent.org/) / [Cedar](https://www.cedarpolicy.com/) / [SpiceDB](https://authzed.com/spicedb)) — `401` then `403`, never "they're logged in." **[OAuth 2.0](https://oauth.net/2/)** delegates access; **OIDC** signs the human in; authorization code + PKCE is the default and implicit is retired. **SSO** is one IdP, many apps — [SAML](https://docs.oasis-open.org/security/saml/Post2.0/sstc-saml-tech-overview-2.0.html) for the workforce that already has it, OIDC everywhere else, a broker when each customer brings an IdP. **Sessions** default to an opaque id in an `HttpOnly` `Secure` `SameSite` cookie plus [Redis](https://redis.io/); JWTs are short, audience-checked, and still need a revoke story. **Encrypt the wire** (TLS / mTLS, [Let's Encrypt](https://letsencrypt.org/), [ACM](https://aws.amazon.com/certificate-manager/)) and **the disk** (KMS envelope: [AWS KMS](https://aws.amazon.com/kms/), [Google Cloud KMS](https://cloud.google.com/kms), [Azure Key Vault](https://azure.microsoft.com/products/key-vault)). **Secrets** live in [Vault](https://www.vaultproject.io/) / [Secrets Manager](https://aws.amazon.com/secrets-manager/) behind a workload identity, not in git. **Abuse** is layered: [Shield](https://aws.amazon.com/shield/) / [Cloudflare](https://www.cloudflare.com/) / [Cloud Armor](https://cloud.google.com/armor), then WAF and identity-keyed limits, then the handler's object authz ([OWASP API Security](https://owasp.org/API-Security/)). Extras (short pictures): password hashing / MFA / passkeys, PKCE and refresh rotation, JWT + JWKS + revoke, CSRF vs XSS, RBAC vs ABAC vs ReBAC, workload identity / [SPIFFE](https://spiffe.io/), envelope rotation, BOLA / mass assignment / SSRF. Draw the trust lines in [Excalidraw](https://excalidraw.com/). Next is **Monitoring and Observability**.
