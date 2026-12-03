@@ -8114,3 +8114,320 @@ flowchart LR
 ### Summary: Algorithms and Data Structures for System Design
 
 These structures are **questions with cheap answers**, not a CS exam. **Placement:** [consistent hashing](https://en.wikipedia.org/wiki/Consistent_hashing) (ring / slots) so `N` can change — [Cassandra](https://cassandra.apache.org/) tokens, [Redis Cluster](https://redis.io/docs/latest/operate/oss_and_stack/management/scaling/) — never `% N`. Cousins, pick one: [jump hash](https://arxiv.org/abs/1406.2294), [Maglev](https://research.google/pubs/maglev-a-fast-and-reliable-software-network-load-balancer/) ([Envoy](https://www.envoyproxy.io/)), [HRW](https://en.wikipedia.org/wiki/Rendezvous_hashing), [bounded loads](https://arxiv.org/abs/1608.01350). **Maybe:** [Bloom](https://en.wikipedia.org/wiki/Bloom_filter) is definitely-no / maybe-yes ([RocksDB](https://rocksdb.org/), [Redis Bloom](https://redis.io/docs/latest/develop/data-types/probabilistic/bloom-filter/)); deletes → [cuckoo](https://en.wikipedia.org/wiki/Cuckoo_filter) / quotient / [XOR](https://arxiv.org/abs/1912.08258); do not Bloom a debit. **About:** [HyperLogLog](https://en.wikipedia.org/wiki/HyperLogLog) unique, [Count-Min](https://en.wikipedia.org/wiki/Count%E2%80%93min_sketch) hot, [t-digest](https://github.com/tdunning/t-digest) / Q-digest for p99 — sketches, not invoices. **Similar:** [MinHash](https://en.wikipedia.org/wiki/MinHash) / [LSH](https://en.wikipedia.org/wiki/Locality-sensitive_hashing) / [SimHash](https://en.wikipedia.org/wiki/SimHash) for near-dup. **Lookup:** [tries](https://en.wikipedia.org/wiki/Trie) for prefixes; inverted index + [roaring](https://roaringbitmap.org/) for terms ([Lucene](https://lucene.apache.org/), [Elasticsearch](https://www.elastic.co/)); [geohash](https://en.wikipedia.org/wiki/Geohash) / [H3](https://h3geo.org/) / [S2](https://s2geometry.io/) / Hilbert / [R-tree](https://en.wikipedia.org/wiki/R-tree) / kd-tree / [Redis GEO](https://redis.io/docs/latest/commands/geoadd/) / [PostGIS](https://postgis.net/) for nearby. **Disk:** [B-tree](https://en.wikipedia.org/wiki/B-tree) / [B+](https://en.wikipedia.org/wiki/B%2B_tree) ([PostgreSQL](https://www.postgresql.org/), [InnoDB](https://dev.mysql.com/doc/refman/8.4/en/innodb-storage-engine.html)) vs [LSM](https://en.wikipedia.org/wiki/Log-structured_merge-tree) ([RocksDB](https://rocksdb.org/), [Cassandra](https://cassandra.apache.org/)); skip lists in RAM ([Redis](https://redis.io/) zsets); WAL then SSTables then compaction (STCS / leveled / time-window). **Agree:** [Merkle trees](https://en.wikipedia.org/wiki/Merkle_tree) so repair does not copy everything. **Admit:** token bucket, leaky, sliding window. **Place / evict:** power of two choices; LRU family ([Caffeine](https://github.com/ben-manes/caffeine) TinyLFU). **Merge:** [CRDT](https://crdt.tech/) counters, OR-sets, LWW registers — not sketches. Draw the shape in [Excalidraw](https://excalidraw.com/). Next is **Security and Authentication**.
+
+## Security and Authentication
+
+Algorithms and Data Structures was the **shapes**: rings, filters, sketches. This chapter is **who may call, what they may touch, and which bytes stay unreadable**. We stay tools-heavy. There are no [CodeSandboxes](https://codesandbox.io/). You practice by drawing trust boundaries in [Excalidraw](https://excalidraw.com/) first — identity, permission, secret, edge — then naming a product ([Auth0](https://auth0.com/), [Amazon Cognito](https://aws.amazon.com/cognito/), [HashiCorp Vault](https://www.vaultproject.io/), [Cloudflare](https://www.cloudflare.com/)) only when the choice matters. The next chapter is Monitoring and Observability — you cannot operate what you cannot see, including auth failures.
+
+Security is not a logo on the sketch. It is a **path**: the client proves who they are, the service decides what they may do, the wire and the disk stay opaque to everyone else, and the edge absorbs abuse so the origin still answers. Miss the path and a public `GET` leaks another user's JSON, a stolen cookie is a session, and a volumetric flood is an availability incident you already promised nines for in Large-Scale Systems.
+
+```mermaid
+flowchart LR
+  client[Client]
+  edge[Edge / WAF]
+  idp[Identity provider]
+  gw[API gateway]
+  app[Service]
+  secrets[Secrets / KMS]
+  store[(Datastore)]
+  client --> edge --> gw --> app --> store
+  client -.-> idp
+  gw -.-> idp
+  app --> secrets
+```
+
+*Identity sits beside the request path, not inside one service's RAM. Draw the trust lines in [Excalidraw](https://excalidraw.com/) before you pick [Okta](https://www.okta.com/) or [Amazon Cognito](https://aws.amazon.com/cognito/).*
+
+### What Security Must Make Obvious
+
+A usable security design makes five facts obvious without a meeting:
+
+1. **Asset.** What is worth stealing or breaking: accounts, tokens, PII, money, the origin's CPU. If you cannot name it, you are decorating.
+2. **Attacker.** Anonymous internet, a stolen laptop, a partner integration, a compromised worker, a curious replica in another region. [OWASP](https://owasp.org/) and [STRIDE](https://learn.microsoft.com/en-us/azure/security/develop/threat-modeling-tool-threats) (spoof, tamper, repudiate, info-disclose, deny, elevate) are checklists for that sentence, not a substitute for it.
+3. **Trust boundary.** Where the request stops being "ours." Browser to TLS terminator, VPC to public bucket, service A to service B. Networking already drew the hops; here you **label which hop you trust**.
+4. **Control.** Authn, authz, encryption, secret, quota. One control per risk. "HTTPS" is not a control for "any logged-in user can `GET /admin`."
+5. **Failure.** What happens when the identity provider is down, a key is rotated, a token is stolen, a flood arrives. Availability from Large-Scale Systems still applies: an IdP as a single point of failure is still a single point of failure.
+
+The **CIA triad** ([confidentiality, integrity, availability](https://en.wikipedia.org/wiki/Information_security)) is the three-word version of the same sketch. Confidentiality is who may *read*. Integrity is who may *change* (and whether you can tell). Availability is whether the control itself becomes the outage — a WAF that 403s the world, an IdP that times out login.
+
+```mermaid
+flowchart TB
+  q{What must stay true?}
+  q -->|nobody else reads it| c[Confidentiality]
+  q -->|nobody else changes it unnoticed| i[Integrity]
+  q -->|callers can still use it| a[Availability]
+```
+
+*Name the asset, then pick the C, I, or A you are buying. A TLS cert buys confidentiality and integrity on the wire. It does not buy "this user may delete that order."*
+
+**[OWASP Top Ten](https://owasp.org/www-project-top-ten/)** is the public web list you should be able to point at: broken access control, cryptographic failures, injection, insecure design, misconfiguration, vulnerable components, authn failures, integrity failures, logging failures, SSRF. **[OWASP API Security Top 10](https://owasp.org/API-Security/)** is the same idea for APIs (BOLA/IDOR, broken auth, unconstrained resource consumption). Use them as a **review pass** after the sketch, not as the sketch. **[NIST SP 800-63](https://pages.nist.gov/800-63-4/)** is the identity handbook when someone asks how strong a login must be (passwords, MFA, passkeys).
+
+**What this chapter is not:** not a pentest report. Not "we use [Kubernetes](https://kubernetes.io/) NetworkPolicies so we are secure." Not copying a private key onto twelve VMs because Networking mentioned TLS. Defense in depth means **each** boundary does a job the next one can survive without.
+
+**Working rule:** write **attacker, asset, trust line, control** on the [Excalidraw](https://excalidraw.com/) canvas before a product logo. If you cannot name those four, you do not have a security design. You have a checkbox.
+
+### Authentication vs Authorization
+
+**Authentication (authn)** answers **who is this?** **Authorization (authz)** answers **may they do this?** Mix them and you ship "the user is logged in" as a permission — which is how every IDOR is born.
+
+HTTP already named the statuses in API Design: **`401`** means we do not know who you are (or the proof expired). **`403`** means we know who you are and you still may not. A `404` to hide existence is a product choice, not a substitute for authz.
+
+```mermaid
+flowchart TB
+  req[Request]
+  req --> who{Who are you?}
+  who -->|no proof / bad proof| u[401 Unauthorized]
+  who -->|identity known| may{May you do this?}
+  may -->|no| f[403 Forbidden]
+  may -->|yes| ok[Handler]
+```
+
+*Authn is the first gate. Authz is the second. A single `if (loggedIn)` around `/orders/{id}` is neither — it never asked whether this identity owns `{id}`.*
+
+**How they prove who they are** (authn methods — pick one story):
+
+| Proof | You use this when | Watch for |
+| --- | --- | --- |
+| Password + [NIST 800-63](https://pages.nist.gov/800-63-4/) hashing ([Argon2](https://www.password-hashing.net/), [bcrypt](https://en.wikipedia.org/wiki/Bcrypt)) | You truly own the credential store | Phishing, stuffing, reset flows. Prefer not to own this. |
+| MFA ([TOTP](https://www.rfc-editor.org/rfc/rfc6238), SMS as a last resort, hardware) | Account takeover is in the threat model | SMS is interceptable; TOTP and [WebAuthn](https://www.w3.org/TR/webauthn-3/) are the upgrade. |
+| [Passkeys](https://passkeys.dev/) / [WebAuthn](https://www.w3.org/TR/webauthn-3/) | You want phishing-resistant login | Device recovery. [Auth0](https://auth0.com/), [Amazon Cognito](https://aws.amazon.com/cognito/), [Clerk](https://clerk.com/) ship this. |
+| Federated login ([OAuth 2.0](https://oauth.net/2/) / [OpenID Connect](https://openid.net/connect/) / [SAML](https://docs.oasis-open.org/security/saml/Post2.0/sstc-saml-tech-overview-2.0.html)) | Someone else already knows the human | You still owe authz in *your* API. |
+| Workload identity (IAM role, [SPIFFE](https://spiffe.io/) / [SPIRE](https://spiffe.io/docs/latest/spire-about/)) | Service-to-service, no human | Long-lived static keys are the anti-pattern. |
+
+**How you decide what they may do** (authz models):
+
+| Model | Rule looks like | You use this when |
+| --- | --- | --- |
+| **RBAC** (role-based) | `editor` may `PATCH /docs/{id}` | A handful of roles. [AWS IAM](https://aws.amazon.com/iam/) groups, most admin panels. |
+| **ABAC** (attribute-based) | `dept == finance AND amount < 500` | Rules on attributes, not only roles. [Open Policy Agent](https://www.openpolicyagent.org/) (OPA / Rego), [Cedar](https://www.cedarpolicy.com/) ([AWS Verified Permissions](https://aws.amazon.com/verified-permissions/)). |
+| **ReBAC** (relationship-based) | `user:ada` is `editor` of `doc:123` | Sharing graphs, Google-docs-style ACLs. [Zanzibar](https://research.google/pubs/zanzibar-googles-consistent-global-authorization-system/), [SpiceDB](https://authzed.com/spicedb), [Oso](https://www.osohq.com/). |
+| **ACL on the object** | this object lists principals | Small objects, buckets ([Amazon S3](https://aws.amazon.com/s3/) ACLs / policies). Does not scale to "all docs in this folder." |
+
+**[Casbin](https://casbin.org/)** is the embeddable RBAC/ABAC library when the decision lives in-process. **[Open Policy Agent](https://www.openpolicyagent.org/)** is the sidecar / library when many services must share one policy language. Neither replaces **checking the id in the path against the identity** — that is still object-level authz ([BOLA](https://owasp.org/API-Security/editions/2023/en/0xa1-broken-object-level-authorization/) in the [OWASP API Security Top 10](https://owasp.org/API-Security/)).
+
+**Working rule:** authn is a **principal**. Authz is a **decision** `(principal, action, resource)` you can log. "They're logged in" is not a decision.
+
+### OAuth 2.0 and OpenID Connect
+
+**[OAuth 2.0](https://oauth.net/2/)** ([RFC 6749](https://www.rfc-editor.org/rfc/rfc6749)) is **delegated authorization**: an app gets a token that may call an API **as** a user (or as itself), without ever seeing the user's password. **[OpenID Connect](https://openid.net/connect/) (OIDC)** is **authentication on top of OAuth**: the token response also proves *who logged in* (an **ID token**). Reciting "we use OAuth" when you mean [Sign in with Google](https://developers.google.com/identity) is the usual mix-up — that product is OIDC.
+
+Do not invent a grant. The internet already picked a default: **authorization code + [PKCE](https://www.rfc-editor.org/rfc/rfc7636)** ([RFC 9700](https://www.rfc-editor.org/rfc/rfc9700) security BCP; [OAuth 2.1](https://datatracker.ietf.org/doc/html/draft-ietf-oauth-v2-1) makes this the browser/native path and drops implicit).
+
+```mermaid
+sequenceDiagram
+  participant User
+  participant App
+  participant IdP
+  participant API
+  User->>App: Sign in
+  App->>IdP: Auth code request plus PKCE challenge
+  IdP->>User: Login and consent
+  User->>IdP: Credentials
+  IdP->>App: Authorization code
+  App->>IdP: Code plus PKCE verifier
+  IdP->>App: Access token and ID token
+  App->>API: Authorization Bearer access token
+```
+
+*The app never sees the password. PKCE binds the code to the client that started the login, so a stolen code is not enough. The ID token is for the app ("who logged in"). The access token is for the API ("what may they call").*
+
+| Grant | Who uses it | Do we still ship it? |
+| --- | --- | --- |
+| **Authorization code + PKCE** | Browser SPAs, native apps ([RFC 8252](https://www.rfc-editor.org/rfc/rfc8252)), server-rendered apps | **Yes. Default.** |
+| **Client credentials** | Service to service, no human | **Yes.** Machine identity. |
+| **Refresh token** | Stay signed in without storing a password | **Yes**, rotate, bind to client, treat as a secret. |
+| **Implicit** (`token` in the URL hash) | Old SPAs | **No.** PKCE replaced it. |
+| **Resource owner password** | "Just POST the password to us" | **No.** That is not delegation. |
+
+**Tokens, in one picture:** the **access token** is a [bearer](https://www.rfc-editor.org/rfc/rfc6750) the API accepts (often a [JWT](https://www.rfc-editor.org/rfc/rfc7519) — next heading). The **ID token** is a JWT the *client* reads (`sub`, `iss`, `aud`, `exp`). The **refresh token** is a secret the client uses at the IdP to mint new access tokens. APIs do not accept ID tokens as access tokens; clients do not send refresh tokens to your API.
+
+**[Auth0](https://auth0.com/)**, **[Okta](https://www.okta.com/)**, **[Amazon Cognito](https://aws.amazon.com/cognito/)**, **[Google Identity Platform](https://cloud.google.com/identity-platform)**, **[Microsoft Entra External ID](https://learn.microsoft.com/en-us/entra/external-id/external-identities-overview)** (customer), **[Keycloak](https://www.keycloak.org/)**, **[Ory Hydra](https://www.ory.sh/hydra/)** / **[Ory](https://www.ory.sh/)**, **[Clerk](https://clerk.com/)**, **[Firebase Authentication](https://firebase.google.com/products/auth)** — these are IdPs you **buy** so you are not storing passwords. **[WorkOS](https://workos.com/)** is the "add SSO for B2B" layer on top. Pick one; do not run three.
+
+**Working rule:** humans in a browser or app → **authorization code + PKCE** at an IdP. Services → **client credentials** or a workload identity (IAM / [SPIFFE](https://spiffe.io/)). If the password of the user hits your origin, you are not doing OAuth. You are collecting passwords.
+
+### Single Sign-On and SAML
+
+**Single sign-on (SSO)** means the human authenticates **once** at an **identity provider (IdP)** and then uses many **service providers (SPs)** without a second password prompt. The protocol is the envelope. The design is: **one place owns the login, many apps consume a signed assertion.**
+
+Enterprise directories still speak **[SAML 2.0](https://docs.oasis-open.org/security/saml/Post2.0/sstc-saml-tech-overview-2.0.html)** (XML assertions, browser POST or redirect). Newer apps speak **[OIDC](https://openid.net/connect/)** (JSON, JWTs, the previous heading). Same picture, different payload.
+
+```mermaid
+sequenceDiagram
+  participant User
+  participant App
+  participant IdP
+  User->>App: Open app
+  App->>User: Redirect to IdP
+  User->>IdP: Already logged in at work
+  IdP->>App: Signed assertion or OIDC code
+  App->>User: Session in this app
+```
+
+*The app does not see the corporate password. It verifies a signature from the IdP it was configured to trust. If the IdP session is alive, the second app is a redirect, not a form.*
+
+| | [SAML 2.0](https://docs.oasis-open.org/security/saml/Post2.0/sstc-saml-tech-overview-2.0.html) | [OIDC](https://openid.net/connect/) |
+| --- | --- | --- |
+| Payload | XML assertion | JWT ID token (+ OAuth access token) |
+| Typical buyer | Workforce: [Microsoft Entra ID](https://learn.microsoft.com/en-us/entra/fundamentals/whatis), [Okta](https://www.okta.com/), [Ping Identity](https://www.pingidentity.com/), [OneLogin](https://www.onelogin.com/), [Google Workspace](https://workspace.google.com/), [Shibboleth](https://www.shibboleth.net/) | Workforce *and* customers: same IdPs plus [Auth0](https://auth0.com/), [Amazon Cognito](https://aws.amazon.com/cognito/), [Keycloak](https://www.keycloak.org/) |
+| Binding | Browser redirect / POST | Browser redirect + token endpoint |
+| You still need | Cert rollover, clock skew, ACS URL allowlists | `iss` / `aud` checks, JWKS, PKCE |
+
+**IdP vs SP vs broker:** the **IdP** is where the human logs in ([Okta](https://www.okta.com/), [Entra ID](https://learn.microsoft.com/en-us/entra/fundamentals/whatis), [Keycloak](https://www.keycloak.org/)). The **SP** is your app. A **broker** ([Auth0](https://auth0.com/), [WorkOS](https://workos.com/), [Amazon Cognito](https://aws.amazon.com/cognito/) federated IdPs) sits in the middle when each customer brings *their* IdP — that is B2B SSO, not "we store every employee's password."
+
+**Logout** is part of the design. Local logout clears *your* session. **[OIDC RP-Initiated Logout](https://openid.net/specs/openid-connect-rpinitiated-1_0.html)** / SAML Single Logout asks the IdP to clear the others. If you skip it, the next redirect silently signs them back in — which is SSO working as specified, not a bug.
+
+**Working rule:** employees → company IdP via **SAML or OIDC** (whatever they already run). Customers → **OIDC**. B2B customers who demand their IdP → a **broker**, not a new password database. Never invent a second login form "just for this app" when SSO already exists.
+
+### Sessions, Cookies, and Tokens
+
+After authn succeeds you still need a **proof on the next request**. Two honest designs:
+
+1. **Opaque session id** in a cookie; the server looks up the session in a store ([Redis](https://redis.io/), [Amazon ElastiCache](https://aws.amazon.com/elasticache/), [Valkey](https://valkey.io/)). Networking already told you not to keep that store in one replica's RAM.
+2. **Signed token** (usually a [JWT](https://jwt.io/) / [RFC 7519](https://www.rfc-editor.org/rfc/rfc7519)) the server verifies without a lookup. Stateless until you need **revocation**, and then you have a store anyway.
+
+```mermaid
+flowchart TB
+  subgraph cookieSession [Opaque session]
+    b1[Browser]
+    c1["Cookie: session id"]
+    r1[(Redis)]
+    a1[API]
+    b1 --> c1 --> a1 --> r1
+  end
+  subgraph jwtPath [Signed JWT]
+    b2[Browser]
+    t2[Access token]
+    a2[API verifies signature]
+    b2 --> t2 --> a2
+  end
+```
+
+*Left: the cookie is a pointer. Revoke = delete the key in [Redis](https://redis.io/). Right: the token *is* the session. Revoke = denylist, short TTL, or introspect at the IdP.*
+
+**Cookies** ([MDN](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Cookies), [RFC 6265](https://www.rfc-editor.org/rfc/rfc6265)) for browsers:
+
+| Flag | Why |
+| --- | --- |
+| `Secure` | Only on HTTPS. Networking already terminated TLS. |
+| `HttpOnly` | Not readable from JavaScript. This is the XSS tax you refuse to pay. |
+| `SameSite=Lax` or `Strict` | Default CSRF defense. `None` needs `Secure` and a real cross-site reason. |
+| `Path` / `__Host-` prefix | Do not leak the cookie to every subdomain you do not mean to trust. |
+
+Store **session ids** in cookies. Do **not** store access tokens in `localStorage` — any [XSS](https://owasp.org/www-community/attacks/xss/) becomes a stolen bearer. [OWASP Session Management](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html) is the cheat sheet. [CSRF](https://developer.mozilla.org/en-US/docs/Glossary/CSRF) still matters for cookie-authenticated POST; SameSite plus an anti-CSRF token is the boring pair.
+
+**JWTs** are three base64 segments: header, claims, signature. Verify **`iss`**, **`aud`**, **`exp`**, and the signature against the IdP's JWKS. [RFC 8725](https://www.rfc-editor.org/rfc/rfc8725) is the JWT BCP: do not `alg: none`, do not accept a token minted for a different audience, do not stuff secrets in claims (they are readable). [jwt.io](https://jwt.io/) is a debugger, not a library.
+
+**Access vs refresh:** access tokens stay **short** (minutes) and go to APIs. Refresh tokens stay **long**, stay at the IdP (or in an `HttpOnly` cookie on *your* domain), and **rotate** on use. A stolen access token dies at `exp`. A stolen refresh token without rotation is a lasting session.
+
+**Working rule:** browsers → **`HttpOnly` + `Secure` + `SameSite` cookie** to an opaque session in [Redis](https://redis.io/) (or a BFF that holds the tokens — API Design already named Backend for Frontend). Service-to-service → short JWT or mTLS, not a cookie. If you cannot revoke a logged-out user within one access-token TTL, you do not have a logout.
+
+### Encryption in Transit and at Rest
+
+**In transit** means on the wire. **At rest** means on disk (and in backups, replicas, and object storage). They are different boxes. TLS does not encrypt the [Amazon S3](https://aws.amazon.com/s3/) object. A disk key does not stop a packet capture.
+
+Networking already taught **[TLS](https://www.rfc-editor.org/rfc/rfc8446)**, certificates, and **mTLS**. This heading is the **system** picture: where you terminate, whether you re-encrypt, and who holds the data keys.
+
+```mermaid
+flowchart LR
+  client[Client]
+  lb[TLS terminator]
+  app[Service]
+  disk[(Disk / object store)]
+  kms[KMS]
+  client -->|TLS| lb -->|TLS or mTLS| app
+  app --> disk
+  disk -.->|data key wrapped by| kms
+```
+
+*Two encryptions, two owners. The load balancer's cert is not the database's customer-managed key. [Let's Encrypt](https://letsencrypt.org/) / [AWS Certificate Manager](https://aws.amazon.com/certificate-manager/) / [cert-manager](https://cert-manager.io/) mint the wire certs. A KMS mints the data keys.*
+
+**In transit — what to draw:**
+
+- **Public hops:** TLS 1.2+ (1.3 preferred). [Let's Encrypt](https://letsencrypt.org/) for public names you control; [AWS Certificate Manager](https://aws.amazon.com/certificate-manager/), [Google Cloud Certificate Manager](https://cloud.google.com/certificate-manager/docs), [Azure Key Vault certificates](https://learn.microsoft.com/en-us/azure/key-vault/certificates/about-certificates) when the cert must live next to the load balancer; [Cloudflare](https://www.cloudflare.com/) when the edge is the terminator.
+- **Inside the mesh:** re-encrypt. Networking's TLS Termination and Re-encryption heading is the picture. [SPIFFE](https://spiffe.io/) / [SPIRE](https://spiffe.io/docs/latest/spire-about/) issues short-lived workload certs; [Istio](https://istio.io/) / [Linkerd](https://linkerd.io/) consume them. Static `server.key` in a container image is not mTLS, it is a leaked key.
+- **To the datastore:** the vendor TLS flag is not optional ([Amazon RDS](https://aws.amazon.com/rds/) in-transit, [Amazon S3](https://aws.amazon.com/s3/) HTTPS, [Redis](https://redis.io/) TLS). A "private subnet" is not encryption.
+
+**At rest — envelope encryption** is the pattern you actually ship:
+
+1. KMS holds a **key-encrypting key** (CMK / CMEK) that never leaves the HSM.
+2. Each object / volume / row gets a **data key**. You encrypt the bytes with the data key, then encrypt the data key with KMS, then store both.
+3. Rotate the CMK: re-wrap data keys, do not rewrite every object on day one.
+
+**[AWS KMS](https://aws.amazon.com/kms/)**, **[Google Cloud KMS](https://cloud.google.com/kms)**, **[Azure Key Vault](https://azure.microsoft.com/products/key-vault)** / **[Azure Key Vault Managed HSM](https://learn.microsoft.com/en-us/azure/key-vault/managed-hsm/overview)**, **[HashiCorp Vault Transit](https://developer.hashicorp.com/vault/docs/secrets/transit)** — pick the one in the same trust domain as the data. Bucket defaults ([Amazon S3 SSE-S3 / SSE-KMS](https://docs.aws.amazon.com/AmazonS3/latest/userguide/serv-side-encryption.html), [Google Cloud Storage encryption](https://cloud.google.com/storage/docs/encryption), [Azure Storage encryption](https://learn.microsoft.com/en-us/azure/storage/common/storage-service-encryption)) are the boring on-switch. Application-level encryption is for fields the DBA and the replica should not see (Payment Systems will name PAN / PCI).
+
+**Working rule:** TLS on **every** hop you do not physically own; KMS envelope on **every** store that would hurt if the disk walked out. Hashing a password ([Argon2](https://www.password-hashing.net/)) is not "encryption at rest" for the rest of the row.
+
+### Secrets, Keys, and Least Privilege
+
+A **secret** is a value that grants power: DB password, API token, private key, refresh token. A **key** is a secret used for crypto (signing, wrapping). **Least privilege** is the identity that holds them: grant **this** principal **this** action on **this** resource, nothing else, and **not forever**.
+
+The anti-pattern is a `.env` committed to git, baked into a VM image, or pasted into a CI variable that every fork can print.
+
+```mermaid
+flowchart TB
+  subgraph bad [Do not]
+    git[Git repo] --> env[".env with production password"]
+    env --> img[Container image]
+    img --> twelve[Twelve replicas]
+  end
+  subgraph good [Do]
+    role[Workload identity]
+    sm[Secrets manager]
+    role --> sm
+    sm --> one["Short-lived secret at runtime"]
+  end
+```
+
+*Left: one leak is every environment. Right: the process **is** an identity ([AWS IAM](https://aws.amazon.com/iam/) role, [Workload Identity Federation](https://cloud.google.com/iam/docs/workload-identity-federation), [Azure managed identity](https://learn.microsoft.com/en-us/entra/identity/managed-identities-azure-resources/overview)); the secret is fetched, used, and forgotten. Rotate = issue a new value, not rebuild the image.*
+
+**Where secrets live:**
+
+**[HashiCorp Vault](https://www.vaultproject.io/)** — dynamic credentials, encryption as a service, many backends. **[AWS Secrets Manager](https://aws.amazon.com/secrets-manager/)** / **[AWS Systems Manager Parameter Store](https://docs.aws.amazon.com/systems-manager/latest/userguide/systems-manager-parameter-store.html)** — AWS-native, IAM-gated. **[Google Secret Manager](https://cloud.google.com/security/products/secret-manager)**. **[Azure Key Vault](https://azure.microsoft.com/products/key-vault)**. **[Doppler](https://www.doppler.com/)** / **[Infisical](https://infisical.com/)** when you want a SaaS sync into local + CI. **[SOPS](https://github.com/getsops/sops)** for encrypted files in git (the file is not the secret; the KMS key is). **[External Secrets Operator](https://external-secrets.io/)** copies a cloud secret into a [Kubernetes Secret](https://kubernetes.io/docs/concepts/configuration/secret/) — still encrypt [etcd](https://etcd.io/), still RBAC the Secret.
+
+**How they get there:** CI should use **OIDC federation** into cloud IAM ([GitHub Actions OpenID Connect](https://docs.github.com/en/actions/security-for-github-actions/security-hardening-your-deployments/configuring-openid-connect-in-amazon-web-services), same idea on [GitLab](https://docs.gitlab.com/ci/cloud_services/)) instead of a long-lived access key in the pipeline. Runtimes should use the **instance / task / pod identity**. Humans should use SSO, not a shared `AdministratorAccess` key on a laptop.
+
+**Scan so the anti-pattern cannot merge:** **[gitleaks](https://gitleaks.io/)**, **[git-secrets](https://github.com/awslabs/git-secrets)**, **[TruffleHog](https://github.com/trufflesecurity/trufflehog)**, GitHub [secret scanning](https://docs.github.com/en/code-security/secret-scanning/about-secret-scanning). A scanner is not a secrets manager. It is how you find the password you already leaked.
+
+**Least privilege, in one sentence:** the web task role may `GetSecretValue` on **one** ARN and `PutItem` on **one** table. It may not `*:*` "because production." [AWS IAM](https://aws.amazon.com/iam/), [Google IAM](https://cloud.google.com/iam), [Azure RBAC](https://learn.microsoft.com/en-us/azure/role-based-access-control/overview) are the policy languages. Review them the way you review an API: deny by default, grant by resource.
+
+**Working rule:** **no long-lived keys in git, images, or chat.** Workload identity + a secrets manager + rotation. If a human still has a static access key, that is the incident waiting for Monitoring and Observability to page you.
+
+### DDoS, Abuse, and API Security
+
+**Availability is a security property.** A flood that takes the origin to 0% is an availability incident you already wrote SLOs for. Split the problem:
+
+1. **Volumetric DDoS** (L3/L4, huge SYN/UDP) — absorb **in front of** your origin.
+2. **Application abuse** (L7: credential stuffing, scraper, expensive POST) — identity + quota + WAF rules.
+3. **API misuse** (broken object authz, mass assignment, unbounded list) — the handler. [OWASP API Security Top 10](https://owasp.org/API-Security/) is the list.
+
+```mermaid
+flowchart TB
+  inet[Internet]
+  inet --> vol[Volumetric filter]
+  vol --> waf[WAF / bot]
+  waf --> rl[Rate limit]
+  rl --> auth[Authn / authz]
+  auth --> app[Handler]
+```
+
+*Each layer is allowed to fail closed for strangers and still pass signed-in users. The handler still checks `order.user_id`. An edge that is "secure" and an API that trusts `userId` in the JSON is how BOLA ships.*
+
+**Volumetric / edge:** **[AWS Shield](https://aws.amazon.com/shield/)** (Standard is on; Advanced is the SLA), **[Cloudflare](https://www.cloudflare.com/)** / **[Cloudflare Magic Transit](https://www.cloudflare.com/network-services/products/magic-transit/)**, **[Akamai](https://www.akamai.com/)**, **[Fastly](https://www.fastly.com/)**, **[Google Cloud Armor](https://cloud.google.com/armor)**, **[Azure DDoS Protection](https://azure.microsoft.com/products/ddos-protection)** + **[Azure Front Door](https://azure.microsoft.com/products/frontdoor)**. Caching already said a CDN absorbs a lot of GET flood. It does not absorb a POST flood to `/login`.
+
+**WAF / bots:** **[AWS WAF](https://aws.amazon.com/waf/)**, **[Cloudflare WAF](https://developers.cloudflare.com/waf/)**, **[ModSecurity](https://modsecurity.org/)** on [nginx](https://nginx.org/), vendor managed rulesets for the [OWASP](https://owasp.org/) core. **[Cloudflare Turnstile](https://developers.cloudflare.com/turnstile/)**, **[Google reCAPTCHA](https://www.google.com/recaptcha/)**, **[hCaptcha](https://www.hcaptcha.com/)** when you must tell a human from a script *before* the origin hashes a password. Put CAPTCHA on **login / signup / forgot-password**, not on every GET.
+
+**Quota:** API Design already owns rate limiting as a contract; Algorithms already owns token / leaky / sliding window. Here: **limit by identity first, IP second.** An NAT-ed campus shares one IP; a stolen token is one identity. Gateways that enforce this: [Amazon API Gateway](https://aws.amazon.com/api-gateway/), [Kong](https://konghq.com/), [Envoy](https://www.envoyproxy.io/), [Cloudflare API Shield](https://developers.cloudflare.com/api-shield/). Return `429` with a `Retry-After`. Do not 500.
+
+**API security that is not a WAF:**
+
+- **Object-level authz** on every `{id}` (BOLA). The gateway cannot see that `GET /invoices/999` belongs to someone else unless you tell it.
+- **Function-level authz** — authenticated ≠ admin. `403`, not a hidden UI.
+- **Signed webhooks** — Message Queues already used webhooks; verify the vendor signature ([Stripe](https://stripe.com/docs/webhooks/signatures) style HMAC, [Svix](https://www.svix.com/) if you send them). Do not trust a source IP list alone.
+- **SSRF** — the origin must not fetch attacker URLs into the VPC. [OWASP SSRF](https://owasp.org/www-community/attacks/Server_Side_Request_Forgery).
+- **Mass assignment / overpost** — the handler picks fields; the client does not set `role=admin`.
+
+**Working rule:** **edge absorbs volume, gateway enforces quota, handler enforces authz.** Buying [Cloudflare](https://www.cloudflare.com/) does not close `GET /users/{id}` without a check. Draw all three boxes.
+
+### Summary: Security and Authentication
+
+Security is a **path**, not a product: **attacker, asset, trust line, control.** **Authn** is a principal ([OIDC](https://openid.net/connect/) + PKCE, passkeys, workload identity); **authz** is `(principal, action, resource)` ([RBAC](https://en.wikipedia.org/wiki/Role-based_access_control) / [OPA](https://www.openpolicyagent.org/) / [Cedar](https://www.cedarpolicy.com/) / [SpiceDB](https://authzed.com/spicedb)) — `401` then `403`, never "they're logged in." **[OAuth 2.0](https://oauth.net/2/)** delegates access; **OIDC** signs the human in; authorization code + PKCE is the default and implicit is retired. **SSO** is one IdP, many apps — [SAML](https://docs.oasis-open.org/security/saml/Post2.0/sstc-saml-tech-overview-2.0.html) for the workforce that already has it, OIDC everywhere else, a broker when each customer brings an IdP. **Sessions** default to an opaque id in an `HttpOnly` `Secure` `SameSite` cookie plus [Redis](https://redis.io/); JWTs are short, audience-checked, and still need a revoke story. **Encrypt the wire** (TLS / mTLS, [Let's Encrypt](https://letsencrypt.org/), [ACM](https://aws.amazon.com/certificate-manager/)) and **the disk** (KMS envelope: [AWS KMS](https://aws.amazon.com/kms/), [Google Cloud KMS](https://cloud.google.com/kms), [Azure Key Vault](https://azure.microsoft.com/products/key-vault)). **Secrets** live in [Vault](https://www.vaultproject.io/) / [Secrets Manager](https://aws.amazon.com/secrets-manager/) behind a workload identity, not in git. **Abuse** is layered: [Shield](https://aws.amazon.com/shield/) / [Cloudflare](https://www.cloudflare.com/) / [Cloud Armor](https://cloud.google.com/armor), then WAF and identity-keyed limits, then the handler's object authz ([OWASP API Security](https://owasp.org/API-Security/)). Draw the trust lines in [Excalidraw](https://excalidraw.com/). Next is **Monitoring and Observability**.

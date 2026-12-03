@@ -8593,6 +8593,322 @@ flowchart LR
 * Place / evict: power of two choices; LRU family ([Caffeine](https://github.com/ben-manes/caffeine) TinyLFU) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
 * Merge: [CRDT](https://crdt.tech/) counters, OR-sets, LWW — not sketches <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
 * Draw the shape in [Excalidraw](https://excalidraw.com/). Next: Security and Authentication <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+## Security and Authentication <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+## Security and Authentication <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  client[Client]
+  edge[Edge / WAF]
+  idp[Identity provider]
+  gw[API gateway]
+  app[Service]
+  secrets[Secrets / KMS]
+  store[(Datastore)]
+  client --> edge --> gw --> app --> store
+  client -.-> idp
+  gw -.-> idp
+  app --> secrets
+```
+
+*Identity sits beside the request path. Draw trust lines in Excalidraw before a product logo.*
+
+---
+
+## Security and Authentication <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* Last chapter was shapes: rings, filters, sketches <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* This chapter is who may call, what they may touch, which bytes stay unreadable <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Draw trust boundaries in [Excalidraw](https://excalidraw.com/) first <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Name a product only when the choice matters <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Next: Monitoring and Observability <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### What Security Must Make Obvious <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### What Security Must Make Obvious <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  q{What must stay true?}
+  q -->|nobody else reads it| c[Confidentiality]
+  q -->|nobody else changes it unnoticed| i[Integrity]
+  q -->|callers can still use it| a[Availability]
+```
+
+*Name the asset, then pick the C, I, or A you are buying. TLS is not "this user may delete that order."*
+
+---
+
+### What Security Must Make Obvious <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* Asset, attacker, trust line, control, failure — write all five <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [OWASP Top Ten](https://owasp.org/www-project-top-ten/) and [STRIDE](https://learn.microsoft.com/en-us/azure/security/develop/threat-modeling-tool-threats) are review passes, not the sketch <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* An IdP can be a single point of failure — Large-Scale Systems still applies <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: those four words on the canvas before a product logo <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Authentication vs Authorization <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Authentication vs Authorization <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  req[Request]
+  req --> who{Who are you?}
+  who -->|no proof| u[401 Unauthorized]
+  who -->|identity known| may{May you do this?}
+  may -->|no| f[403 Forbidden]
+  may -->|yes| ok[Handler]
+```
+
+*Authn is the first gate. Authz is the second. "Logged in" is not a permission.*
+
+---
+
+### Authentication vs Authorization <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* Authn = principal. Authz = (principal, action, resource) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* RBAC for a handful of roles; ABAC with [OPA](https://www.openpolicyagent.org/) / [Cedar](https://www.cedarpolicy.com/); ReBAC with [SpiceDB](https://authzed.com/spicedb) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Prefer [passkeys](https://passkeys.dev/) / [OIDC](https://openid.net/connect/) over owning a password store <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: never "they're logged in" as authz <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### OAuth 2.0 and OpenID Connect <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### OAuth 2.0 and OpenID Connect <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+sequenceDiagram
+  participant User
+  participant App
+  participant IdP
+  participant API
+  User->>App: Sign in
+  App->>IdP: Auth code plus PKCE
+  IdP->>User: Login and consent
+  User->>IdP: Credentials
+  IdP->>App: Authorization code
+  App->>IdP: Code plus verifier
+  IdP->>App: Access token and ID token
+  App->>API: Bearer access token
+```
+
+*OAuth delegates access. OIDC proves who logged in. The app never sees the password.*
+
+---
+
+### OAuth 2.0 and OpenID Connect <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* Default: authorization code + [PKCE](https://www.rfc-editor.org/rfc/rfc7636). Implicit is retired <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Services: client credentials or a workload identity <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Buy an IdP: [Auth0](https://auth0.com/), [Cognito](https://aws.amazon.com/cognito/), [Keycloak](https://www.keycloak.org/), [Okta](https://www.okta.com/) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Access token for the API. ID token for the app. Refresh token is a secret <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: if the password hits your origin, you are collecting passwords <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Single Sign-On and SAML <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Single Sign-On and SAML <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+sequenceDiagram
+  participant User
+  participant App
+  participant IdP
+  User->>App: Open app
+  App->>User: Redirect to IdP
+  User->>IdP: Already logged in at work
+  IdP->>App: Signed assertion or OIDC code
+  App->>User: Session in this app
+```
+
+*One IdP, many apps. The app verifies a signature. It never sees the corporate password.*
+
+---
+
+### Single Sign-On and SAML <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* [SAML](https://docs.oasis-open.org/security/saml/Post2.0/sstc-saml-tech-overview-2.0.html) for the workforce that already has XML <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [OIDC](https://openid.net/connect/) for new apps and customers <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* B2B: a broker ([Auth0](https://auth0.com/), [WorkOS](https://workos.com/), [Cognito](https://aws.amazon.com/cognito/)) when each customer brings an IdP <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Logout is a design: local session vs IdP [RP-Initiated Logout](https://openid.net/specs/openid-connect-rpinitiated-1_0.html) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: do not invent a second password store when SSO exists <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Sessions, Cookies, and Tokens <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Sessions, Cookies, and Tokens <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  subgraph cookieSession [Opaque session]
+    b1[Browser]
+    c1[Cookie session id]
+    r1[(Redis)]
+    a1[API]
+    b1 --> c1 --> a1 --> r1
+  end
+  subgraph jwtPath [Signed JWT]
+    b2[Browser]
+    t2[Access token]
+    a2[API verifies signature]
+    b2 --> t2 --> a2
+  end
+```
+
+*Cookie is a pointer: revoke = delete in Redis. JWT is the session: revoke needs a TTL or a denylist.*
+
+---
+
+### Sessions, Cookies, and Tokens <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* Browsers: `HttpOnly` + `Secure` + `SameSite` cookie to [Redis](https://redis.io/) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Do not put access tokens in `localStorage` — [XSS](https://owasp.org/www-community/attacks/xss/) steals them <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* JWTs: check `iss`, `aud`, `exp`, signature. Short TTL. [RFC 8725](https://www.rfc-editor.org/rfc/rfc8725) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Access minutes; refresh rotates; logout must beat one access TTL <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: if you cannot revoke, you do not have a logout <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Encryption in Transit and at Rest <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Encryption in Transit and at Rest <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  client[Client]
+  lb[TLS terminator]
+  app[Service]
+  disk[(Disk / object store)]
+  kms[KMS]
+  client -->|TLS| lb -->|TLS or mTLS| app
+  app --> disk
+  disk -.->|data key wrapped by| kms
+```
+
+*Two encryptions, two owners. The load balancer cert is not the database key.*
+
+---
+
+### Encryption in Transit and at Rest <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* Wire: TLS everywhere; re-encrypt inside the mesh; [SPIFFE](https://spiffe.io/) / [cert-manager](https://cert-manager.io/) / [Let's Encrypt](https://letsencrypt.org/) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Disk: envelope encryption — KMS wraps a data key ([AWS KMS](https://aws.amazon.com/kms/), [Cloud KMS](https://cloud.google.com/kms), [Key Vault](https://azure.microsoft.com/products/key-vault)) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* A private subnet is not encryption. Password hashing is not encryption at rest for the row <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: TLS on hops you do not own; KMS on stores that would hurt if the disk walked out <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Secrets, Keys, and Least Privilege <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Secrets, Keys, and Least Privilege <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  subgraph bad [Do not]
+    git[Git repo] --> envFile[".env with production password"]
+    envFile --> img[Container image]
+    img --> twelve[Twelve replicas]
+  end
+  subgraph good [Do]
+    role[Workload identity]
+    sm[Secrets manager]
+    role --> sm
+    sm --> one[Short-lived secret at runtime]
+  end
+```
+
+*Left: one leak is every environment. Right: the process is an identity; the secret is fetched and forgotten.*
+
+---
+
+### Secrets, Keys, and Least Privilege <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* Live in [Vault](https://www.vaultproject.io/), [Secrets Manager](https://aws.amazon.com/secrets-manager/), [Secret Manager](https://cloud.google.com/security/products/secret-manager), [Key Vault](https://azure.microsoft.com/products/key-vault) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* CI uses OIDC into IAM — not a long-lived access key in the pipeline <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Scan with [gitleaks](https://gitleaks.io/) / [TruffleHog](https://github.com/trufflesecurity/trufflehog); scanners are not managers <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Least privilege: one role, one secret ARN, one table — not `*:*` <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: no long-lived keys in git, images, or chat <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### DDoS, Abuse, and API Security <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### DDoS, Abuse, and API Security <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  inet[Internet]
+  inet --> vol[Volumetric filter]
+  vol --> waf[WAF / bot]
+  waf --> rl[Rate limit]
+  rl --> auth[Authn / authz]
+  auth --> app[Handler]
+```
+
+*Edge absorbs volume. Gateway enforces quota. Handler still checks order.user_id.*
+
+---
+
+### DDoS, Abuse, and API Security <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* Volume: [Shield](https://aws.amazon.com/shield/), [Cloudflare](https://www.cloudflare.com/), [Cloud Armor](https://cloud.google.com/armor), [Azure DDoS](https://azure.microsoft.com/products/ddos-protection) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Abuse: WAF + CAPTCHA on login; rate limit by **identity**, then IP <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* API: object-level authz ([OWASP API Security](https://owasp.org/API-Security/)); signed webhooks <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* A CDN does not absorb a POST flood to `/login` <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: buying [Cloudflare](https://www.cloudflare.com/) does not close `GET /users/{id}` <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Summary: Security and Authentication <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Summary: Security and Authentication <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* Path, not a product: attacker, asset, trust line, control <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Authn is a principal; authz is a decision — `401` then `403` <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [OAuth](https://oauth.net/2/) + PKCE; [OIDC](https://openid.net/connect/) signs the human in; implicit is retired <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* SSO: [SAML](https://docs.oasis-open.org/security/saml/Post2.0/sstc-saml-tech-overview-2.0.html) if they have it, OIDC everywhere else <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Sessions: `HttpOnly` cookie + [Redis](https://redis.io/); JWTs stay short and audience-checked <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Summary: Security and Authentication <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* Wire: TLS / mTLS. Disk: KMS envelope <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Secrets in [Vault](https://www.vaultproject.io/) / [Secrets Manager](https://aws.amazon.com/secrets-manager/) behind a workload identity, not git <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Abuse: edge, then WAF and quota, then handler authz <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Draw the trust lines in [Excalidraw](https://excalidraw.com/) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Next: Monitoring and Observability <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
         </textarea>
 
       </section>
