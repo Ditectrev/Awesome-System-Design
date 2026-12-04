@@ -475,6 +475,14 @@ We are so thankful for every contribution, which makes sure we can deliver top-n
   - [Synthetic Monitoring and Probes](#synthetic-monitoring-and-probes)
   - [Exemplars, Trace-to-Logs, and Trace-to-Metrics](#exemplars-trace-to-logs-and-trace-to-metrics)
   - [On-Call Runbooks You Can Sketch](#on-call-runbooks-you-can-sketch)
+  - [Burn-Rate Alerts and Multi-Window SLOs](#burn-rate-alerts-and-multi-window-slos)
+  - [Histograms vs Summaries for Latency](#histograms-vs-summaries-for-latency)
+  - [Recording Rules, Downsampling, and Long-Term Storage](#recording-rules-downsampling-and-long-term-storage)
+  - [Tail Sampling vs Head Sampling](#tail-sampling-vs-head-sampling)
+  - [Real User Monitoring vs Synthetics](#real-user-monitoring-vs-synthetics)
+  - [eBPF, Sidecars, and Auto-Instrumentation](#ebpf-sidecars-and-auto-instrumentation)
+  - [Service Maps and Critical Path](#service-maps-and-critical-path)
+  - [Incident Timelines and Blameless Postmortems](#incident-timelines-and-blameless-postmortems)
   - [Summary: Monitoring and Observability](#summary-monitoring-and-observability)
 - [Payment Systems](#payment-systems)
   - [What Makes Payments Different](#what-makes-payments-different)
@@ -8688,6 +8696,21 @@ flowchart TB
 
 *Same request, three joins. If they do not share a request id / trace id, you have three products, not observability.*
 
+**Walkthrough — the missing join.** Logs say `order 9 500`. Metrics say `http_requests_total{code="500"}` went up. Traces show nothing because the handler never put `traceparent` on the log line. You now grep two UIs. The fix is one id: copy the [W3C Trace Context](https://www.w3.org/TR/trace-context/) `trace_id` onto the log and the metric exemplar (later headings).
+
+```mermaid
+sequenceDiagram
+  participant App
+  participant Logs
+  participant Metrics
+  participant Traces
+  App->>Logs: order 9 500, no trace_id
+  App->>Metrics: plus one 500
+  Note over Traces: empty for this request
+```
+
+*Three signals without a join key is three hobbies. Draw the id on the [Excalidraw](https://excalidraw.com/) canvas before you pick [Loki](https://grafana.com/oss/loki/) or [Tempo](https://grafana.com/oss/tempo/).*
+
 **Where they live** (pick a stack, do not pick four):
 
 - **Metrics:** [Prometheus](https://prometheus.io/) + [Grafana](https://grafana.com/) is the default sketch. Long-term: [Thanos](https://thanos.io/), [Grafana Mimir](https://grafana.com/oss/mimir/), [VictoriaMetrics](https://victoriametrics.com/), [Amazon Managed Service for Prometheus](https://aws.amazon.com/prometheus/). Cloud-native: [Amazon CloudWatch](https://aws.amazon.com/cloudwatch/), [Google Cloud Monitoring](https://cloud.google.com/monitoring), [Azure Monitor](https://azure.microsoft.com/products/monitor). SaaS: [Datadog](https://www.datadoghq.com/), [New Relic](https://newrelic.com/), [Honeycomb](https://www.honeycomb.io/). Time-series cousins: [InfluxDB](https://www.influxdata.com/), [TimescaleDB](https://www.timescale.com/). StatsD-era: [StatsD](https://github.com/statsd/statsd), [Micrometer](https://micrometer.io/).
@@ -8722,6 +8745,19 @@ flowchart TB
 
 **What they are not:** host CPU as the only chart. A green CPU and a full connection pool is a false calm. Golden signals are **symptoms the user feels**. Causes (GC, a hot shard, a slow disk) wait for traces, profiles, and the USE method (later heading).
 
+**Walkthrough — SLO to signals.** Large-Scale named the SLO. Here you name **which signal is the SLI**:
+
+```mermaid
+flowchart LR
+  slo["SLO: p99 less than 200ms, 99.9 percent OK"]
+  slo --> lat[Latency histogram]
+  slo --> err[Error ratio]
+  slo --> traf[Traffic: is this a flood?]
+  slo --> sat[Saturation: which pool filled?]
+```
+
+*The SLO is two numbers. The board is four. Traffic and saturation tell you **why** the first two moved. [Prometheus](https://prometheus.io/) histograms (next extras heading) are how you store the latency SLI without averaging it into a lie.*
+
 **Working rule:** every user-facing box on the sketch gets **latency, traffic, errors, saturation** — named, with units. If you cannot point at the four, you do not have a dashboard. You have a collage.
 
 ### Alerting Without Pager Fatigue
@@ -8743,6 +8779,16 @@ flowchart TB
 
 **Fatigue controls:** inhibit (don't page disk when the node is dead), dedup, delay until it lasts, severity (`page` vs `ticket`), and **runbooks** (later heading) linked in the alert body. Do not page on "a log line matched `ERROR`." Do not page on expected `401`s from scanners.
 
+**Walkthrough — two windows, one budget.** A 5-minute blip should not wake anyone. A slow leak that spends the month's error budget by Thursday should. The [SRE workbook](https://sre.google/workbook/alerting-on-slos/) picture is two windows on the **same** SLI (burn-rate extras heading draws the arithmetic):
+
+```mermaid
+flowchart TB
+  fast["1h window at 14x burn"] --> now[Page now]
+  slow["6h or 3d window at 1x to 2x"] --> soon[Page next working hour]
+```
+
+*Fast burn: the user is hurting now. Slow burn: the budget will not survive the month. One SLI, two alerts, not forty CPU pages.*
+
 **Working rule:** **page on SLO symptoms.** Cause alerts are tickets unless they are the SLO. If the team mutes the channel, you already lost — delete or retune, do not add a louder bell.
 
 ### Dashboards You Can Sketch
@@ -8763,6 +8809,18 @@ flowchart TB
 
 **What not to put here:** 40 CPU graphs, one per replica, on the service board. That is a drill-down. The overview board answers "is the user hurting, and where do I look next?"
 
+**Walkthrough — the click path.** A dashboard that cannot open a trace is a poster. From row 1 (p99 spike) you want: exemplar → trace → logs → the dependency board. [Grafana](https://grafana.com/docs/grafana/latest/fundamentals/exemplars/) / [Datadog](https://docs.datadoghq.com/tracing/other_telemetry/connect_logs_and_traces/) / [CloudWatch Application Signals](https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch-Application-Signals-Trace-timeline.html) only do this if you stored the join key.
+
+```mermaid
+flowchart LR
+  p99[p99 spike] --> ex[Exemplar]
+  ex --> tr[Trace]
+  tr --> lg[Logs]
+  tr --> dep[Dependency board]
+```
+
+*Four clicks, one id. If any hop is a new grep, the dashboard is not done.*
+
 **Working rule:** **symptom, hop, bottleneck** — three rows you can draw from memory. If a new hire cannot explain the board, it is decoration.
 
 ### Profiling and Continuous Profiling
@@ -8779,6 +8837,14 @@ flowchart TB
 *Hop, then frames. A profile without a trace is a whole-process guess. A trace without a profile stops at the span name.*
 
 **Walkthrough.** **On demand:** [pprof](https://github.com/google/pprof) ([Go](https://pkg.go.dev/net/http/pprof), many runtimes), language profilers, a one-off `perf`. **Continuous profiling** keeps a low-overhead sample so you can ask "what changed after the deploy?" without reproducing: [Grafana Pyroscope](https://grafana.com/oss/pyroscope/), [Parca](https://www.parca.dev/), [Datadog Continuous Profiler](https://www.datadoghq.com/product/code-profiling/), [Polar Signals](https://www.polarsignals.com/), [Elastic Universal Profiling](https://www.elastic.co/observability/universal-profiling) ([eBPF](https://ebpf.io/)). [OpenTelemetry profiling](https://opentelemetry.io/docs/specs/otel/profiles/) is the emerging signal next to traces. Profiles are **not** traces: they aggregate stacks, they do not reconstruct one request unless you correlated them (exemplars / span events).
+
+```mermaid
+flowchart LR
+  demand[On demand pprof] --> repro[Need the incident still running]
+  cont[Continuous profile] --> diff[Diff stacks across the deploy]
+```
+
+*On demand is a flashlight you turn on during the fire. Continuous is a camera that was already rolling. You still named the hop first — a whole-fleet flame graph without a span is a tour, not a fix.*
 
 **Working rule:** **trace to the span, profile the span's process.** Continuous profiling is how you catch the deploy that made allocations worse without a crash. Do not start with a profiler when you have not named the hop.
 
@@ -8874,6 +8940,8 @@ flowchart LR
 
 **Walkthrough.** **SDK** in the process ([OTel Java](https://opentelemetry.io/docs/languages/java/), [Go](https://opentelemetry.io/docs/languages/go/), [Python](https://opentelemetry.io/docs/languages/python/), auto-instrumentation where it is real). **[Collector](https://opentelemetry.io/docs/collector/)** (DaemonSet / sidecar / gateway) receives OTLP, tails logs, scrapes [Prometheus](https://prometheus.io/), and exporters fan out. **Vendor agents** ([Datadog Agent](https://docs.datadoghq.com/agent/), [New Relic](https://docs.newrelic.com/docs/new-relic-solutions/new-relic-one/install-configure/install-new-relic/), [Elastic Agent](https://www.elastic.co/elastic-agent)) still exist — many now **speak OTLP**. [AWS Distro for OpenTelemetry](https://aws-otel.github.io/), [Google Ops Agent](https://cloud.google.com/stackdriver/docs/solutions/agents/ops-agent), [Azure Monitor OpenTelemetry](https://learn.microsoft.com/en-us/azure/azure-monitor/app/opentelemetry-enable) are the cloud cousins. Do not mix a vendor SDK **and** an OTel SDK in the same process "to be sure" — double spans, double bills.
 
+**Walkthrough — one protocol.** The process speaks **OTLP** ([OpenTelemetry Protocol](https://opentelemetry.io/docs/specs/otlp/)). The Collector may still scrape [Prometheus](https://prometheus.io/) or tail a file, but the **app** should not. Auto-instrumentation and eBPF (later heading) are how you get spans without a hand-written SDK in every handler. A sidecar Collector next to the pod is the same picture as Architectural Patterns' sidecar — telemetry, not authz.
+
 **Working rule:** **OTLP out of the process.** Collector or vendor agent is a deploy choice. The SDK should not hardcode [Datadog](https://www.datadoghq.com/) or [Jaeger](https://www.jaegertracing.io/). If you cannot switch the exporter, you bought a lock-in, not a pipeline.
 
 ### Synthetic Monitoring and Probes
@@ -8927,8 +8995,156 @@ flowchart TB
 
 **Walkthrough.** Each **page-severity** alert links a runbook: the dashboard, the `trace_id` search, the feature flag / rollback, the dependency's status page. Tools: [PagerDuty](https://www.pagerduty.com/) / [Opsgenie](https://www.atlassian.com/software/opsgenie) / [Grafana IRM](https://grafana.com/products/cloud/irm/) attach the link; a `runbooks/` folder in git is the text. **Mitigate first** (rollback, shed load, fail over — Large-Scale already named these) then debug. **Incident notes** are not a case study in this book; they are how the next on-call inherits the graph. If the runbook says "check CPU" and the alert was an SLO burn, rewrite the runbook.
 
-**Working rule:** **every page has a link to a three-step runbook.** No link is pager fatigue you scheduled yourself. Next chapter is Payment Systems.
+**Working rule:** **every page has a link to a three-step runbook.** No link is pager fatigue you scheduled yourself. Next extras are the arithmetic, the histogram, and the incident timeline — then Payment Systems.
+
+### Burn-Rate Alerts and Multi-Window SLOs
+
+**You use this when** Alerting Without Pager Fatigue named "page the SLO" and you still need the **arithmetic**. Error budget is remaining allowed bad. **Burn rate** is how fast you spend it.
+
+```mermaid
+flowchart LR
+  budget["30d error budget"]
+  fast["1h at 14x"] --> page[Page now]
+  slow["6h at 2x or 3d at 1x"] --> ticket[Page soon]
+  budget --> fast
+  budget --> slow
+```
+
+*Two windows on one SLI. 14× for an hour spends a large slice of a 30-day budget now. 1× for three days is a leak. Both are pages. CPU is not.*
+
+**Walkthrough.** The [SRE workbook](https://sre.google/workbook/alerting-on-slos/) pair: a **short** window at high burn (page immediately) plus a **long** window at low burn (page before the month is gone). [Prometheus](https://prometheus.io/) records `slo:burn_rate_1h` / `slo:burn_rate_6h` as recording rules (next heading); [Alertmanager](https://prometheus.io/docs/alerting/latest/alertmanager/) / [Grafana Alerting](https://grafana.com/docs/grafana/latest/alerting/) / [Datadog SLO monitors](https://docs.datadoghq.com/monitors/types/slo/) / [Google Cloud SLO alerting](https://cloud.google.com/stackdriver/docs/solutions/slo-monitoring/alerting-on-budget-burn-rate) fire on those. Do not invent a third window for every replica. Do not page on a 5-minute 14× blip that self-healed — keep a `for:` / pending period.
+
+**Working rule:** **two windows, one SLI, one budget.** If the page is not a burn rate, it is a ticket unless the user is already down.
+
+### Histograms vs Summaries for Latency
+
+**You use this when** golden signals said "chart p99" and the time series is an **average** or a **summary you cannot re-aggregate**. Latency is a **distribution**. The type you store is the design.
+
+```mermaid
+flowchart TB
+  h[Histogram: buckets plus count plus sum]
+  s[Summary: precomputed quantile on this replica]
+  h --> merge[Merge across replicas]
+  s --> lie[p99 of p99s is not p99]
+```
+
+*Histograms merge. Summaries do not. A fleet of summaries is how you publish a fake percentile.*
+
+**Walkthrough.** **[Prometheus histograms](https://prometheus.io/docs/practices/histograms/)** (and [OpenTelemetry explicit/exponential histograms](https://opentelemetry.io/docs/specs/otel/metrics/data-model/#histogram)): buckets you chose, `_count`, `_sum`. You compute p99 **at query time** (or with a recording rule). Merge across replicas by adding buckets. **Summaries** compute the quantile **in process** — cheap locally, **wrong** when you sum two pods. [HDR Histogram](https://hdrhistogram.org/) / Algorithms t-digest are the in-process cousins when you need accurate tails before scrape. [Datadog distributions](https://docs.datadoghq.com/metrics/distributions/) / [CloudWatch percentiles](https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/cloudwatch-metrics-insights-querylanguage.html) are vendor histograms. **Bucket choice:** too coarse and p99 jumps a fence; too fine and cardinality explodes (High-Cardinality heading).
+
+**Working rule:** **histogram (or a vendor distribution) for latency you will merge.** A summary quantile is a local guess. An average of latencies is not an SLI.
+
+### Recording Rules, Downsampling, and Long-Term Storage
+
+**You use this when** dashboards scrape raw `http_requests_total` for a year and the query times out. Ingestion, Aggregation, and Cardinality in Design a Metrics System is the interview problem. This heading is the **keep** picture.
+
+```mermaid
+flowchart LR
+  raw[Raw scrape 15s]
+  rec[Recording rule: 1m rate by service]
+  down[Downsample: 5m then 1h]
+  raw --> rec --> cheap[Alert and board]
+  raw --> down --> long[Years of cheap history]
+```
+
+*Alerts and live boards run on pre-aggregated series. History is a coarser step. Do not make the pager wait on a year of raw samples.*
+
+**Walkthrough.** **[Prometheus recording rules](https://prometheus.io/docs/prometheus/latest/configuration/recording_rules/)** (or [Grafana Mimir](https://grafana.com/oss/mimir/) / [Thanos](https://thanos.io/) / [VictoriaMetrics](https://victoriametrics.com/) equivalents) write `job:http_request_rate:5m` so every board does not re-sum. **Downsample** for long-term: [Thanos compact](https://thanos.io/tip/components/compact.md/), [Mimir compactor](https://grafana.com/docs/mimir/latest/manage/run-production-environment/compactor/), [Amazon CloudWatch metric streams](https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch-Metric-Streams.html) to cheap storage. **Retention:** 15s for days, 5m for months, 1h for years — unless compliance says otherwise. Recording rules are **not** a place to hide `user_id` labels (High-Cardinality heading still applies).
+
+**Working rule:** **record what you page on. Downsample what you keep.** Raw forever is a bill, not a design.
+
+### Tail Sampling vs Head Sampling
+
+**You use this when** Distributed Tracing named sampling and you still pick **when** to decide. **Head** decides at the first span. **Tail** decides after the tree is done.
+
+```mermaid
+flowchart TB
+  head[Head: 1 percent at the root]
+  tail[Tail: keep if error or slow]
+  head --> miss[Rare 500 may be dropped]
+  tail --> keep[The 500 is in the sample]
+```
+
+*Head is cheap and blind. Tail is smarter and needs a collector that saw the whole tree.*
+
+**Walkthrough.** **Head-based:** the root rolls a die ([OpenTelemetry parent-based](https://opentelemetry.io/docs/concepts/sampling/), [Jaeger](https://www.jaegertracing.io/) probabilistic). Children follow. A 500 that was not in the 1% is gone. **Tail-based:** the Collector buffers, then keeps errors, slowness, and a tiny random baseline — [OTel tail sampling processor](https://github.com/open-telemetry/opentelemetry-collector-contrib/tree/main/processor/tailsamplingprocessor), [Grafana Tempo](https://grafana.com/docs/tempo/latest/configuration/hosted-storage/sampling/), [Honeycomb](https://www.honeycomb.io/), [Datadog Intelligent Retention](https://docs.datadoghq.com/tracing/trace_pipeline/ingestion_controls/). **100%** is for tiny fleets or event platforms built for it. Queues still need `traceparent` on the message either way (tracing heading).
+
+**Working rule:** **head if you only need a weather sample. Tail if the rare 500 is the point.** A 1% head sample of a 0.1% error rate is how you debug with empty traces.
+
+### Real User Monitoring vs Synthetics
+
+**You use this when** Synthetic Monitoring and Probes covered the fake user and you still need the **real** browser. **RUM** is what customers actually did. Synthetics are what you **send**.
+
+```mermaid
+flowchart LR
+  rum[RUM: real sessions] --> truth[What users hit]
+  syn[Synthetics: scripted journey] --> silence[Still fires at 3am]
+```
+
+*RUM without synthetics is silent when traffic is zero. Synthetics without RUM miss the browser, the ad blocker, and the region you do not probe.*
+
+**Walkthrough.** **RUM:** [Datadog RUM](https://www.datadoghq.com/product/real-user-monitoring/), [Grafana Faro](https://grafana.com/oss/faro/), [New Relic Browser](https://newrelic.com/platform/browser-monitoring), [Sentry](https://sentry.io/), [Google Analytics](https://analytics.google.com/) is **not** an SLO (it is product analytics). Capture Core Web Vitals, JS errors, the real p99 of the page — with consent and **no PII in custom attributes**. **Synthetics** (already a heading): [k6](https://k6.io/), [CloudWatch Synthetics](https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/CloudWatch_Synthetics_Canaries.html), [Checkly](https://www.checklyhq.com/), blackbox. Run both: synthetics for "are we up from this region," RUM for "is checkout slow on this phone."
+
+**Working rule:** **synthetics for silence, RUM for the real tail.** One without the other is a blind side.
+
+### eBPF, Sidecars, and Auto-Instrumentation
+
+**You use this when** OpenTelemetry vs Vendor Agents still implied a **hand-written span** in every handler. Three ways to get the signal without that:
+
+```mermaid
+flowchart TB
+  sdk[SDK in the process]
+  auto[Auto-instrumentation]
+  ebpf[eBPF outside the process]
+  sid[Sidecar Collector]
+  sdk --> otlp[OTLP]
+  auto --> otlp
+  ebpf --> otlp
+  otlp --> sid
+```
+
+*SDK is precise. Auto is the library hooks. eBPF is the kernel view. The sidecar is the Collector, not a fourth source of truth.*
+
+**Walkthrough.** **Auto-instrumentation:** [OTel Java agent](https://opentelemetry.io/docs/zero-code/java/), [Python](https://opentelemetry.io/docs/zero-code/python/), [OTel Operator](https://opentelemetry.io/docs/kubernetes/operator/) injects it. **eBPF:** [Grafana Beyla](https://grafana.com/oss/beyla-ebpf/), [Pixie](https://px.dev/), [Cilium Hubble](https://docs.cilium.io/en/stable/observability/hubble/), [Datadog system-probe](https://docs.datadoghq.com/opentelemetry/interoperability/otlp_ingest_in_the_agent/) — great for HTTP/gRPC you did not wrap, weak on **business** attributes (`order_id`). **Sidecar:** Collector as a sidecar or DaemonSet (Architectural Patterns already named sidecar). Do not run **SDK + auto + eBPF** on the same hop "to be sure" — double spans. Profiles (Pyroscope / Parca) often **are** eBPF; that does not replace traces.
+
+**Working rule:** **auto or eBPF to get the tree; SDK when you need `order_id` on the span.** One exporter. No triple-count.
+
+### Service Maps and Critical Path
+
+**You use this when** traces exist and the sketch is still a **list of services**. A **service map** is the graph of who calls whom. The **critical path** is the slowest chain in **this** trace.
+
+```mermaid
+flowchart LR
+  edge[Edge] --> api[API]
+  api --> auth[Auth]
+  api --> inv[Inventory]
+  api --> pay[Payment]
+  pay --> slow[Critical path]
+```
+
+*The map is topology. The critical path is this request's longest chain. A wide map with a short path is fine. A three-hop path that is all p99 is the incident.*
+
+**Walkthrough.** Maps: [Grafana Tempo service graph](https://grafana.com/docs/tempo/latest/metrics-generator/service_graphs/), [Jaeger](https://www.jaegertracing.io/) / [Zipkin](https://zipkin.io/) dependency, [Datadog Service Map](https://docs.datadoghq.com/tracing/services/services_map/), [AWS X-Ray service map](https://docs.aws.amazon.com/xray/latest/devguide/xray-console-graphs.html), [Honeycomb](https://www.honeycomb.io/). They are **derived from traces** (or eBPF flows), not a wiki drawing. **Critical path:** open the slow trace, walk parent → longest child → longest grandchild. That is the hop you profile. A map that shows 40 services and no RED on the edges is wallpaper (Dashboards heading).
+
+**Working rule:** **map for topology, critical path for the incident.** If you cannot point at the slow edge, you are still on the weather board.
+
+### Incident Timelines and Blameless Postmortems
+
+**You use this when** On-Call Runbooks got the user feeling better and the next morning is "what changed?" This is a **procedure**, not a story about a company.
+
+```mermaid
+flowchart TB
+  detect[Detect] --> mitigate[Mitigate]
+  mitigate --> timeline[Timeline: detect, impact, fix]
+  timeline --> learn[What the system will do differently]
+```
+
+*Detect, mitigate, write the timeline, change the system. Blame the missing alert or the missing join key, not the human who was on call.*
+
+**Walkthrough.** **During:** one timeline — detect time, impact start, mitigate, all-clear — in [PagerDuty](https://www.pagerduty.com/), [incident.io](https://incident.io/), [FireHydrant](https://firehydrant.com/), or a shared doc linked from the alert. **After:** a **blameless** note ([Google SRE postmortem culture](https://sre.google/sre-book/postmortem-culture/)): what the SLI did, which golden signal moved, which hop was the critical path, which runbook was missing, which alert should have been a burn rate. [Statuspage](https://www.atlassian.com/software/statuspage) / [Better Stack](https://betterstack.com/status) if customers need a public line. This book does not invent a company incident; it names the boxes you fill so the next on-call inherits the graph.
+
+**Working rule:** **timeline first, then one system change.** A postmortem with no change to alerts, tests, or the join key is a diary.
 
 ### Summary: Monitoring and Observability
 
-Observability is a **join**, not a wallpaper: **logs** (what), **metrics** (how much), **traces** (which hop), with one **trace id**. **Golden signals** ([SRE book](https://sre.google/sre-book/monitoring-distributed-systems/)) are latency, traffic, errors, saturation — symptoms the user feels. **Alert** on SLO burn ([multi-window](https://sre.google/workbook/alerting-on-slos/)), ticket the causes; [PagerDuty](https://www.pagerduty.com/) / [Opsgenie](https://www.atlassian.com/software/opsgenie) / [Alertmanager](https://prometheus.io/docs/alerting/latest/alertmanager/) route humans. **Dashboards** are three rows (symptom, hop, bottleneck) in [Grafana](https://grafana.com/) / [CloudWatch](https://aws.amazon.com/cloudwatch/) / [Datadog](https://www.datadoghq.com/). **Profiles** ([pprof](https://github.com/google/pprof), [Pyroscope](https://grafana.com/oss/pyroscope/), [Parca](https://www.parca.dev/)) name frames after traces name hops. Extras (short pictures): [RED](https://grafana.com/blog/2018/08/02/the-red-method-how-to-instrument-your-services/) vs [USE](https://www.brendangregg.com/usemethod.html), high-cardinality labels, [W3C tracecontext](https://www.w3.org/TR/trace-context/) + sampling, structured logs + retention, [OpenTelemetry](https://opentelemetry.io/) vs vendor agents, synthetics vs kube probes, exemplars, on-call runbooks. Draw the join key in [Excalidraw](https://excalidraw.com/). Next is **Payment Systems**.
+Observability is a **join**, not a wallpaper: **logs** (what), **metrics** (how much), **traces** (which hop), with one **trace id**. **Golden signals** ([SRE book](https://sre.google/sre-book/monitoring-distributed-systems/)) are latency, traffic, errors, saturation — symptoms the user feels. **Alert** on SLO burn ([multi-window](https://sre.google/workbook/alerting-on-slos/)), ticket the causes; [PagerDuty](https://www.pagerduty.com/) / [Opsgenie](https://www.atlassian.com/software/opsgenie) / [Alertmanager](https://prometheus.io/docs/alerting/latest/alertmanager/) route humans. **Dashboards** are three rows (symptom, hop, bottleneck) in [Grafana](https://grafana.com/) / [CloudWatch](https://aws.amazon.com/cloudwatch/) / [Datadog](https://www.datadoghq.com/). **Profiles** ([pprof](https://github.com/google/pprof), [Pyroscope](https://grafana.com/oss/pyroscope/), [Parca](https://www.parca.dev/)) name frames after traces name hops. Extras (short pictures): [RED](https://grafana.com/blog/2018/08/02/the-red-method-how-to-instrument-your-services/) vs [USE](https://www.brendangregg.com/usemethod.html), high-cardinality labels, [W3C tracecontext](https://www.w3.org/TR/trace-context/) + sampling, structured logs + retention, [OpenTelemetry](https://opentelemetry.io/) vs vendor agents, synthetics vs kube probes, exemplars, on-call runbooks. Deepen extras: burn-rate windows, histograms vs summaries, recording rules and downsample, tail vs head sampling, RUM vs synthetics, eBPF / auto-instrumentation, service maps and critical path, incident timelines. Draw the join key in [Excalidraw](https://excalidraw.com/). Next is **Payment Systems**.

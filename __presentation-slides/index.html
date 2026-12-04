@@ -9237,6 +9237,23 @@ flowchart TB
 
 ---
 
+### Logs, Metrics, and Traces <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+sequenceDiagram
+  participant App
+  participant Logs
+  participant Metrics
+  participant Traces
+  App->>Logs: order 9 500, no trace_id
+  App->>Metrics: plus one 500
+  Note over Traces: empty for this request
+```
+
+*Three signals without a join key is three hobbies. Copy `trace_id` onto the log.*
+
+---
+
 ### Golden Signals <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
 
 ---
@@ -9261,6 +9278,21 @@ flowchart TB
 * [SRE book](https://sre.google/sre-book/monitoring-distributed-systems/): latency, traffic, errors, saturation <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
 * Chart percentiles, not averages. Split success vs error latency <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
 * Working rule: every user-facing box gets the four, with units <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Golden Signals <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  slo["SLO: p99 less than 200ms, 99.9 percent OK"]
+  slo --> lat[Latency histogram]
+  slo --> err[Error ratio]
+  slo --> traf[Traffic: is this a flood?]
+  slo --> sat[Saturation: which pool filled?]
+```
+
+*The SLO is two numbers. The board is four. Traffic and saturation tell you why the first two moved.*
 
 ---
 
@@ -9291,6 +9323,18 @@ flowchart TB
 
 ---
 
+### Alerting Without Pager Fatigue <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  fast["1h window at 14x burn"] --> now[Page now]
+  slow["6h or 3d window at 1x to 2x"] --> soon[Page next working hour]
+```
+
+*Fast burn: the user is hurting now. Slow burn: the budget will not survive the month.*
+
+---
+
 ### Dashboards You Can Sketch <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
 
 ---
@@ -9317,6 +9361,20 @@ flowchart TB
 
 ---
 
+### Dashboards You Can Sketch <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  p99[p99 spike] --> ex[Exemplar]
+  ex --> tr[Trace]
+  tr --> lg[Logs]
+  tr --> dep[Dependency board]
+```
+
+*Four clicks, one id. If any hop is a new grep, the dashboard is not done.*
+
+---
+
 ### Profiling and Continuous Profiling <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
 
 ---
@@ -9339,6 +9397,18 @@ flowchart TB
 * On demand: [pprof](https://github.com/google/pprof). Continuous: [Pyroscope](https://grafana.com/oss/pyroscope/), [Parca](https://www.parca.dev/), [Datadog profiler](https://www.datadoghq.com/product/code-profiling/) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
 * [eBPF](https://ebpf.io/) profilers sample without reproducing the incident <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
 * Working rule: trace to the span, profile the span's process <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Profiling and Continuous Profiling <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  demand[On demand pprof] --> repro[Need the incident still running]
+  cont[Continuous profile] --> diff[Diff stacks across the deploy]
+```
+
+*On demand is a flashlight during the fire. Continuous is a camera that was already rolling.*
 
 ---
 
@@ -9549,7 +9619,219 @@ flowchart TB
 
 * You use this when the alert fires and the next step is "stare" <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
 * Link the dashboard, the `trace_id` search, and the rollback in [PagerDuty](https://www.pagerduty.com/) / [Opsgenie](https://www.atlassian.com/software/opsgenie) / [Grafana IRM](https://grafana.com/products/cloud/irm/) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
-* Working rule: every page has a three-step runbook. Next: Payment Systems <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: every page has a three-step runbook <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Burn-Rate Alerts and Multi-Window SLOs <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Burn-Rate Alerts and Multi-Window SLOs <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  budget["30d error budget"]
+  fast["1h at 14x"] --> page[Page now]
+  slow["6h at 2x or 3d at 1x"] --> ticket[Page soon]
+  budget --> fast
+  budget --> slow
+```
+
+*Two windows on one SLI. CPU is not an SLI.*
+
+---
+
+### Burn-Rate Alerts and Multi-Window SLOs <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when alerting named "page the SLO" and you still need the arithmetic <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [SRE workbook](https://sre.google/workbook/alerting-on-slos/): short window high burn, long window low burn <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: two windows, one SLI, one budget <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Histograms vs Summaries for Latency <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Histograms vs Summaries for Latency <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  h[Histogram: buckets plus count plus sum]
+  s[Summary: precomputed quantile on this replica]
+  h --> merge[Merge across replicas]
+  s --> lie[p99 of p99s is not p99]
+```
+
+*Histograms merge. Summaries do not. A fleet of summaries publishes a fake percentile.*
+
+---
+
+### Histograms vs Summaries for Latency <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when golden signals said chart p99 and the series is an average <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [Prometheus histograms](https://prometheus.io/docs/practices/histograms/) merge. Summaries do not <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: histogram (or a vendor distribution) for latency you will merge <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Recording Rules, Downsampling, and Long-Term Storage <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Recording Rules, Downsampling, and Long-Term Storage <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  raw[Raw scrape 15s]
+  rec[Recording rule: 1m rate by service]
+  down[Downsample: 5m then 1h]
+  raw --> rec --> cheap[Alert and board]
+  raw --> down --> long[Years of cheap history]
+```
+
+*Alerts run on pre-aggregated series. History is a coarser step.*
+
+---
+
+### Recording Rules, Downsampling, and Long-Term Storage <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when dashboards scrape a year of raw samples and the query times out <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [Prometheus recording rules](https://prometheus.io/docs/prometheus/latest/configuration/recording_rules/), [Thanos compact](https://thanos.io/tip/components/compact.md/), [Mimir](https://grafana.com/oss/mimir/) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: record what you page on. Downsample what you keep <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Tail Sampling vs Head Sampling <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Tail Sampling vs Head Sampling <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  head[Head: 1 percent at the root]
+  tail[Tail: keep if error or slow]
+  head --> miss[Rare 500 may be dropped]
+  tail --> keep[The 500 is in the sample]
+```
+
+*Head is cheap and blind. Tail is smarter and needs a collector that saw the whole tree.*
+
+---
+
+### Tail Sampling vs Head Sampling <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when tracing named sampling and you still pick when to decide <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Head: die at the root. Tail: [OTel tail sampling](https://github.com/open-telemetry/opentelemetry-collector-contrib/tree/main/processor/tailsamplingprocessor) / [Tempo](https://grafana.com/docs/tempo/latest/configuration/hosted-storage/sampling/) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: head for a weather sample. Tail if the rare 500 is the point <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Real User Monitoring vs Synthetics <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Real User Monitoring vs Synthetics <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  rum[RUM: real sessions] --> truth[What users hit]
+  syn[Synthetics: scripted journey] --> silence[Still fires at 3am]
+```
+
+*RUM without synthetics is silent when traffic is zero. Synthetics without RUM miss the real browser.*
+
+---
+
+### Real User Monitoring vs Synthetics <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when synthetics covered the fake user and you still need the real browser <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* RUM: [Datadog RUM](https://www.datadoghq.com/product/real-user-monitoring/), [Grafana Faro](https://grafana.com/oss/faro/), [Sentry](https://sentry.io/) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: synthetics for silence, RUM for the real tail <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### eBPF, Sidecars, and Auto-Instrumentation <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### eBPF, Sidecars, and Auto-Instrumentation <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  sdk[SDK in the process]
+  auto[Auto-instrumentation]
+  ebpf[eBPF outside the process]
+  sid[Sidecar Collector]
+  sdk --> otlp[OTLP]
+  auto --> otlp
+  ebpf --> otlp
+  otlp --> sid
+```
+
+*SDK is precise. Auto is library hooks. eBPF is the kernel view. One exporter.*
+
+---
+
+### eBPF, Sidecars, and Auto-Instrumentation <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when OTel still implied a hand-written span in every handler <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Auto: [OTel Operator](https://opentelemetry.io/docs/kubernetes/operator/). eBPF: [Beyla](https://grafana.com/oss/beyla-ebpf/), [Pixie](https://px.dev/), [Hubble](https://docs.cilium.io/en/stable/observability/hubble/) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: auto or eBPF for the tree; SDK when you need `order_id` on the span <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Service Maps and Critical Path <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Service Maps and Critical Path <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  edge[Edge] --> api[API]
+  api --> auth[Auth]
+  api --> inv[Inventory]
+  api --> pay[Payment]
+  pay --> slow[Critical path]
+```
+
+*The map is topology. The critical path is this request's longest chain.*
+
+---
+
+### Service Maps and Critical Path <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when traces exist and the sketch is still a list of services <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Maps from traces: [Tempo service graph](https://grafana.com/docs/tempo/latest/metrics-generator/service_graphs/), [Datadog Service Map](https://docs.datadoghq.com/tracing/services/services_map/), [X-Ray](https://docs.aws.amazon.com/xray/latest/devguide/xray-console-graphs.html) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: map for topology, critical path for the incident <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Incident Timelines and Blameless Postmortems <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Incident Timelines and Blameless Postmortems <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  detect[Detect] --> mitigate[Mitigate]
+  mitigate --> timeline[Timeline: detect, impact, fix]
+  timeline --> learn[What the system will do differently]
+```
+
+*Detect, mitigate, write the timeline, change the system. Blame the missing alert, not the human.*
+
+---
+
+### Incident Timelines and Blameless Postmortems <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when the runbook got the user feeling better and morning is "what changed?" <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Timeline in [PagerDuty](https://www.pagerduty.com/) / [incident.io](https://incident.io/) / [FireHydrant](https://firehydrant.com/). Culture: [SRE postmortem](https://sre.google/sre-book/postmortem-culture/) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: timeline first, then one system change. Next: Payment Systems <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
 
 ---
 
@@ -9570,6 +9852,7 @@ flowchart TB
 ### Summary: Monitoring and Observability <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
 
 * Extras: [RED](https://grafana.com/blog/2018/08/02/the-red-method-how-to-instrument-your-services/) vs [USE](https://www.brendangregg.com/usemethod.html), cardinality, [traceparent](https://www.w3.org/TR/trace-context/), structured logs, [OTel](https://opentelemetry.io/), synthetics, exemplars, runbooks <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Deepen: burn-rate windows, histograms vs summaries, recording rules, tail vs head, RUM, eBPF, service maps, timelines <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
 * Draw the join key in [Excalidraw](https://excalidraw.com/) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
 * Next: Payment Systems <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
         </textarea>
