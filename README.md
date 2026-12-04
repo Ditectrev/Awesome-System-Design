@@ -491,6 +491,14 @@ We are so thankful for every contribution, which makes sure we can deliver top-n
   - [PSPs, Webhooks, and Reconciliation](#psps-webhooks-and-reconciliation)
   - [Wallets, Holds, and Settlement](#wallets-holds-and-settlement)
   - [PCI, Fraud, and Risk Controls](#pci-fraud-and-risk-controls)
+  - [Authorization vs Capture vs Refund](#authorization-vs-capture-vs-refund)
+  - [Ledger Accounts vs Wallet Balances](#ledger-accounts-vs-wallet-balances)
+  - [Webhook Signatures and Retry Storms](#webhook-signatures-and-retry-storms)
+  - [Chargebacks, Disputes, and Representment](#chargebacks-disputes-and-representment)
+  - [3-D Secure and Strong Customer Authentication](#3-d-secure-and-strong-customer-authentication)
+  - [Multi-Currency, FX, and Rounding](#multi-currency-fx-and-rounding)
+  - [Split Payments and Marketplace Flows](#split-payments-and-marketplace-flows)
+  - [Dunning, Retries, and Soft Declines](#dunning-retries-and-soft-declines)
   - [Summary: Payment Systems](#summary-payment-systems)
 - [AI and ML Systems](#ai-and-ml-systems)
   - [Training vs Inference Architectures](#training-vs-inference-architectures)
@@ -9148,3 +9156,417 @@ flowchart TB
 ### Summary: Monitoring and Observability
 
 Observability is a **join**, not a wallpaper: **logs** (what), **metrics** (how much), **traces** (which hop), with one **trace id**. **Golden signals** ([SRE book](https://sre.google/sre-book/monitoring-distributed-systems/)) are latency, traffic, errors, saturation — symptoms the user feels. **Alert** on SLO burn ([multi-window](https://sre.google/workbook/alerting-on-slos/)), ticket the causes; [PagerDuty](https://www.pagerduty.com/) / [Opsgenie](https://www.atlassian.com/software/opsgenie) / [Alertmanager](https://prometheus.io/docs/alerting/latest/alertmanager/) route humans. **Dashboards** are three rows (symptom, hop, bottleneck) in [Grafana](https://grafana.com/) / [CloudWatch](https://aws.amazon.com/cloudwatch/) / [Datadog](https://www.datadoghq.com/). **Profiles** ([pprof](https://github.com/google/pprof), [Pyroscope](https://grafana.com/oss/pyroscope/), [Parca](https://www.parca.dev/)) name frames after traces name hops. Extras (short pictures): [RED](https://grafana.com/blog/2018/08/02/the-red-method-how-to-instrument-your-services/) vs [USE](https://www.brendangregg.com/usemethod.html), high-cardinality labels, [W3C tracecontext](https://www.w3.org/TR/trace-context/) + sampling, structured logs + retention, [OpenTelemetry](https://opentelemetry.io/) vs vendor agents, synthetics vs kube probes, exemplars, on-call runbooks. Deepen extras: burn-rate windows, histograms vs summaries, recording rules and downsample, tail vs head sampling, RUM vs synthetics, eBPF / auto-instrumentation, service maps and critical path, incident timelines. Draw the join key in [Excalidraw](https://excalidraw.com/). Next is **Payment Systems**.
+
+## Payment Systems
+
+Monitoring and Observability was the **join**: logs, metrics, traces, and the pager. This chapter is **money on that path**. We stay tools-heavy. There are no [CodeSandboxes](https://codesandbox.io/). You practice by drawing the **ledger** on an [Excalidraw](https://excalidraw.com/) canvas first — accounts, a journal, an idempotency key, a PSP hop — then naming a product ([Stripe](https://stripe.com/), [Adyen](https://www.adyen.com/), [Braintree](https://www.braintreepayments.com/), [TigerBeetle](https://tigerbeetle.com/)) only when the choice matters. The next chapter is AI and ML Systems — models are a later design; you still cannot train on a ledger you cannot reconcile.
+
+A payment system is not `POST /charge`. It is a **path**: a customer intent becomes an **authorization**, then a **capture**, then **settlement**, with a **journal** that still balances when the webhook arrives twice. Miss the path and retries double-charge, wallets drift from the bank, and PCI scope swallows the fleet. API Design already named idempotency keys and webhooks. Here those two are **money**. Distributed Systems already said exactly-once is an illusion; here you still need **exactly-once effect**.
+
+```mermaid
+flowchart LR
+  customer[Customer]
+  app[Your API]
+  ledger[(Ledger)]
+  psp[PSP]
+  rails[Card / ACH / wallet rails]
+  customer --> app --> ledger
+  app --> psp --> rails
+  psp -.->|webhook| app
+```
+
+*Your API is not the money. The ledger is the truth you own. The PSP is the hop to the rails. Draw that split in [Excalidraw](https://excalidraw.com/) before you pick [Stripe](https://stripe.com/) or [Adyen](https://www.adyen.com/).*
+
+### What Makes Payments Different
+
+Ordinary APIs can retry, cache, and eventually-consistent a like count. Money cannot. Payments are **irreversible enough**, **regulated**, and **slow on a different clock** than your request SLO.
+
+| Quality | Ordinary API | Payments |
+| --- | --- | --- |
+| Retry | Same POST may create two rows you can delete | Same POST may **charge twice** |
+| Truth | Cache + DB is fine if you can rebuild | The **journal** is the truth; a cached balance is a view |
+| Clock | Milliseconds | Auth now, **capture** later, **settle** in T+1 / T+2 |
+| Inverse | DELETE / compensate | **Refund** and **chargeback** are new movements, not undo |
+| Scope | Your VPC | **[PCI DSS](https://www.pcisecuritystandards.org/)** if you touch PAN |
+
+```mermaid
+flowchart TB
+  like[Like counter] --> merge[CRDT / eventually consistent]
+  pay[Charge] --> journal[Append two legs]
+  journal --> psp[PSP then rails]
+```
+
+*Likes merge. Money journals. A denormalized `balance` integer is a view of the journal, not the product. Databases already refused a denormalized ledger; this chapter is why.*
+
+**Walkthrough.** Name four clocks on the sketch: **request** (your p99), **authorization** (card hold, minutes to days), **capture** (you take the money), **settlement** (the rails move funds — [ACH](https://www.nacha.org/) / [SEPA](https://www.europeanpaymentscouncil.eu/what-we-do/sepa) / card networks). Mixing them is how you tell a customer "paid" while the bank says "pending." Rails you will name later: cards via a **PSP** ([Stripe](https://stripe.com/), [Adyen](https://www.adyen.com/), [Checkout.com](https://www.checkout.com/), [Braintree](https://www.braintreepayments.com/), [PayPal](https://www.paypal.com/), [Square](https://squareup.com/)), bank transfers ([Plaid](https://plaid.com/) to get the account, then ACH/SEPA), wallets ([Apple Pay](https://www.apple.com/apple-pay/), [Google Pay](https://pay.google.com/)). [Visa](https://usa.visa.com/) / [Mastercard](https://www.mastercard.com/) are **networks**, not your processor.
+
+**Walkthrough — what you own vs what you rent.** You own the **order**, the **ledger**, the **idempotency key**, and the **reconciliation**. You rent the **PAN vault** and the **rail**. A design that stores "we called Stripe" as the only truth cannot answer "did we keep the money?" when the webhook is late.
+
+```mermaid
+sequenceDiagram
+  participant C as Customer
+  participant API as Your API
+  participant L as Ledger
+  participant PSP
+  C->>API: pay
+  API->>L: journal pending
+  API->>PSP: charge
+  PSP-->>API: accepted
+  Note over C,PSP: settled is a later clock
+```
+
+*Accepted is not settled. Pending is a ledger state, not a UI spinner. Draw both clocks in [Excalidraw](https://excalidraw.com/).*
+
+**Working rule:** **journal first, PSP second, UI last.** If the sketch has one `UPDATE balances` and no journal, it is not a payment system. Next headings are the journal, the key, the PSP, the wallet, then PCI.
+
+### Money Movement and Double-Entry Ledgers
+
+**You use this when** the sketch still says `balance = balance + amount`. Money movement is **two legs** that sum to zero: debit one account, credit another. That is a **journal**. The running total is a **view**.
+
+```mermaid
+flowchart LR
+  cash[Cash / PSP receivable]
+  rev[Revenue]
+  j[Journal: two legs, one transfer]
+  j --> cash
+  j --> rev
+```
+
+*Every transfer posts two (or more) legs. If the legs do not sum to zero, you do not have a ledger; you have a spreadsheet that will drift.*
+
+**Walkthrough.** A **ledger** is append-only **postings** against **accounts**. Accounts have a type (asset, liability, income, expense) and a **currency**. A **transfer** is an atomic set of postings. You never rewrite a posted row — you post a **reversal**. Stores that fit: [PostgreSQL](https://www.postgresql.org/) with a unique transfer id and a transaction that inserts both legs (Databases already named this), [TigerBeetle](https://tigerbeetle.com/) if the volume is a dedicated ledger, [Formance](https://www.formance.com/) / [Ledger](https://github.com/formancehq/ledger) shaped APIs, [Amazon QLDB](https://aws.amazon.com/qldb/) only if you already live there. Do **not** use [Redis](https://redis.io/) `INCR` as the money. Event sourcing (Architectural Patterns) is cousin-shaped: the journal *is* the event log; a wallet table is a projection.
+
+**Walkthrough — the two writes.** Dual writes (Distributed Systems) are how you charge the PSP and forget the journal, or the reverse. **One transaction:** insert the transfer (pending), then call the PSP, then post **posted** / **failed**. If the PSP call cannot sit in the DB transaction, use a **transactional outbox** (Message Queues heading) so the journal row exists before the network hop. The PSP's id (`ch_…`, `pi_…`) is stored **on the transfer**, unique, so a replay cannot insert a second.
+
+```mermaid
+sequenceDiagram
+  participant API
+  participant DB as Ledger DB
+  participant Outbox
+  participant PSP
+  API->>DB: insert transfer pending
+  API->>Outbox: enqueue charge
+  Outbox->>PSP: charge
+  PSP-->>Outbox: ok
+  Outbox->>DB: post posted
+```
+
+*The outbox is the hop. A PSP call inside the user's request with no journal row is how a timeout becomes a ghost charge.*
+
+**Working rule:** **append two legs, never `UPDATE` a lone balance.** Unique `(transfer_id)` and unique `(psp_object_id)` on the journal. A cached wallet number is a read model (next extras heading).
+
+### Idempotency Keys and Exactly-Once Charging
+
+API Design already named the **[Idempotency-Key](https://docs.stripe.com/api/idempotent_requests)** contract. Here the store is **next to the ledger**, and the effect is **money**.
+
+```mermaid
+sequenceDiagram
+  participant C as Client
+  participant API
+  participant L as Ledger
+  participant PSP
+  C->>API: POST /charges + Idempotency-Key
+  API->>L: lookup key
+  alt hit
+    L-->>API: stored response
+    API-->>C: replay
+  else miss
+    API->>L: insert pending unique key
+    API->>PSP: charge with same key
+    PSP-->>API: ok
+    API->>L: post posted
+    API-->>C: 201
+  end
+```
+
+*The client owns the key. The ledger row is the lock. The PSP sees the same key so *their* retry is also one charge. Two keys for one button is two charges.*
+
+**Walkthrough.** **Client key:** UUID minted **before** the first POST, reused on retry, new UUID for a new logical pay. **Your store:** a unique row `(idempotency_key)` → request hash → response, TTL **longer than the retry window** (hours, not 30s). Same key + different body → `409`. [Redis](https://redis.io/) is acceptable **only** if losing the key cannot double-charge — for money, prefer the **ledger table** ([PostgreSQL](https://www.postgresql.org/) `INSERT … ON CONFLICT`, [Amazon DynamoDB](https://aws.amazon.com/dynamodb/) conditional put). **PSP key:** send the **same** idempotency key (or the transfer id) to [Stripe](https://docs.stripe.com/api/idempotent_requests) / [Adyen](https://docs.adyen.com/development-resources/api-idempotency/) / [Checkout.com](https://www.checkout.com/docs/developer-resources/api/idempotency) so their side collapses too.
+
+**Walkthrough — exactly-once effect.** Networks retry (API Design). The PSP webhook retries (next heading). Exactly-once **delivery** is still an illusion (Distributed Systems). **Exactly-once effect** is: unique constraint on `idempotency_key`, unique constraint on `psp_object_id`, and handlers that **lookup then insert**, never insert-then-hope. A timeout on the PSP call is **pending**, not success and not a second POST with a new key.
+
+```mermaid
+flowchart TB
+  k[Idempotency-Key]
+  t[transfer_id]
+  p[psp_object_id]
+  k --> one[One logical charge]
+  t --> one
+  p --> one
+```
+
+*Three unique indexes, one effect. Drop any one and a retry or a webhook will invent a second movement.*
+
+**Working rule:** **one key, one transfer, one PSP object.** Redis-only keys are for search exports. Money keys live in the ledger. Next is how the PSP talks back.
+
+### PSPs, Webhooks, and Reconciliation
+
+A **payment service provider (PSP)** is the hop from your API to the **rails** (card networks, [ACH](https://www.nacha.org/), [SEPA](https://www.europeanpaymentscouncil.eu/what-we-do/sepa)). You do not speak raw card-network messages on day one. You speak [Stripe](https://stripe.com/), [Adyen](https://www.adyen.com/), [Braintree](https://www.braintreepayments.com/), [Checkout.com](https://www.checkout.com/), [PayPal](https://www.paypal.com/), [Square](https://squareup.com/), or a bank's API. **Webhooks** (API Design) are how the PSP tells you the **later clock** moved. **Reconciliation** is how you notice when the two clocks disagree.
+
+```mermaid
+sequenceDiagram
+  participant API
+  participant L as Ledger
+  participant PSP
+  participant Rails
+  API->>PSP: create payment
+  PSP->>Rails: authorize
+  Rails-->>PSP: ok
+  PSP-->>API: webhook payment_intent.succeeded
+  API->>L: post posted if not already
+```
+
+*The webhook is at-least-once and late. The ledger lookup on `psp_object_id` is the join. A handler that `INSERT`s blindly double-posts.*
+
+**Walkthrough.** **Outbound:** your API creates a PaymentIntent / session / capture with the idempotency key. **Inbound:** [Stripe webhooks](https://docs.stripe.com/webhooks), [Adyen webhooks](https://docs.adyen.com/development-resources/webhooks/), [Braintree webhooks](https://developer.paypal.com/braintree/docs/guides/webhooks/overview), [Checkout.com webhooks](https://www.checkout.com/docs/developer-resources/webhooks) — verify the **signature** (extras heading), then transition the transfer. **Do not** trust a success JSON from the first HTTP response as the only signal; the process can die after the PSP charged and before you wrote `posted`. The webhook (or a retrieve-on-pending job) is the repair.
+
+**Walkthrough — reconciliation.** Webhooks get lost. Settlement files do not. Nightly (or more often): pull the PSP's **balance / payout / settlement** report ([Stripe balance transactions](https://docs.stripe.com/reports/balance-reconciliation), [Adyen settlement details](https://docs.adyen.com/reporting/settlement-reconciliation/transaction-level/settlement-details-report)) and **diff** against the journal. Missing in ledger → fetch the object, post. Extra in ledger → mark `unmatched` and page. Tools: a job in [Temporal](https://temporal.io/) / [Amazon EventBridge Scheduler](https://aws.amazon.com/eventbridge/scheduler/) / cron, files in [Amazon S3](https://aws.amazon.com/s3/), a unique `payout_id` on the cash account. This is not a story about a company; it is a **diff job**.
+
+```mermaid
+flowchart LR
+  journal[Your journal]
+  report[PSP settlement report]
+  journal --> diff[Diff on psp_object_id]
+  report --> diff
+  diff --> ok[Match]
+  diff --> gap[Fetch and post or page]
+```
+
+*Reconciliation is a join, the same idea as Monitoring's trace id. The join key here is `psp_object_id` plus the settlement date.*
+
+**Working rule:** **signature, then lookup, then post.** A daily diff against the settlement file. Webhooks without recon are a hope. Next: wallets and holds on top of this journal.
+
+### Wallets, Holds, and Settlement
+
+A **wallet** is a **liability account** you show the customer (`available`, `pending`, `held`). A **hold** is a reservation on that account (or a card **authorization**) that is not yet a capture. **Settlement** is when the rails actually move.
+
+```mermaid
+flowchart LR
+  avail[Available]
+  hold[Held]
+  pend[Pending settlement]
+  avail -->|authorize / reserve| hold
+  hold -->|capture| pend
+  pend -->|rails settle| cash[Cash / PSP receivable]
+  hold -->|void / expire| avail
+```
+
+*Holds are not captures. Pending is not cash. Available is what you may pay out. Three numbers, one journal.*
+
+**Walkthrough.** **Card hold:** authorization (extras heading) freezes a limit at the issuer; capture captures it; expiry voids it. **Wallet hold:** marketplace / ride / ticket flows reserve `available` → `held` so a concurrent payout cannot spend the same cents (cousin of Ticketmaster's inventory hold — different slug, same "reserve then commit"). **Payout:** [Stripe Connect](https://stripe.com/connect) / [Adyen for Platforms](https://www.adyen.com/platforms) / [PayPal Payouts](https://developer.paypal.com/docs/payouts/) / [Marqeta](https://www.marqeta.com/) when you **issue**; [ACH](https://www.nacha.org/) / [SEPA](https://www.europeanpaymentscouncil.eu/what-we-do/sepa) when you **push to a bank**. Settlement delay is a **product fact**: cards often T+1/T+2, ACH days, wallets instant on your ledger and delayed on the rail.
+
+**Walkthrough — do not invent a second ledger.** `wallets.available` is a **projection** of liability accounts (extras: Ledger Accounts vs Wallet Balances). Updating the wallet row **and** the journal in two uncoordinated writes is Dual Writes. One transfer: `debit available, credit held`. Reads can be the account balance view; writes go through the journal.
+
+```mermaid
+sequenceDiagram
+  participant U as User
+  participant API
+  participant L as Ledger
+  U->>API: checkout
+  API->>L: available to held
+  API->>API: capture / fulfill
+  API->>L: held to pending
+  Note over L: rail settlement later
+```
+
+*Reserve, then capture, then settle. Skipping held is how two checkouts spend one wallet.*
+
+**Working rule:** **three buckets (available, held, pending), one journal.** A single `balance` column cannot represent a hold. Payout is another transfer, not `UPDATE`.
+
+### PCI, Fraud, and Risk Controls
+
+**[PCI DSS](https://www.pcisecuritystandards.org/)** is the card-data standard. **Fraud** is the attacker who passed authn. **Risk** is the score you run **before** you capture. Security already named BOLA, abuse, and encryption. Here the asset is **PAN / track data**, and the cheapest design is **never to see it**.
+
+```mermaid
+flowchart LR
+  browser[Browser / wallet]
+  vault[PSP / tokenizer]
+  api[Your API]
+  risk[Risk]
+  browser --> vault
+  vault --> api
+  api --> risk
+  api --> ledger[(Ledger)]
+```
+
+*PAN goes to the vault, not to you. You store a token and a transfer id. Risk sees device, amount, history — not the card number.*
+
+**Walkthrough — PCI scope.** If the PAN hits your server, you are in **PCI DSS** (assessed, logged, segmented). If the browser talks to [Stripe.js](https://docs.stripe.com/js) / [Checkout.com Flow](https://www.checkout.com/docs/payments/accept-payments/accept-a-payment-on-your-website/get-started-with-flow) / [Braintree Hosted Fields](https://developer.paypal.com/braintree/docs/guides/hosted-fields/overview), or you use a tokenizer ([Very Good Security](https://www.verygoodsecurity.com/), [Basis Theory](https://basistheory.com/)), your SAQ can stay small (**SAQ A**-shaped: you never touch PAN). [Apple Pay](https://www.apple.com/apple-pay/) / [Google Pay](https://pay.google.com/) are network tokens on top. **[AWS Payment Cryptography](https://aws.amazon.com/payment-cryptography/)** exists if you **must** be an issuer; it is not the default sketch. Logs (Monitoring) still must not print PAN, CVV, or full account numbers — structured logs with an allowlisted field set.
+
+**Walkthrough — fraud.** Velocity (N cards / N attempts / N IPs per window) in [Redis](https://redis.io/) is the cheap layer (API rate limits keyed on identity, not only IP). Device and behavior: [Stripe Radar](https://stripe.com/radar), [Sift](https://sift.com/), [Forter](https://www.forter.com/), [Adyen RevenueProtect](https://www.adyen.com/revenueprotect). **3-D Secure / SCA** is a later heading — a challenge, not a score. Hard declines vs soft declines are a later heading. Risk **allows, reviews, or blocks** before capture; it does not replace the ledger.
+
+```mermaid
+flowchart TB
+  intent[Payment intent]
+  intent --> scope[PAN never on your box]
+  intent --> vel[Velocity limits]
+  intent --> score[Radar / Sift / Forter]
+  intent --> sca[3DS / SCA when required]
+  score --> capture[Capture or review]
+  sca --> capture
+```
+
+*Scope, velocity, score, challenge. Skip scope and PCI eats the fleet. Skip velocity and the score is a late bill.*
+
+**Working rule:** **token in, PAN never.** Risk before capture. CVV is not a log field. Extras next are the auth/capture split, the wallet vs ledger, webhook storms, chargebacks, 3DS, FX, splits, and dunning.
+
+### Authorization vs Capture vs Refund
+
+**You use this when** "charge" is still one verb on the sketch. Card rails (and most PSPs) split **authorization** (hold at the issuer), **capture** (take it), and **refund** (a new movement back).
+
+```mermaid
+flowchart LR
+  auth[Authorize] --> cap[Capture]
+  cap --> settle[Settle]
+  auth --> void[Void / expire]
+  cap --> refund[Refund]
+```
+
+*Authorize is not money in your account. Capture is. Refund is not an undo; it is another journal transfer. Void is before capture.*
+
+**Walkthrough.** [Stripe auth and capture](https://docs.stripe.com/payments/place-a-hold-on-a-payment-method), [Adyen capture](https://docs.adyen.com/online-payments/capture/), [Braintree submitForSettlement](https://developer.paypal.com/braintree/docs/guides/transactions/ruby#submit-for-settlement): `manual` capture when you fulfill later (tickets, hotels, carts that might void). Auth **expires** (often seven days — product-specific); a capture after expiry is a new auth. **Partial capture** and **partial refund** are extra transfers, not edits. **Refund** talks to the PSP **and** posts `debit revenue, credit cash/customer` — the same unique `psp_refund_id` rule as charges.
+
+**Working rule:** **three verbs, three ledger states.** A UI that says "paid" on authorize is a lie you will refund by hand.
+
+### Ledger Accounts vs Wallet Balances
+
+**You use this when** the wallet table and the journal disagree and both look authoritative. The **account** is the ledger. The **wallet** is a **read model**.
+
+```mermaid
+flowchart TB
+  j[Journal postings]
+  j --> acct[Account balances]
+  acct --> wallet[Wallet available / held / pending]
+```
+
+*Derive the wallet from accounts. If you write both, Dual Writes will win — you will not.*
+
+**Walkthrough.** Project `available` as `SUM(legs)` on the customer liability account minus `held`. Refresh with the same transaction as the posting, or from the event (CQRS heading) with a lag you **name**. [PostgreSQL](https://www.postgresql.org/) materialized views, a `balances` table updated in the same TX as the insert, or [TigerBeetle](https://tigerbeetle.com/) account balances are all "the ledger is source." A [Redis](https://redis.io/) wallet with nightly "fixup" is how you refund the wrong customer.
+
+**Working rule:** **write the journal, read the wallet.** Two writers is the incident.
+
+### Webhook Signatures and Retry Storms
+
+**You use this when** PSPs, Webhooks, and Reconciliation named "verify then lookup" and you still need the **header** and the **retry**. API Design already demanded [Standard Webhooks](https://www.standardwebhooks.com/). Money is why.
+
+```mermaid
+sequenceDiagram
+  participant PSP
+  participant API
+  participant L as Ledger
+  PSP->>API: POST signed event
+  API->>API: verify HMAC plus timestamp
+  alt replay or duplicate event id
+    API-->>PSP: 200 already processed
+  else new
+    API->>L: lookup psp_object_id
+    API-->>PSP: 200
+  end
+```
+
+*Verify, then idempotent process, then **2xx**. A 500 on a duplicate is how you buy a retry storm.*
+
+**Walkthrough.** [Stripe signatures](https://docs.stripe.com/webhooks/signatures), [Svix](https://www.svix.com/) / Standard Webhooks (`webhook-id`, `webhook-timestamp`, `webhook-signature`), Adyen HMAC: reject skew (replay window), never parse JSON **before** the HMAC. **Retry storms:** the PSP retries on 5xx / timeout. If your handler is slow **and** non-idempotent, each retry posts. Return **2xx** once the event id is stored, even if the business work is already done. Fan-out the slow work to a queue (Message Queues) so the PSP's SLO is not your ledger lock.
+
+**Working rule:** **HMAC first, event-id unique, 2xx on duplicates.** A 500 that means "I already have this" is a storm you scheduled.
+
+### Chargebacks, Disputes, and Representment
+
+**You use this when** refund was "we gave the money back" and the issuer **takes** it instead. A **chargeback** is a network dispute. **Representment** is you sending evidence. This is a **state machine**, not a story.
+
+```mermaid
+flowchart LR
+  posted[Posted]
+  posted --> dispute[Disputed]
+  dispute --> won[Won: reverse the hold]
+  dispute --> lost[Lost: movement stays with issuer]
+```
+
+*Dispute is a new state on the transfer. Lost is another journal posting. Won is not "delete the chargeback row."*
+
+**Walkthrough.** [Stripe disputes](https://docs.stripe.com/disputes), [Adyen disputes](https://docs.adyen.com/risk-management/disputes-api/), [PayPal / Braintree chargebacks](https://developer.paypal.com/braintree/docs/guides/dispute-management): webhook `charge.dispute.created` → freeze payout, gather evidence (delivery, 3DS liability shift), submit before the network deadline. **Liability shift** after successful 3DS (next heading) changes who pays; it does not skip the ledger. Unique `dispute_id`. Do not `DELETE` the original charge.
+
+**Working rule:** **dispute is a state plus a deadline.** Representment is evidence. The journal always keeps the original legs.
+
+### 3-D Secure and Strong Customer Authentication
+
+**You use this when** PCI, Fraud, and Risk Controls named a **challenge** and you still need the **protocol**. **[EMV 3-D Secure](https://www.emvco.com/emv-technologies/3-d-secure/)** is the card **issuer challenge**. **[PSD2 Strong Customer Authentication](https://www.ecb.europa.eu/paym/integration/retail/psd2/html/index.en.html)** is the EU **rule** that often **requires** that challenge (or a documented exemption).
+
+```mermaid
+sequenceDiagram
+  participant C as Customer
+  participant API
+  participant PSP
+  participant Issuer
+  C->>API: pay
+  API->>PSP: create with 3DS
+  PSP->>Issuer: challenge
+  Issuer-->>C: step-up
+  C->>Issuer: pass
+  Issuer-->>PSP: authenticated
+  PSP-->>API: webhook
+```
+
+*The challenge is a hop you do not own. Your API waits on a **state**, not a spinner in the first HTTP response.*
+
+**Walkthrough.** [Stripe 3DS](https://docs.stripe.com/payments/3d-secure), [Adyen 3DS2](https://docs.adyen.com/online-payments/3d-secure/), [Checkout.com 3DS](https://www.checkout.com/docs/payments/add-on-capabilities/3d-secure): PaymentIntent / session stays `requires_action` until the issuer returns. **Frictionless** 3DS is still 3DS (device data, no UI). **Exemptions** (low value, TRA) are a risk decision, not a skip you hardcode. Liability shift is a **network** outcome; still journal `posted` only after the PSP says authenticated-or-authorized.
+
+**Working rule:** **treat 3DS as a state on the transfer.** A synchronous "charge or 500" API cannot host SCA. Next extras are FX, splits, and dunning — still on this journal.
+
+### Multi-Currency, FX, and Rounding
+
+**You use this when** the ledger has one integer `amount` and the customer pays in another **[ISO 4217](https://www.iso.org/iso-4217-currency-codes.html)** currency. FX is a **rate + a time + a rounding rule**, not a float.
+
+```mermaid
+flowchart LR
+  pay[Pay 10.00 EUR]
+  fx[FX rate at T]
+  book[Book 10.87 USD]
+  pay --> fx --> book
+```
+
+*Store minor units (cents) per currency. Convert with a named rate source at a named time. Never `float`.*
+
+**Walkthrough.** Accounts are **per currency** (or a currency field on every posting). Do not add EUR cents to USD cents. [Stripe currencies / FX](https://docs.stripe.com/currencies), [Adyen currency conversion](https://docs.adyen.com/platforms/online-payments/currency-conversion), [Wise](https://wise.com/) when you are the cross-border hop: record `source_amount`, `source_currency`, `fx_rate`, `quote_id`, `book_amount`. **Rounding:** half-up vs banker's; pick one, store the **booked** minor units, never re-derive from a float. **JPY** has 0 decimal places; **KWD** has 3 — ISO 4217 is the table, not `* 100` everywhere.
+
+**Working rule:** **minor units, one currency per account, rate on the posting.** A `DECIMAL` in application memory is still a rounding bug if you re-sum it.
+
+### Split Payments and Marketplace Flows
+
+**You use this when** one customer charge must become **N** destinations (platform fee, sellers, tax). A marketplace is **N transfers**, not one `amount` column with comments.
+
+```mermaid
+flowchart TB
+  charge[Customer charge]
+  charge --> plat[Platform fee]
+  charge --> s1[Seller A]
+  charge --> s2[Seller B]
+```
+
+*One inbound transfer, N outbound (or N legs in one journal entry). Holds still apply until fulfillment.*
+
+**Walkthrough.** [Stripe Connect](https://stripe.com/connect) destination / separate charges / destination charges, [Adyen for Platforms](https://www.adyen.com/platforms), [PayPal Complete Payments Platform](https://developer.paypal.com/platforms/overview): pick **one** model and journal it. **Platform fee** is an income account. **Seller payable** is a liability until payout. Do not "split" by updating three wallet rows without legs. Tax and tips are extra accounts, not string fields. Idempotency is on the **charge**, then on **each payout**.
+
+**Working rule:** **N legs, N destinations, one inbound `psp_object_id`.** A single wallet that "we will sort out later" is the recon incident.
+
+### Dunning, Retries, and Soft Declines
+
+**You use this when** subscriptions and invoices fail **with a retryable reason**. A **soft decline** (insufficient funds, try again) is not a **hard decline** (stolen card, do not retry). **Dunning** is the **schedule** you tell the customer.
+
+```mermaid
+flowchart TB
+  fail[Invoice fail]
+  fail --> soft[Soft: retry with backoff]
+  fail --> hard[Hard: stop and ask a new method]
+  soft --> dunning[Email / in-app + retry days]
+```
+
+*Soft retries on a schedule. Hard stops. Dunning is the customer-facing clock, not a `while true` on the PSP.*
+
+**Walkthrough.** [Stripe Billing Smart Retries](https://docs.stripe.com/billing/revenue-recovery/smart-retries), [Chargebee dunning](https://www.chargebee.com/docs/dunning.html), [Recurly dunning](https://docs.recurly.com/recurly-subscriptions/docs/dunning-management): map issuer codes (do not retry `stolen_card`). Backoff in hours/days, not tight loops (rate limits + issuer risk). Each retry is a **new** PaymentIntent **or** the same invoice with a **new idempotency key per attempt** — never replay the failed key with a different meaning. **PCI / [Stripe Radar](https://stripe.com/radar)** still apply on retries. After N soft fails, mark the subscription `past_due` and **stop**.
+
+**Working rule:** **soft vs hard, then a named schedule.** Infinite retries are a fraud gift and a PSP ban.
+
+### Summary: Payment Systems
+
+Payments are a **path**, not `POST /charge`: a **journal** (two legs, append-only) you own, a **PSP** you rent ([Stripe](https://stripe.com/), [Adyen](https://www.adyen.com/), [Braintree](https://www.braintreepayments.com/), [Checkout.com](https://www.checkout.com/)), and **rails** ([Visa](https://usa.visa.com/) / [Mastercard](https://www.mastercard.com/), [ACH](https://www.nacha.org/), [SEPA](https://www.europeanpaymentscouncil.eu/what-we-do/sepa)) on a slower clock. **Idempotency keys** ([Stripe-shaped header](https://docs.stripe.com/api/idempotent_requests)) live **next to the ledger**, plus unique `psp_object_id` — that is exactly-once **effect**. **Webhooks** are signed, at-least-once, and **reconciled** against settlement files. **Wallets** are views of **available / held / pending**, not a lone integer. **PCI** is "PAN never on your box" ([Stripe.js](https://docs.stripe.com/js), [VGS](https://www.verygoodsecurity.com/), [Basis Theory](https://basistheory.com/)); **fraud** is velocity plus [Radar](https://stripe.com/radar) / [Sift](https://sift.com/) / [Forter](https://www.forter.com/). Extras (short pictures): authorize vs capture vs refund, ledger vs wallet, webhook HMAC and retry storms, chargebacks / representment, [EMV 3DS](https://www.emvco.com/emv-technologies/3-d-secure/) / [SCA](https://www.ecb.europa.eu/paym/integration/retail/psd2/html/index.en.html), [ISO 4217](https://www.iso.org/iso-4217-currency-codes.html) FX and rounding, split / [Connect](https://stripe.com/connect) marketplaces, dunning and soft declines. Draw the journal in [Excalidraw](https://excalidraw.com/). Next is **AI and ML Systems**.

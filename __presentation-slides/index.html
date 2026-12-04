@@ -9855,6 +9855,568 @@ flowchart TB
 * Deepen: burn-rate windows, histograms vs summaries, recording rules, tail vs head, RUM, eBPF, service maps, timelines <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
 * Draw the join key in [Excalidraw](https://excalidraw.com/) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
 * Next: Payment Systems <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+## Payment Systems <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+## Payment Systems <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  customer[Customer]
+  app[Your API]
+  ledger[(Ledger)]
+  psp[PSP]
+  rails[Card / ACH / wallet rails]
+  customer --> app --> ledger
+  app --> psp --> rails
+  psp -.->|webhook| app
+```
+
+*Your API is not the money. The ledger is the truth you own. The PSP is the hop to the rails.*
+
+---
+
+## Payment Systems <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* Last chapter was the observability join. This chapter is money on that path <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Draw the ledger in [Excalidraw](https://excalidraw.com/) before a product logo <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Name [Stripe](https://stripe.com/), [Adyen](https://www.adyen.com/), [TigerBeetle](https://tigerbeetle.com/) only when the choice matters <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Next: AI and ML Systems <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### What Makes Payments Different <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### What Makes Payments Different <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  like[Like counter] --> merge[CRDT / eventually consistent]
+  pay[Charge] --> journal[Append two legs]
+  journal --> psp[PSP then rails]
+```
+
+*Likes merge. Money journals. A denormalized balance integer is a view, not the product.*
+
+---
+
+### What Makes Payments Different <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+sequenceDiagram
+  participant C as Customer
+  participant API as Your API
+  participant L as Ledger
+  participant PSP
+  C->>API: pay
+  API->>L: journal pending
+  API->>PSP: charge
+  PSP-->>API: accepted
+  Note over C,PSP: settled is a later clock
+```
+
+*Accepted is not settled. Pending is a ledger state, not a UI spinner.*
+
+---
+
+### What Makes Payments Different <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* Four clocks: request, authorization, capture, settlement <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* You own order, ledger, idempotency key, recon; you rent the PAN vault and the rail <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [PCI DSS](https://www.pcisecuritystandards.org/) if PAN hits you <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: journal first, PSP second, UI last <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Money Movement and Double-Entry Ledgers <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Money Movement and Double-Entry Ledgers <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  cash[Cash / PSP receivable]
+  rev[Revenue]
+  j[Journal: two legs, one transfer]
+  j --> cash
+  j --> rev
+```
+
+*Every transfer posts two (or more) legs. If they do not sum to zero, you have a spreadsheet.*
+
+---
+
+### Money Movement and Double-Entry Ledgers <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+sequenceDiagram
+  participant API
+  participant DB as Ledger DB
+  participant Outbox
+  participant PSP
+  API->>DB: insert transfer pending
+  API->>Outbox: enqueue charge
+  Outbox->>PSP: charge
+  PSP-->>Outbox: ok
+  Outbox->>DB: post posted
+```
+
+*The outbox is the hop. A PSP call with no journal row is a ghost charge.*
+
+---
+
+### Money Movement and Double-Entry Ledgers <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* Append-only postings in [PostgreSQL](https://www.postgresql.org/) / [TigerBeetle](https://tigerbeetle.com/) / [Formance](https://www.formance.com/) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Unique `transfer_id` and unique `psp_object_id` <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [Redis](https://redis.io/) `INCR` is not money <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: append two legs, never UPDATE a lone balance <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Idempotency Keys and Exactly-Once Charging <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Idempotency Keys and Exactly-Once Charging <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+sequenceDiagram
+  participant C as Client
+  participant API
+  participant L as Ledger
+  participant PSP
+  C->>API: POST /charges + Idempotency-Key
+  API->>L: lookup key
+  alt hit
+    L-->>API: stored response
+    API-->>C: replay
+  else miss
+    API->>L: insert pending unique key
+    API->>PSP: charge with same key
+    PSP-->>API: ok
+    API->>L: post posted
+    API-->>C: 201
+  end
+```
+
+*The client owns the key. The ledger row is the lock. The PSP sees the same key.*
+
+---
+
+### Idempotency Keys and Exactly-Once Charging <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  k[Idempotency-Key]
+  t[transfer_id]
+  p[psp_object_id]
+  k --> one[One logical charge]
+  t --> one
+  p --> one
+```
+
+*Three unique indexes, one effect. Drop any one and a retry invents a second movement.*
+
+---
+
+### Idempotency Keys and Exactly-Once Charging <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* [Stripe-shaped Idempotency-Key](https://docs.stripe.com/api/idempotent_requests); same key to [Adyen](https://docs.adyen.com/development-resources/api-idempotency/) / [Checkout.com](https://www.checkout.com/docs/developer-resources/api/idempotency) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Store next to the ledger, not only in [Redis](https://redis.io/) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Same key + different body is 409 <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: one key, one transfer, one PSP object <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### PSPs, Webhooks, and Reconciliation <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### PSPs, Webhooks, and Reconciliation <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+sequenceDiagram
+  participant API
+  participant L as Ledger
+  participant PSP
+  participant Rails
+  API->>PSP: create payment
+  PSP->>Rails: authorize
+  Rails-->>PSP: ok
+  PSP-->>API: webhook payment_intent.succeeded
+  API->>L: post posted if not already
+```
+
+*The webhook is at-least-once and late. Lookup `psp_object_id` before you post.*
+
+---
+
+### PSPs, Webhooks, and Reconciliation <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  journal[Your journal]
+  report[PSP settlement report]
+  journal --> diff[Diff on psp_object_id]
+  report --> diff
+  diff --> ok[Match]
+  diff --> gap[Fetch and post or page]
+```
+
+*Reconciliation is a join. The join key is `psp_object_id` plus the settlement date.*
+
+---
+
+### PSPs, Webhooks, and Reconciliation <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* [Stripe](https://stripe.com/), [Adyen](https://www.adyen.com/), [Braintree](https://www.braintreepayments.com/), [Checkout.com](https://www.checkout.com/) are the hop, not the ledger <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Signed webhooks, then a daily settlement diff <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: signature, then lookup, then post <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Wallets, Holds, and Settlement <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Wallets, Holds, and Settlement <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  avail[Available]
+  hold[Held]
+  pend[Pending settlement]
+  avail -->|authorize / reserve| hold
+  hold -->|capture| pend
+  pend -->|rails settle| cash[Cash / PSP receivable]
+  hold -->|void / expire| avail
+```
+
+*Holds are not captures. Pending is not cash. Available is what you may pay out.*
+
+---
+
+### Wallets, Holds, and Settlement <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+sequenceDiagram
+  participant U as User
+  participant API
+  participant L as Ledger
+  U->>API: checkout
+  API->>L: available to held
+  API->>API: capture / fulfill
+  API->>L: held to pending
+  Note over L: rail settlement later
+```
+
+*Reserve, then capture, then settle. Skipping held is how two checkouts spend one wallet.*
+
+---
+
+### Wallets, Holds, and Settlement <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* Three buckets, one journal; payout is another transfer <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [Stripe Connect](https://stripe.com/connect) / [Adyen for Platforms](https://www.adyen.com/platforms) / [ACH](https://www.nacha.org/) / [SEPA](https://www.europeanpaymentscouncil.eu/what-we-do/sepa) for the rail <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: available, held, pending — a single balance column cannot hold <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### PCI, Fraud, and Risk Controls <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### PCI, Fraud, and Risk Controls <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  browser[Browser / wallet]
+  vault[PSP / tokenizer]
+  api[Your API]
+  risk[Risk]
+  browser --> vault
+  vault --> api
+  api --> risk
+  api --> ledger[(Ledger)]
+```
+
+*PAN goes to the vault, not to you. You store a token and a transfer id.*
+
+---
+
+### PCI, Fraud, and Risk Controls <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  intent[Payment intent]
+  intent --> scope[PAN never on your box]
+  intent --> vel[Velocity limits]
+  intent --> score[Radar / Sift / Forter]
+  intent --> sca[3DS / SCA when required]
+  score --> capture[Capture or review]
+  sca --> capture
+```
+
+*Scope, velocity, score, challenge. Skip scope and PCI eats the fleet.*
+
+---
+
+### PCI, Fraud, and Risk Controls <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* [PCI DSS](https://www.pcisecuritystandards.org/): [Stripe.js](https://docs.stripe.com/js) / [VGS](https://www.verygoodsecurity.com/) / [Basis Theory](https://basistheory.com/) so PAN never hits you <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [Stripe Radar](https://stripe.com/radar) / [Sift](https://sift.com/) / [Forter](https://www.forter.com/) after velocity limits <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: token in, PAN never; CVV is not a log field <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Authorization vs Capture vs Refund <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Authorization vs Capture vs Refund <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  auth[Authorize] --> cap[Capture]
+  cap --> settle[Settle]
+  auth --> void[Void / expire]
+  cap --> refund[Refund]
+```
+
+*Authorize is not money in your account. Refund is not an undo; it is another journal transfer.*
+
+---
+
+### Authorization vs Capture vs Refund <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when "charge" is still one verb <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [Stripe auth and capture](https://docs.stripe.com/payments/place-a-hold-on-a-payment-method); auth expires; partials are extra transfers <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: three verbs, three ledger states <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Ledger Accounts vs Wallet Balances <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Ledger Accounts vs Wallet Balances <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  j[Journal postings]
+  j --> acct[Account balances]
+  acct --> wallet[Wallet available / held / pending]
+```
+
+*Derive the wallet from accounts. If you write both, Dual Writes will win.*
+
+---
+
+### Ledger Accounts vs Wallet Balances <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when the wallet table and the journal both look authoritative <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Project available as SUM of legs; same TX as the posting <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: write the journal, read the wallet <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Webhook Signatures and Retry Storms <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Webhook Signatures and Retry Storms <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+sequenceDiagram
+  participant PSP
+  participant API
+  participant L as Ledger
+  PSP->>API: POST signed event
+  API->>API: verify HMAC plus timestamp
+  alt replay or duplicate event id
+    API-->>PSP: 200 already processed
+  else new
+    API->>L: lookup psp_object_id
+    API-->>PSP: 200
+  end
+```
+
+*Verify, then idempotent process, then 2xx. A 500 on a duplicate is a retry storm.*
+
+---
+
+### Webhook Signatures and Retry Storms <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when recon named verify then lookup and you still need the header <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [Stripe signatures](https://docs.stripe.com/webhooks/signatures) / [Standard Webhooks](https://www.standardwebhooks.com/) / [Svix](https://www.svix.com/) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: HMAC first, event-id unique, 2xx on duplicates <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Chargebacks, Disputes, and Representment <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Chargebacks, Disputes, and Representment <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  posted[Posted]
+  posted --> dispute[Disputed]
+  dispute --> won[Won: reverse the hold]
+  dispute --> lost[Lost: movement stays with issuer]
+```
+
+*Dispute is a new state on the transfer. Lost is another journal posting.*
+
+---
+
+### Chargebacks, Disputes, and Representment <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when the issuer takes the money instead of you refunding <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [Stripe disputes](https://docs.stripe.com/disputes): freeze payout, evidence, deadline; unique `dispute_id` <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: dispute is a state plus a deadline; never DELETE the charge <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### 3-D Secure and Strong Customer Authentication <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### 3-D Secure and Strong Customer Authentication <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+sequenceDiagram
+  participant C as Customer
+  participant API
+  participant PSP
+  participant Issuer
+  C->>API: pay
+  API->>PSP: create with 3DS
+  PSP->>Issuer: challenge
+  Issuer-->>C: step-up
+  C->>Issuer: pass
+  Issuer-->>PSP: authenticated
+  PSP-->>API: webhook
+```
+
+*The challenge is a hop you do not own. Your API waits on a state, not the first HTTP response.*
+
+---
+
+### 3-D Secure and Strong Customer Authentication <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when risk named a challenge and you still need the protocol <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [EMV 3DS](https://www.emvco.com/emv-technologies/3-d-secure/) is the issuer; [PSD2 SCA](https://www.ecb.europa.eu/paym/integration/retail/psd2/html/index.en.html) is the rule <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: 3DS is a state on the transfer (`requires_action`) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Multi-Currency, FX, and Rounding <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Multi-Currency, FX, and Rounding <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  pay[Pay 10.00 EUR]
+  fx[FX rate at T]
+  book[Book 10.87 USD]
+  pay --> fx --> book
+```
+
+*Store minor units per currency. Convert with a named rate at a named time. Never float.*
+
+---
+
+### Multi-Currency, FX, and Rounding <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when one integer amount meets another [ISO 4217](https://www.iso.org/iso-4217-currency-codes.html) currency <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Record source amount, rate, quote id, booked minor units; JPY is 0 decimals <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: one currency per account, rate on the posting <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Split Payments and Marketplace Flows <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Split Payments and Marketplace Flows <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  charge[Customer charge]
+  charge --> plat[Platform fee]
+  charge --> s1[Seller A]
+  charge --> s2[Seller B]
+```
+
+*One inbound transfer, N outbound legs. Holds still apply until fulfillment.*
+
+---
+
+### Split Payments and Marketplace Flows <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when one charge must become N destinations <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [Stripe Connect](https://stripe.com/connect) / [Adyen for Platforms](https://www.adyen.com/platforms): platform fee income, seller payable liability <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: N legs, N destinations, one inbound `psp_object_id` <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Dunning, Retries, and Soft Declines <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Dunning, Retries, and Soft Declines <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  fail[Invoice fail]
+  fail --> soft[Soft: retry with backoff]
+  fail --> hard[Hard: stop and ask a new method]
+  soft --> dunning[Email / in-app + retry days]
+```
+
+*Soft retries on a schedule. Hard stops. Dunning is the customer-facing clock.*
+
+---
+
+### Dunning, Retries, and Soft Declines <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when invoices fail with a retryable reason <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [Stripe Smart Retries](https://docs.stripe.com/billing/revenue-recovery/smart-retries) / [Chargebee dunning](https://www.chargebee.com/docs/dunning.html): map issuer codes <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: soft vs hard, then a named schedule — not `while true` <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Summary: Payment Systems <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Summary: Payment Systems <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* Path, not POST /charge: journal you own, PSP you rent, rails on a slower clock <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Idempotency keys next to the ledger plus unique `psp_object_id` <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Signed webhooks, then a settlement-file diff <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Wallets are available / held / pending, not a lone integer <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [PCI DSS](https://www.pcisecuritystandards.org/): PAN never on your box <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Summary: Payment Systems <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* Extras: auth vs capture vs refund, ledger vs wallet, webhook HMAC, chargebacks, 3DS/SCA, FX, splits, dunning <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Draw the journal in [Excalidraw](https://excalidraw.com/) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Next: AI and ML Systems <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
         </textarea>
 
       </section>
