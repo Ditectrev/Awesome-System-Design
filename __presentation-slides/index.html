@@ -10971,6 +10971,415 @@ flowchart TB
 * Extras: batch vs online vs stream, IVF/HNSW/PQ, prompt vs KV cache, guardrails/evals, skew, registry, distill/quantize/speculate, MIG <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
 * Draw training vs serving in [Excalidraw](https://excalidraw.com/) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
 * Next: System Design Interviews (Optional) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+## System Design Interviews (Optional) <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+## System Design Interviews (Optional) <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  you[You]
+  canvas[Shared canvas]
+  interviewer[Interviewer]
+  you --> canvas
+  interviewer --> canvas
+```
+
+*The canvas is the product. Draw the room before you pick Miro or CoderPad.*
+
+---
+
+## System Design Interviews (Optional) <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* Last chapter was models on the path. This chapter is the optional 45-minute conversation <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Skip it if you are here to design systems at work <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Draw the room in [Excalidraw](https://excalidraw.com/) before [CoderPad](https://coderpad.io/) / [Miro](https://miro.com/) / [FigJam](https://www.figma.com/figjam/) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Next: The Interview Working Loop. Applied designs stay at the end <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### What is a System Design Interview? <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### What is a System Design Interview? <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  coding[Coding round: a function]
+  design[Design round: a path]
+  trivia[Trivia: slogans]
+  coding --> pass1[Tests pass]
+  design --> pass2[Sketch plus trade-offs]
+  trivia --> fail[No hire signal]
+```
+
+*Coding has a compiler. Design has a canvas and a conversation. Trivia has neither.*
+
+---
+
+### What is a System Design Interview? <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+sequenceDiagram
+  participant You
+  participant Canvas
+  participant Int as Interviewer
+  You->>Int: clarify the prompt
+  Int-->>You: constraints
+  You->>Canvas: high-level path
+  You->>Canvas: one deep dive
+  You->>Int: wrap: trade-offs and failures
+```
+
+*Clarify, sketch, go deep once, wrap. This heading names the room. The next chapter names the steps.*
+
+---
+
+### What is a System Design Interview? <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* Canvas: [Excalidraw](https://excalidraw.com/) / [diagrams.net](https://www.diagrams.net/) / [Miro](https://miro.com/) / [FigJam](https://www.figma.com/figjam/) / [CoderPad](https://coderpad.io/) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Video: [Zoom](https://zoom.us/) / [Google Meet](https://meet.google.com/) / [Microsoft Teams](https://www.microsoft.com/microsoft-teams/) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Practice: [interviewing.io](https://interviewing.io/) / [Pramp](https://www.pramp.com/) / [Karat](https://karat.com/) / [Hello Interview](https://www.hellointerview.com/) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: conversation plus canvas, not code plus slogans <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Product Interviews vs Infrastructure Interviews <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Product Interviews vs Infrastructure Interviews <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  prompt[Prompt]
+  prompt --> prod[Product: user path]
+  prompt --> infra[Infrastructure: primitive]
+  prod --> deepP[API, model, fan-out]
+  infra --> deepI[Replica, quorum, failure]
+```
+
+*Read the prompt as a kind first. The wrong kind wastes the deep dive.*
+
+---
+
+### Product Interviews vs Infrastructure Interviews <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when the prompt could be a user product or a platform primitive <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Product: [PostgreSQL](https://www.postgresql.org/) / [Redis](https://redis.io/) / [Amazon S3](https://aws.amazon.com/s3/) / [Apache Kafka](https://kafka.apache.org/) on a user path <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Infrastructure: replication, consistency, failure of the primitive itself <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: label the kind in minute one — ask if you cannot <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Junior vs Senior vs Staff Expectations <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Junior vs Senior vs Staff Expectations <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  jr[Junior: complete path]
+  sr[Senior: trade-offs plus cut]
+  st[Staff: scope plus evolution]
+  jr --> sr --> st
+```
+
+*Each level adds a question, not a logo. Staff is not senior plus Kubernetes.*
+
+---
+
+### Junior vs Senior vs Staff Expectations <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when you are about to over-draw or under-draw for the level on the posting <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Translate the posting with [Levels.fyi](https://www.levels.fyi/) / [Engineering Ladders](https://www.engineeringladders.com/) / [StaffEng](https://staffeng.com/) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Logo salad ([Kubernetes](https://kubernetes.io/) / [Istio](https://istio.io/) / [Cassandra](https://cassandra.apache.org/)) is not seniority <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: match the level with scope, not with more products <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### What Interviewers Actually Score <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### What Interviewers Actually Score <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  board[Canvas]
+  board --> sense[Problem sense]
+  board --> struct[Structure]
+  board --> trade[Trade-offs]
+  board --> depth[Useful depth]
+  board --> collab[Collaboration]
+```
+
+*The canvas is shared so they can score these. A private perfect design is a weak loop.*
+
+---
+
+### What Interviewers Actually Score <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when you are optimizing for a clever architecture and they are scoring a conversation <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Public-ish guides: [Hello Interview](https://www.hellointerview.com/) / [Exponent](https://www.tryexponent.com/) / [interviewing.io](https://interviewing.io/) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [AWS Well-Architected](https://aws.amazon.com/architecture/well-architected/) is a word list, not a slide you present <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: write scope, NFR, path, trade-off, failure on the margin <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### 45-Minute Timing You Can Sketch <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### 45-Minute Timing You Can Sketch <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  t0[0-5 clarify]
+  t1[5-10 estimates]
+  t2[10-20 high-level]
+  t3[20-35 one deep dive]
+  t4[35-45 wrap and failures]
+  t0 --> t1 --> t2 --> t3 --> t4
+```
+
+*Five buckets. If minute 25 is still requirements, the deep dive will not happen.*
+
+---
+
+### 45-Minute Timing You Can Sketch <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when the clock is real and the sketch still has no minute marks <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Clock: [CoderPad](https://coderpad.io/) timer / [interviewing.io](https://interviewing.io/) / [Zoom](https://zoom.us/); labels on [Excalidraw](https://excalidraw.com/) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: protect minutes 35-45 — a wrap beats a perfect storage engine with no failures <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Signal vs Solution: What Gets You Hired <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Signal vs Solution: What Gets You Hired <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  sig[Signal: questions, trade-offs, using a hint]
+  sol[Solution: the boxes]
+  sig --> hire[Hire]
+  sol --> maybe[Maybe, if explained]
+```
+
+*A boring Postgres plus Redis plus SQS you can defend beats a snowflake you cannot.*
+
+---
+
+### Signal vs Solution: What Gets You Hired <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when you are hunting a clever unique design and they are hunting signal <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [interviewing.io](https://interviewing.io/) / [Karat](https://karat.com/) replay the conversation, not only the PNG <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: optimize for explained trade-offs, not for originality <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Collaboration, Pushback, and Thinking Out Loud <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Collaboration, Pushback, and Thinking Out Loud <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+sequenceDiagram
+  participant You
+  participant Board
+  participant Int as Interviewer
+  You->>Board: write a question
+  You->>Int: confirm
+  Int-->>You: hint or yes
+  You->>Board: draw one box
+```
+
+*Write, confirm, draw. Do not draw a private masterpiece, then narrate it.*
+
+---
+
+### Collaboration, Pushback, and Thinking Out Loud <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when you are silent at the board or performing a monologue <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Shared cursor: [Excalidraw](https://excalidraw.com/) / [FigJam](https://www.figma.com/figjam/) / [Miro](https://miro.com/) / [CoderPad](https://coderpad.io/) / [Zoom](https://zoom.us/) annotate <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: the interviewer can edit the prompt; push back with a number; take the hint <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### When the Prompt is Vague or Huge <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### When the Prompt is Vague or Huge <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  p[Prompt]
+  p --> vague{Vague?}
+  p --> huge{Huge?}
+  vague -->|yes| q[Ask and write scope]
+  huge -->|yes| slice[Pick 2-3 user stories]
+  q --> confirm[Confirm out loud]
+  slice --> confirm
+```
+
+*Vague needs questions. Huge needs a slice. Both end in a confirmed sentence.*
+
+---
+
+### When the Prompt is Vague or Huge <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when the prompt is design a social app or design Google and you are about to draw everything <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Copy the slice onto [Excalidraw](https://excalidraw.com/) even if [Notion](https://www.notion.com/) holds the notes <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: no boxes until a confirmed sentence exists <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Product vs Infrastructure Rubrics Side by Side <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Product vs Infrastructure Rubrics Side by Side <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  subgraph product [Product rubric]
+    api[API plus data model]
+    ux[User-waiting path]
+    fan[Fan-out / feed / upload]
+  end
+  subgraph infra [Infrastructure rubric]
+    repl[Replication]
+    cons[Consistency]
+    fail[Node death]
+  end
+```
+
+*Product: the user-waiting path. Infrastructure: the primitive under death and split brain.*
+
+---
+
+### Product vs Infrastructure Rubrics Side by Side <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when the fork is named and you still need the scorecard columns <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Practice both kinds on [Hello Interview](https://www.hellointerview.com/) / [interviewing.io](https://interviewing.io/) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: reuse the scorecard; change the evidence <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Common Failure Modes in the Room <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Common Failure Modes in the Room <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  start[Start]
+  start --> jump[Jump to boxes]
+  start --> silent[Silent drawing]
+  start --> logos[Logo salad]
+  start --> wrong[Deep-dive the wrong bottleneck]
+  start --> ignore[Ignore a hint]
+  start --> clock[No time for wrap]
+```
+
+*Six traps. Each has a one-line fix on the canvas.*
+
+---
+
+### Common Failure Modes in the Room <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when you want the short list of ways the loop dies before you enter it <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [Pramp](https://www.pramp.com/) / [interviewing.io](https://interviewing.io/) recordings: watch your silence, not their logos <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: name the trap and fix the canvas — they score recovery <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### How This Chapter Connects to the Working Loop <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### How This Chapter Connects to the Working Loop <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  here[This chapter: room, level, score]
+  loop[Working Loop: the 45-minute sequence]
+  applied[Applied designs: later]
+  here --> loop --> applied
+```
+
+*Room first. Sequence next. Problems at the end of the book.*
+
+---
+
+### How This Chapter Connects to the Working Loop <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when this chapter felt like how to interview and you still need where the next heading starts <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Next chapter is the sequence on [Excalidraw](https://excalidraw.com/) / [diagrams.net](https://www.diagrams.net/) — not Design a URL Shortener <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: do not run the loop until the next chapter; skip both optional chapters if you are not interviewing <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### What Not to Memorize <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### What Not to Memorize <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  no[Do not memorize]
+  no --> companies[Company-by-company designs]
+  no --> slogans[CAP as a slogan]
+  no --> logos[Logo lists]
+  yes[Do keep handy]
+  yes --> path[Request path]
+  yes --> nums[A few latency numbers]
+  yes --> loop[The five time buckets]
+```
+
+*Foundations you already have. This heading is the anti-script.*
+
+---
+
+### What Not to Memorize <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when you are flash-carding twenty company designs and calling it prep <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [Educative](https://www.educative.io/) / [Hello Interview](https://www.hellointerview.com/) / [Exponent](https://www.tryexponent.com/) are reps, not an answer key <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: if you cannot redraw it from a blank [Excalidraw](https://excalidraw.com/) in ten minutes, you memorized a picture <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Summary: System Design Interviews (Optional) <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Summary: System Design Interviews (Optional) <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* Optional add-on after foundations, not the opening of the book <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Timed conversation on a shared canvas, not a coding round and not a quiz <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Label product vs infrastructure; match junior / senior / staff with scope, not logos <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Score: problem sense, structure, trade-offs, useful depth, collaboration <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Summary: System Design Interviews (Optional) <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* Extras: 45-minute clock, signal over snowflake, talk and push back, vague vs huge, two rubrics, six traps, this vs the loop, what not to memorize <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Draw the room in [Excalidraw](https://excalidraw.com/) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Next: The Interview Working Loop <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
         </textarea>
 
       </section>
