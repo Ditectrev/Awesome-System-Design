@@ -521,6 +521,14 @@ We are so thankful for every contribution, which makes sure we can deliver top-n
   - [Product Interviews vs Infrastructure Interviews](#product-interviews-vs-infrastructure-interviews)
   - [Junior vs Senior vs Staff Expectations](#junior-vs-senior-vs-staff-expectations)
   - [What Interviewers Actually Score](#what-interviewers-actually-score)
+  - [45-Minute Timing You Can Sketch](#45-minute-timing-you-can-sketch)
+  - [Signal vs Solution: What Gets You Hired](#signal-vs-solution-what-gets-you-hired)
+  - [Collaboration, Pushback, and Thinking Out Loud](#collaboration-pushback-and-thinking-out-loud)
+  - [When the Prompt is Vague or Huge](#when-the-prompt-is-vague-or-huge)
+  - [Product vs Infrastructure Rubrics Side by Side](#product-vs-infrastructure-rubrics-side-by-side)
+  - [Common Failure Modes in the Room](#common-failure-modes-in-the-room)
+  - [How This Chapter Connects to the Working Loop](#how-this-chapter-connects-to-the-working-loop)
+  - [What Not to Memorize](#what-not-to-memorize)
   - [Summary: System Design Interviews (Optional)](#summary-system-design-interviews-optional)
 - [The Interview Working Loop](#the-interview-working-loop)
   - [Clarify Functional and Non-Functional Requirements](#clarify-functional-and-non-functional-requirements)
@@ -9981,3 +9989,328 @@ flowchart TB
 ### Summary: AI and ML Systems
 
 AI/ML is a **path**, not `model.predict()`: **training** writes a **checkpoint** ([PyTorch](https://pytorch.org/), [DeepSpeed](https://www.deepspeed.ai/), [SageMaker](https://aws.amazon.com/sagemaker/) / [Vertex AI](https://cloud.google.com/vertex-ai) / [Kubeflow](https://www.kubeflow.org/)); **inference** loads it ([vLLM](https://docs.vllm.ai/en/latest/), [TGI](https://huggingface.co/docs/text-generation-inference), [Triton](https://developer.nvidia.com/triton-inference-server), [KServe](https://kserve.github.io/website/)). A **feature store** ([Feast](https://feast.dev/), [Tecton](https://www.tecton.ai/), [SageMaker Feature Store](https://aws.amazon.com/sagemaker/feature-store/)) is **one definition**, offline + online, plus a log of what you served. **Ranking** is a funnel (retrieve → rank → re-rank) on [FAISS](https://faiss.ai/) / [Vespa](https://vespa.ai/). **RAG** is chunk, embed, index ([Milvus](https://milvus.io/), [Pinecone](https://www.pinecone.io/), [pgvector](https://github.com/pgvector/pgvector)), ACL, then generate. LLMs **prefill then decode**, **continuous-batch**, and **stream**; the **KV cache** is the RAM bill. **GPUs** are scheduled and billed in GPU-hours and tokens; **filters** sit on both edges. Extras (short pictures): batch vs online vs streaming inference, IVF / HNSW / PQ, prompt vs KV cache, guardrails and eval harnesses, freshness and skew, registries and rollback, distill / quantize / speculate, MIG and preemption. Draw training vs serving in [Excalidraw](https://excalidraw.com/). Next is **System Design Interviews (Optional)**.
+
+
+## System Design Interviews (Optional)
+
+AI and ML Systems was **models** on the path. This chapter is the **optional 45-minute conversation**. Skip it if you are here to design systems at work. Read it if you also need to talk through a sketch on a shared canvas. We stay tools-heavy. There are no [CodeSandboxes](https://codesandbox.io/). You practice by drawing the **room** in [Excalidraw](https://excalidraw.com/) first — you, an interviewer, a canvas — then naming a product ([CoderPad](https://coderpad.io/), [Miro](https://miro.com/), [FigJam](https://www.figma.com/figjam/), [interviewing.io](https://interviewing.io/)) only when that loop named that canvas. The next chapter is The Interview Working Loop — the sequence you run in those 45 minutes. Applied designs (Design Netflix and the rest) stay at the **end**; they are not this chapter, and this chapter is not the opening of the book.
+
+A system design interview is not a coding round and not a quiz. It is a **path**: you clarify what must be true, you sketch a working system, you pick one bottleneck to go deep, and you leave time to name failures. Miss the path and you dump logos for 40 minutes and never ask who the user is.
+
+```mermaid
+flowchart LR
+  you[You]
+  canvas[Shared canvas]
+  interviewer[Interviewer]
+  you --> canvas
+  interviewer --> canvas
+```
+
+*The canvas is the product. Draw the room in [Excalidraw](https://excalidraw.com/) before you pick [Miro](https://miro.com/) or [CoderPad](https://coderpad.io/).*
+
+### What is a System Design Interview?
+
+A system design interview is a **timed, collaborative design conversation**. You and an interviewer share a canvas. You leave with a sketch they could defend, not with a merged pull request.
+
+It is **not**:
+
+- A coding interview. [LeetCode](https://leetcode.com/), [HackerRank](https://www.hackerrank.com/), and [CodeSignal](https://codesignal.com/) still happen in other rounds. This round does not compile.
+- A trivia quiz. Reciting CAP as a slogan is not a design.
+- A slide deck. You draw live. [PowerPoint](https://www.microsoft.com/microsoft-365/powerpoint) and a memorized company architecture are the wrong artifact.
+
+```mermaid
+flowchart TB
+  coding[Coding round: a function]
+  design[Design round: a path]
+  trivia[Trivia: slogans]
+  coding --> pass1[Tests pass]
+  design --> pass2[Sketch plus trade-offs]
+  trivia --> fail[No hire signal]
+```
+
+*Coding has a compiler. Design has a canvas and a conversation. Trivia has neither.*
+
+**Walkthrough — the room.** Remote loops hand you a board: [Excalidraw](https://excalidraw.com/), [diagrams.net](https://www.diagrams.net/), [Miro](https://miro.com/), [FigJam](https://www.figma.com/figjam/) from [Figma](https://www.figma.com/), [CoderPad](https://coderpad.io/) Draw, [tldraw](https://www.tldraw.com/), [Whimsical](https://whimsical.com/), [Lucidchart](https://www.lucidchart.com/), or [Google Drawings](https://docs.google.com/drawings). Video is [Zoom](https://zoom.us/), [Google Meet](https://meet.google.com/), or [Microsoft Teams](https://www.microsoft.com/microsoft-teams/). On-site is a physical whiteboard plus a marker. The skill does not change with the canvas. Freezing because the tool is new is a communication miss (How We Practice already said this).
+
+**Walkthrough — what "done" looks like.** In 45 minutes you have: a written scope, a request path, two or three storage choices with a reason, one deep-dive, and a short failure list. You do **not** have every box from this book. The Interview Working Loop is the sequence. This heading is only **what the room is**.
+
+```mermaid
+sequenceDiagram
+  participant You
+  participant Canvas
+  participant Int as Interviewer
+  You->>Int: clarify the prompt
+  Int-->>You: constraints
+  You->>Canvas: high-level path
+  You->>Canvas: one deep dive
+  You->>Int: wrap: trade-offs and failures
+```
+
+*Clarify, sketch, go deep once, wrap. That is the shape. The next chapter names each step. This one names the room you do it in.*
+
+Practice loops you may actually be handed: [interviewing.io](https://interviewing.io/), [Pramp](https://www.pramp.com/), [Karat](https://karat.com/), [Hello Interview](https://www.hellointerview.com/), [Exponent](https://www.tryexponent.com/). Use them to **time a canvas**, not to memorize a company design. This book does not invent company case studies.
+
+**Working rule:** **conversation plus canvas, not code plus slogans.** If you cannot point at the shared board, you are not in a system design interview yet.
+
+### Product Interviews vs Infrastructure Interviews
+
+**You use this when** the prompt could be a user product *or* a platform primitive and you need to know **which rubric you are on**. Same 45 minutes. Different boxes to go deep on.
+
+| Kind | Sounds like | You go deep on |
+| --- | --- | --- |
+| **Product** | a feed, chat, video, marketplace | API, data model, **user-scale** paths, fan-out, what the user waits on |
+| **Infrastructure** | a KV store, queue, cache, metrics, rate limiter | replication, consistency, failure, the **API of the primitive** |
+
+```mermaid
+flowchart TB
+  prompt[Prompt]
+  prompt --> prod[Product: user path]
+  prompt --> infra[Infrastructure: primitive]
+  prod --> deepP[API, model, fan-out]
+  infra --> deepI[Replica, quorum, failure]
+```
+
+*Read the prompt as a kind first. A product loop that spends 30 minutes on Raft is the wrong deep dive. An infra loop that never names a consistency model is the other miss.*
+
+**Walkthrough.** Product prompts in this book's later applied chapters are things like Design a News Feed or Design Instagram — **user-facing paths**. Infrastructure prompts are Design a Key-Value Store or Design a Message Queue — **the primitive itself**. You do not need those chapters to tell the kinds apart. Ask: "Are we designing the product the user opens, or the store other services call?" Write the answer on the canvas.
+
+**Walkthrough — what you name.** Product: [Amazon API Gateway](https://aws.amazon.com/api-gateway/) / [NGINX](https://nginx.org/) at the edge, [PostgreSQL](https://www.postgresql.org/) or [Amazon DynamoDB](https://aws.amazon.com/dynamodb/) for records, [Redis](https://redis.io/) for hot reads, [Amazon S3](https://aws.amazon.com/s3/) for blobs, [Apache Kafka](https://kafka.apache.org/) when the user should not wait. Infrastructure: replica sets, quorum, membership, a client library. [Amazon ElastiCache](https://aws.amazon.com/elasticache/) is a product you **rent** in a product loop; "design a cache" is an infra loop where you **draw Redis-shaped internals**. The extras heading Product vs Infrastructure Rubrics Side by Side is the scorecard. This heading is the fork.
+
+**Working rule:** **label the kind in minute one.** If you cannot say product or infrastructure, ask. Guessing the wrong kind wastes the deep dive.
+
+### Junior vs Senior vs Staff Expectations
+
+**You use this when** you are about to over-draw (or under-draw) for the **level on the job post**. The room is the same. The expected **scope** is not.
+
+| Level | They need to see | They do not need |
+| --- | --- | --- |
+| **Junior** | A complete **path**, questions, named boxes, one trade-off | Multi-region, org design, a novel algorithm |
+| **Senior** | NFRs, a bottleneck you picked, what you would **cut**, failure | Twenty logos, a research paper |
+| **Staff** | Scope, **what not to build**, evolution, other teams' contracts | A unique snowflake that only you can run |
+
+```mermaid
+flowchart LR
+  jr[Junior: complete path]
+  sr[Senior: trade-offs plus cut]
+  st[Staff: scope plus evolution]
+  jr --> sr --> st
+```
+
+*Each level adds a question, not a logo. Staff is not "senior plus Kubernetes."*
+
+**Walkthrough.** Read the level on the posting and on [Levels.fyi](https://www.levels.fyi/) / [Engineering Ladders](https://www.engineeringladders.com/) only as a **translation**. Junior: get a request from the user to a store and back, and say it out loud. Senior: write latency / throughput / durability on the board (Functional vs Non-Functional Requirements), pick the bottleneck, name the cheaper design you rejected. Staff: say which team owns the feed vs the graph vs the media pipeline, what you would ship in week one vs year two, and which problem is **not yours**. [StaffEng](https://staffeng.com/) is the shape of that last sentence, not a script to recite.
+
+**Walkthrough — how people fake the wrong level.** Naming [Kubernetes](https://kubernetes.io/), [Istio](https://istio.io/), and [Apache Cassandra](https://cassandra.apache.org/) on a junior prompt is not seniority; it is logo salad (failure modes extra). A staff candidate who never asks "who owns this?" is still drawing a senior sketch. Some loops add company-specific overlays ([Amazon Leadership Principles](https://www.amazon.jobs/content/en/our-workplace/leadership-principles) as a second conversation). Those are **extra questions**, not a substitute for the path.
+
+**Working rule:** **match the level with scope, not with more products.** If the posting says senior, write one NFR and one cut. If it says staff, write a boundary and a "not now."
+
+### What Interviewers Actually Score
+
+**You use this when** you are optimizing for "a clever architecture" and the loop is scoring **something else**. Interviewers hire a **working conversation**. The boxes are evidence.
+
+Typical scorecard (names vary; the columns do not):
+
+1. **Problem sense.** Did you clarify, cut, and confirm? Or did you invent a different prompt?
+2. **Structure.** Can they follow the sketch without a tour? High-level first, then one deep dive.
+3. **Trade-offs.** Did you name two options and pick one with a reason?
+4. **Depth where it matters.** Did you go deep on the bottleneck the prompt implied?
+5. **Collaboration.** Did you use the interviewer, or treat them as an audience?
+6. **Communication.** Thinking out loud, not a silent masterpiece.
+
+```mermaid
+flowchart TB
+  board[Canvas]
+  board --> sense[Problem sense]
+  board --> struct[Structure]
+  board --> trade[Trade-offs]
+  board --> depth[Useful depth]
+  board --> collab[Collaboration]
+```
+
+*The canvas is shared so they can score these. A private perfect design they never heard you build is a weak loop.*
+
+**Walkthrough.** Public-ish guides that match this scorecard: [Hello Interview](https://www.hellointerview.com/), [Exponent](https://www.tryexponent.com/), practice rooms on [interviewing.io](https://interviewing.io/). Company overlays exist ([Amazon Leadership Principles](https://www.amazon.jobs/content/en/our-workplace/leadership-principles), [Google SRE](https://sre.google/sre-book/table-of-contents/) instincts for "what pages?"). Do not memorize a company's private rubric. Do put **scope**, **NFR**, **path**, **trade-off**, **failure** on the board so any rubric can find them. [AWS Well-Architected](https://aws.amazon.com/architecture/well-architected/) pillars (operational excellence, security, reliability, performance, cost, sustainability) are a **checklist you can steal words from**, not a slide you present.
+
+**Walkthrough — what is not scored (or scores negative).** Speed-running a memorized design that does not match the prompt. Name-dropping [Redis](https://redis.io/) / [Kafka](https://kafka.apache.org/) / [Kubernetes](https://kubernetes.io/) with no job for each. Ignoring a hint. Running out the clock with no wrap-up. The Signal vs Solution extra is the short version: they hire the **signal**.
+
+**Working rule:** **write the scorecard on the margin of the canvas** (scope, NFR, path, trade-off, failure). If a column is empty at minute 40, fill it before you add another box.
+
+### 45-Minute Timing You Can Sketch
+
+**You use this when** the clock is real and the sketch still has no **minute marks**. 45 minutes is a **budget**, not a vibe. The Interview Working Loop owns the steps; this heading is only the **clock**.
+
+```mermaid
+flowchart LR
+  t0[0-5 clarify]
+  t1[5-10 estimates]
+  t2[10-20 high-level]
+  t3[20-35 one deep dive]
+  t4[35-45 wrap and failures]
+  t0 --> t1 --> t2 --> t3 --> t4
+```
+
+*Five buckets. If minute 25 is still "what are the requirements?", the deep dive will not happen.*
+
+**Walkthrough.** Put a clock where you can see it: the [CoderPad](https://coderpad.io/) timer, the [interviewing.io](https://interviewing.io/) countdown, [Zoom](https://zoom.us/) meeting time, a phone. Write the five labels in the corner of [Excalidraw](https://excalidraw.com/) in minute zero. **Clarify** until the prompt is a sentence you both repeat. **Estimates** are back-of-the-envelope (Large-Scale Systems already taught the numbers) — a few lines, not a spreadsheet. **High-level** is clients → edge → app → store, plus the async path if the user should not wait. **Deep dive** is **one** bottleneck (the one the kind of interview implied). **Wrap** is trade-offs, SPOFs, what you would do with another hour. [diagrams.net](https://www.diagrams.net/) is slower to start; if they handed it to you, still spend the first five on words, not on aligning arrows.
+
+**Working rule:** **protect minutes 35-45.** A messy high-level plus a wrap beats a perfect storage engine with no failures named. Next chapter is the loop inside these buckets.
+
+### Signal vs Solution: What Gets You Hired
+
+**You use this when** you are hunting a **clever unique design** and the interviewer is hunting **signal**. Signal is evidence they could work with you. Solution is the boxes. They hire the first.
+
+```mermaid
+flowchart TB
+  sig[Signal: questions, trade-offs, using a hint]
+  sol[Solution: the boxes]
+  sig --> hire[Hire]
+  sol --> maybe[Maybe, if explained]
+```
+
+*A boring [PostgreSQL](https://www.postgresql.org/) plus [Redis](https://redis.io/) plus [Amazon SQS](https://aws.amazon.com/sqs/) you can defend beats a snowflake you cannot.*
+
+**Walkthrough.** Signal looks like: you asked who the user is; you cut a huge prompt; you said you'd start with [PostgreSQL](https://www.postgresql.org/) and add a cache when the read/write ratio says so; you took a hint and redrew. Solution looks like: the final diagram. Interviewers on [interviewing.io](https://interviewing.io/) and [Karat](https://karat.com/) replay the **conversation**, not only the PNG. A unique architecture copied from a blog is a weak signal if you cannot say what it costs. [Hello Interview](https://www.hellointerview.com/) and [Exponent](https://www.tryexponent.com/) both stress this: they are scoring the **path you took**.
+
+**Working rule:** **optimize for explained trade-offs, not for originality.** If the simple design works at the stated scale, draw the simple design.
+
+### Collaboration, Pushback, and Thinking Out Loud
+
+**You use this when** you are either **silent** at the board or **performing a monologue**. The interviewer is a collaborator. Push back with numbers. Think out loud in **sentences**, not a stream. Talking Out Loud Without Rambling (next chapter) is the drill; this heading is the **stance**.
+
+```mermaid
+sequenceDiagram
+  participant You
+  participant Board
+  participant Int as Interviewer
+  You->>Board: write a question
+  You->>Int: confirm
+  Int-->>You: hint or yes
+  You->>Board: draw one box
+```
+
+*Write, confirm, draw. Do not draw a private masterpiece, then narrate it.*
+
+**Walkthrough.** Shared cursor: [Excalidraw](https://excalidraw.com/) live, [FigJam](https://www.figma.com/figjam/) cursor, [Miro](https://miro.com/) follow-mode, [CoderPad](https://coderpad.io/) Draw, [Zoom](https://zoom.us/) annotate. Say the next action ("I'm going to put the store here because…") **before** the box. **Pushback:** if they say "a billion writes a second on one disk," do not nod — quote Numbers Worth Memorizing and cut the requirement. **Hints:** when they point at a box, treat it as a gift, not an insult. Silence while you think is fine for ten seconds; ninety seconds of silent [Lucidchart](https://www.lucidchart.com/) dragging is a collab miss. [Google Meet](https://meet.google.com/) / [Microsoft Teams](https://www.microsoft.com/microsoft-teams/) chat can hold the requirement list if the board is messy — still copy it onto the canvas.
+
+**Working rule:** **the interviewer can edit the prompt; you cannot ignore them.** Push back with a number. Take the hint. Narrate the next box.
+
+### When the Prompt is Vague or Huge
+
+**You use this when** the prompt is "design a social app" or "design Google" and you are about to **draw everything**. Vague and huge are different traps. Vague needs **questions**. Huge needs a **slice**. Common Challenges later owns the panic version; this heading is the first move.
+
+```mermaid
+flowchart TB
+  p[Prompt]
+  p --> vague{Vague?}
+  p --> huge{Huge?}
+  vague -->|yes| q[Ask and write scope]
+  huge -->|yes| slice[Pick 2-3 user stories]
+  q --> confirm[Confirm out loud]
+  slice --> confirm
+```
+
+*Vague: you do not know what "it" is. Huge: you know, and it is a company. Both end in a written, confirmed slice.*
+
+**Walkthrough.** **Vague:** "design a platform." Ask: who the user is, the one action they came for, read vs write, desktop vs mobile, online vs async. Write the answers. Stop when you have a sentence: "Logged-in users upload a photo and followers see it on a feed." **Huge:** pick **two or three stories** (upload, view, maybe search) and **park** the rest in a "not today" list on the canvas. Do not start Design YouTube in this chapter — applied designs are later. Confirm the slice. If they wanted a different slice, they will say so; that is collaboration, not failure. [Notion](https://www.notion.com/) / a [Google Doc](https://docs.google.com/) in some loops holds the requirement list — copy the slice onto [Excalidraw](https://excalidraw.com/) anyway so the sketch and the words match.
+
+**Working rule:** **no boxes until a confirmed sentence exists.** Vague → questions. Huge → a slice plus a parked list.
+
+### Product vs Infrastructure Rubrics Side by Side
+
+**You use this when** Product Interviews vs Infrastructure Interviews named the fork and you still need the **scorecard columns**. Same six signals. Different **evidence**.
+
+```mermaid
+flowchart LR
+  subgraph product [Product rubric]
+    api[API plus data model]
+    ux[User-waiting path]
+    fan[Fan-out / feed / upload]
+  end
+  subgraph infra [Infrastructure rubric]
+    repl[Replication]
+    cons[Consistency]
+    fail[Node death]
+  end
+```
+
+*Product: the user-waiting path. Infrastructure: the primitive under death and split brain. Do not mix the evidence and call it depth.*
+
+**Walkthrough.**
+
+| Score column | Product evidence | Infrastructure evidence |
+| --- | --- | --- |
+| Problem sense | Users, actions, scale of **people** | Clients of the primitive, SLA of **other services** |
+| Structure | Request path + async path | Client → replica → disk / log |
+| Trade-offs | SQL vs cache, fan-out on write vs read | Quorum vs latency, leader vs leaderless |
+| Depth | The hottest user path | Failure + consistency of the primitive |
+| Collaboration | Cutting features | Cutting guarantees |
+| Communication | API sketch they could implement | Operation list they could implement |
+
+Products you name in a **product** loop are building blocks ([PostgreSQL](https://www.postgresql.org/), [Redis](https://redis.io/), [Amazon S3](https://aws.amazon.com/s3/), [Cloudflare](https://www.cloudflare.com/), [Apache Kafka](https://kafka.apache.org/)). Products you name in an **infra** loop are often the thing being designed ([Redis](https://redis.io/)-shaped, [Apache Kafka](https://kafka.apache.org/)-shaped, [Prometheus](https://prometheus.io/)-shaped). [AWS Well-Architected](https://aws.amazon.com/architecture/well-architected/) still applies to both; [Google SRE](https://sre.google/sre-book/table-of-contents/) error budgets show up more in infra. Practice both kinds on [Hello Interview](https://www.hellointerview.com/) / [interviewing.io](https://interviewing.io/) so the fork is muscle memory.
+
+**Working rule:** **reuse the scorecard; change the evidence.** If you cannot fill the infra failure column, you are still in a product sketch.
+
+### Common Failure Modes in the Room
+
+**You use this when** you want the **short list of ways the loop dies** before you enter it. These are room failures, not system failures. System SPOFs wait in the wrap-up.
+
+```mermaid
+flowchart TB
+  start[Start]
+  start --> jump[Jump to boxes]
+  start --> silent[Silent drawing]
+  start --> logos[Logo salad]
+  start --> wrong[Deep-dive the wrong bottleneck]
+  start --> ignore[Ignore a hint]
+  start --> clock[No time for wrap]
+```
+
+*Six traps. Each has a one-line fix on the canvas.*
+
+**Walkthrough.** **Jump to boxes:** no sentence of scope — write it first (vague/huge heading). **Silent drawing:** collaboration heading; narrate. **Logo salad:** a box with no job — delete [Kubernetes](https://kubernetes.io/) if you cannot say what it does in this design. **Wrong bottleneck:** product loop on Raft, infra loop on the color of a button — re-read the kind. **Ignore a hint:** they just told you the rubric; redraw. **No wrap:** 45-minute timing; protect 35-45. Scripted designs from [Educative](https://www.educative.io/) / a blog that do not match **this** prompt are a seventh trap: you are answering yesterday's question. [Pramp](https://www.pramp.com/) and [interviewing.io](https://interviewing.io/) recordings make these visible; watch **your** silence, not their logos.
+
+**Working rule:** **if you recognize the trap, name it and fix the canvas.** Interviewers score recovery. They do not score never-stumbling.
+
+### How This Chapter Connects to the Working Loop
+
+**You use this when** this chapter felt like "how to interview" and you still need **where the next heading starts**. This chapter is the **room**. The Interview Working Loop is the **sequence**. Applied designs are **practice problems**. Do not start the loop here.
+
+```mermaid
+flowchart LR
+  here[This chapter: room, level, score]
+  loop[Working Loop: the 45-minute sequence]
+  applied[Applied designs: later]
+  here --> loop --> applied
+```
+
+*Room first. Sequence next. Problems at the end of the book. Skip the add-on if you only needed the skill.*
+
+**Walkthrough.** After this summary you will meet Clarify Functional and Non-Functional Requirements, estimates, API and data model, high-level, deep dives, wrap-up, diagramming under time pressure ([Excalidraw](https://excalidraw.com/), [diagrams.net](https://www.diagrams.net/)), and talking out loud. That is the loop. This chapter already named the clock, the kinds, the levels, and the scorecard so that loop has a place to sit. Classic Warm-Up Problems through Infrastructure and Platform Problems are **not** the next page. Common Challenges is how the loop fails under stress. If you are not interviewing, **stop after foundations** and skip both optional chapters.
+
+**Working rule:** **do not run the loop until the next chapter.** Do not open Design a URL Shortener to learn what a design interview is.
+
+### What Not to Memorize
+
+**You use this when** you are flash-carding twenty company designs and calling it prep. Memorize **levers**. Practice **drawing**. Do not memorize endings.
+
+```mermaid
+flowchart TB
+  no[Do not memorize]
+  no --> companies[Company-by-company designs]
+  no --> slogans[CAP as a slogan]
+  no --> logos[Logo lists]
+  yes[Do keep handy]
+  yes --> path[Request path]
+  yes --> nums[A few latency numbers]
+  yes --> loop[The five time buckets]
+```
+
+*Foundations you already have. Numbers Worth Memorizing already listed the numbers. This heading is the anti-script.*
+
+**Walkthrough.** **Do not** memorize a unique architecture per company name — this book refuses case studies for a reason, and the interviewer can change the constraint in minute two. **Do not** memorize "CAP says AP" as a sentence with no store. **Do not** memorize a [Kubernetes](https://kubernetes.io/) + [Kafka](https://kafka.apache.org/) + [Cassandra](https://cassandra.apache.org/) starter pack. **Do** keep the request path (Introduction), a handful of latencies (Large-Scale Systems), and the five buckets from the timing extra. **Do** redraw in [Excalidraw](https://excalidraw.com/) until the path is boring. [Mermaid](https://mermaid.js.org/) in notes is fine; the live loop is still a board. [Educative](https://www.educative.io/), [Hello Interview](https://www.hellointerview.com/), and [Exponent](https://www.tryexponent.com/) are practice **reps**, not an answer key to recite.
+
+**Working rule:** **if you cannot redraw it from a blank [Excalidraw](https://excalidraw.com/) in ten minutes, you memorized a picture, not a lever.** Delete the script. Keep the path.
+
+### Summary: System Design Interviews (Optional)
+
+This add-on is **optional** and sits **after foundations**, not at the front of the book. A system design interview is a **timed conversation on a shared canvas** ([Excalidraw](https://excalidraw.com/), [diagrams.net](https://www.diagrams.net/), [Miro](https://miro.com/), [FigJam](https://www.figma.com/figjam/), [CoderPad](https://coderpad.io/)), not a coding round ([LeetCode](https://leetcode.com/), [HackerRank](https://www.hackerrank.com/)) and not a quiz. Label **product vs infrastructure** in minute one; match **junior / senior / staff** with **scope**, not logos ([Levels.fyi](https://www.levels.fyi/), [Engineering Ladders](https://www.engineeringladders.com/)). Interviewers score **problem sense, structure, trade-offs, useful depth, collaboration** — write those columns on the margin. Extras (short pictures): a **45-minute clock**, **signal over snowflake**, **talk and push back**, **vague vs huge**, **two rubrics**, **six room traps**, **this chapter vs the Working Loop**, **what not to memorize**. There are no [CodeSandboxes](https://codesandbox.io/) and no company case studies. Next is **The Interview Working Loop** if you need the sequence. Applied designs stay at the end. Skip both optional chapters if you are here to design systems at work.
