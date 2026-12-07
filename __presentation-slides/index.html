@@ -11380,6 +11380,4240 @@ flowchart TB
 * Extras: 45-minute clock, signal over snowflake, talk and push back, vague vs huge, two rubrics, six traps, this vs the loop, what not to memorize <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
 * Draw the room in [Excalidraw](https://excalidraw.com/) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
 * Next: The Interview Working Loop <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+## The Interview Working Loop <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+## The Interview Working Loop <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  c[Clarify]
+  e[Estimate]
+  a[API plus model]
+  h[High-level]
+  d[One deep dive]
+  w[Wrap]
+  c --> e --> a --> h --> d --> w
+```
+
+*Six moves, one clock. Draw the labels in the corner of [Excalidraw](https://excalidraw.com/) in minute zero. The previous chapter already put minutes on these buckets.*
+
+---
+
+## The Interview Working Loop <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* System Design Interviews (Optional) was the room: a timed conversation on a shared canvas. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* This chapter is the sequence you run in those 45 minutes. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Skip both optional chapters if you are here to design systems at work. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Tools-heavy; no CodeSandboxes; no company case studies <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Clarify Functional and Non-Functional Requirements <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Clarify Functional and Non-Functional Requirements <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  prompt[Prompt]
+  prompt --> f[Functional: who, action, out of scope]
+  prompt --> n[NFR: latency, QPS, size, consistency]
+  f --> sentence[One confirmed sentence]
+  n --> sentence
+```
+
+*No boxes until a sentence exists. Vague prompts need questions. Huge prompts need a slice. Confirm out loud.*
+
+---
+
+### Clarify Functional and Non-Functional Requirements <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when the prompt is a product name and you are about to draw. Functional is what the user can do. Non-functional is how the path must behave (latency, scale, durability, consistency). Introduction already defined both. Here… <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: questions, a written sentence, numbers, a parked list. Boxes come after the interviewer nods. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Back-of-the-Envelope Estimates <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Back-of-the-Envelope Estimates <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  users[DAU] --> qps[QPS]
+  qps --> storage[Storage per year]
+  qps --> bw[Bandwidth]
+  qps --> boxes[How many boxes]
+```
+
+*Users → QPS → bytes → machines. Round to tens. A precise wrong number is worse than a rounded right one.*
+
+---
+
+### Back-of-the-Envelope Estimates <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when the NFR list still has "scale" as a vibe. Estimates are order-of-magnitude arithmetic so the next boxes have a size. They are not a spreadsheet and not a promise. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: three lines, powers of ten, an assumption you wrote down. Then pick a store that fits. Next: the API those numbers sit behind. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Sketch the API and Data Model <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Sketch the API and Data Model <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  client[Client] --> api[API: resources and verbs]
+  api --> model[(Records: who owns the key)]
+```
+
+*Name the calls and the keys. A box labeled "service" with no resource is a logo.*
+
+---
+
+### Sketch the API and Data Model <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when the path is still "the app." An API is the contract the client calls. A data model is the records you will store. You sketch both before the box diagram so the boxes have jobs. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: four endpoints, three records, one shard key. If you cannot name the primary key, you do not have a model yet. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### High-Level Design First <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### High-Level Design First <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  u[Client]
+  e[DNS / CDN / LB]
+  a[App]
+  db[(Primary store)]
+  c[(Cache)]
+  q[Queue]
+  u --> e --> a
+  a --> db
+  a --> c
+  a -.-> q
+```
+
+*The same path Introduction drew. Fill it with*
+
+---
+
+### High-Level Design First <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when you are about to deep-dive a cache before the request has a path. High-level is clients → edge → app → store, plus the async fork if the user should not wait. It should fit on one [Excalidraw](https://excalidraw.com/)… <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: one path the interviewer can finger-trace. Async is a dotted line with a reason. Then pick one box to open. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Pick the Right Deep Dives <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Pick the Right Deep Dives <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  kind{Product or infra?}
+  kind -->|product| hot[The path the user waits on]
+  kind -->|infra| fail[Death, split brain, the API of the primitive]
+  hot --> dive[Go deep]
+  fail --> dive
+```
+
+*The prompt implies the dive. A product loop on Raft is the wrong box. An infra loop on button color is the other miss.*
+
+---
+
+### Pick the Right Deep Dives <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when the high-level is up and 25 minutes remain. Depth is one bottleneck, maybe two if they are fast. The previous chapter already said product vs infrastructure. This heading is which box you open. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: announce the dive, go deep on that bottleneck, stop when the clock or a nod says so. Wrong-dive recovery is redrawing, not adding boxes. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Wrap-Up, Trade-offs, and Failure Modes <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Wrap-Up, Trade-offs, and Failure Modes <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  wrap[Wrap]
+  wrap --> t[Trade-off: two options, a pick]
+  wrap --> f[Failures: node, DC, overload]
+  wrap --> n[Not now: parked work]
+```
+
+*Trade-off, SPOF, parked list. Interviewers score this even when the middle was messy.*
+
+---
+
+### Wrap-Up, Trade-offs, and Failure Modes <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when minute 35 hit and the canvas still has no ending. Wrap is three lists: what you traded, what dies, what you would do with another hour. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: protect minutes 35–45. A messy path plus a wrap beats a perfect LSM tree with no failure story. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Diagramming Under Time Pressure <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Diagramming Under Time Pressure <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  words[Words first]
+  boxes[Boxes second]
+  arrows[Arrows third]
+  words --> boxes --> arrows
+```
+
+*Label, then rectangle, then line. Aligning pixels is not a deep dive.*
+
+---
+
+### Diagramming Under Time Pressure <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when the tool is fighting you and the clock is not. Diagramming is a habit, not an art skill. How We Practice already named the canvases. This heading is what survives a 45-minute timer. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: readable in five seconds from the other side of the table (or the Zoom tile). Pretty is optional. Next: the first five minutes, then the tools. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+#### What to Draw in the First Five Minutes <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+#### What to Draw in the First Five Minutes <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  m1[Minute 1: write the prompt back]
+  m2[Minutes 2-4: questions, sentence, NFRs]
+  m3[Minute 5: clients, edge, app, store]
+  m1 --> m2 --> m3
+```
+
+*A skeleton is four boxes. A design is later. If minute five has a service mesh, you started in the middle.*
+
+---
+
+#### What to Draw in the First Five Minutes <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when minute five is already a mesh of microservices. The first five minutes are words plus a skeleton, not a finished design. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: end minute five with a sentence and four boxes. Everything else is optional until estimates land. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+#### Excalidraw, diagrams.net, and Whiteboard Habits <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+#### Excalidraw, diagrams.net, and Whiteboard Habits <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  surf[Surface]
+  surf --> ex[Excalidraw: fast rectangles]
+  surf --> dio[diagrams.net: icons if you already know them]
+  surf --> board[Whiteboard: marker, big letters]
+  surf --> vendor[Miro / FigJam / CoderPad: their file, your habit]
+```
+
+*Same boxes on every surface. Freeze is a communication miss, not a tool miss.*
+
+---
+
+#### Excalidraw, diagrams.net, and Whiteboard Habits <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when the canvas is unfamiliar and you are about to freeze. The skill is the path. The tool is a surface. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: rectangles plus labels beat the official icon. If the tool is new, say so and keep talking. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Talking Out Loud Without Rambling <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Talking Out Loud Without Rambling <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+sequenceDiagram
+  participant You
+  participant Board
+  participant Int as Interviewer
+  You->>Int: I am going to put X here because Y
+  You->>Board: draw X
+  You->>Int: pause for a nod
+```
+
+*Announce, draw, pause. Not a podcast. Not a mime.*
+
+---
+
+### Talking Out Loud Without Rambling <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when you are either silent or narrating every pixel. Collaboration (previous chapter) was the stance. This heading is the sentence pattern. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: one sentence, one box, one pause. If you cannot finish the because, you are rambling. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Summary: The Interview Working Loop <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Summary: The Interview Working Loop <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* The loop is a clocked sequence, not a logo tour: clarify (a written sentence plus NFRs), estimate (three lines, powers of ten), API plus data model (four calls, three records, a shard key), high-level path (client → edg… <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Diagram under time pressure: words, then boxes, then arrows on [Excalidraw](https://excalidraw.com/), [diagrams.net](https://www.diagrams.net/), [Miro](https://miro.com/), [FigJam](https://www.figma.com/figjam/), [Coder… <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* First five minutes: sentence plus four boxes. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Talk with a because, then pause. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* There are no [CodeSandboxes](https://codesandbox.io/) and no company scripts. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+## Classic Warm-Up Problems <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+## Classic Warm-Up Problems <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  url[Shortener: encode plus redirect]
+  id[IDs: clock plus worker]
+  rl[Limiter: atomic window]
+  paste[Pastebin: blob plus TTL]
+```
+
+*Four problems, four bottlenecks. Same loop. Different dives.*
+
+---
+
+## Classic Warm-Up Problems <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* The Interview Working Loop was the sequence. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* This chapter is the first problems you run it on: a shortener, an ID factory, a limiter, a paste site. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* They are small on purpose. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Tools-heavy; no CodeSandboxes; no company case studies <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Design a URL Shortener <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Design a URL Shortener <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  u[Client]
+  api[API]
+  keys[(Key store)]
+  cache[(Redirect cache)]
+  u -->|POST long URL| api --> keys
+  u -->|GET /s/abc| api --> cache --> keys
+```
+
+*POST allocates a key. GET should bounce off a cache. The bottleneck is*
+
+---
+
+### Design a URL Shortener <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* A URL shortener turns a long URL into a short key and redirects the other way. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* The product is tiny. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* The load is not: writes are unique, reads are a stampede. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+#### Requirements for a URL Shortener <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+#### Requirements for a URL Shortener <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  f[POST create, GET redirect]
+  n[Unique keys, read-heavy, 100ms]
+  f --> slice[Confirmed slice]
+  n --> slice
+```
+
+*If they wanted analytics in this loop, they will say so after you park it.*
+
+---
+
+#### Requirements for a URL Shortener <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when the prompt is "tiny URL" and the board is still blank. Write the slice. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: one create, one redirect, uniqueness, read/write ratio. Then the encoding. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+#### Hash vs Counter vs Base62 <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+#### Hash vs Counter vs Base62 <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  long[Long URL]
+  long --> hash[Hash and truncate]
+  long --> ctr[Take next counter]
+  long --> id[Take unique id, Base62]
+  hash --> coll[Collision handling]
+  ctr --> hot[Single row hotspot]
+  id --> gen[Depends on ID service]
+```
+
+*Hash needs a collision plan. Counter needs sharding. Base62 is an encoding, not a uniqueness story.*
+
+---
+
+#### Hash vs Counter vs Base62 <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when "I'll MD5 the URL" is still the design. Three ways to get a short key, three failure modes. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: encoding ≠ uniqueness. Pick how you get a unique integer (or a unique alias), then encode. Counter ranges or a Snowflake-shaped id beat a global `INCR` at scale. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+#### Redirect Path, 301 vs 302, and Analytics <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+#### Redirect Path, 301 vs 302, and Analytics <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+sequenceDiagram
+  participant B as Browser
+  participant CDN as CDN / edge
+  participant API
+  participant Cache as Redis
+  participant DB as Key store
+  participant Q as Click log
+  B->>CDN: GET /s/abc
+  CDN-->>B: 301 if cached
+  CDN->>API: miss
+  API->>Cache: GET abc
+  Cache-->>API: long URL
+  API-->>B: 301 Location
+  API->>Q: click event
+```
+
+*Redirect first. Log later. A 301 that the browser and [Cloudflare](https://www.cloudflare.com/) remember never hits you again — which is great for latency and awkward for counts.*
+
+---
+
+#### Redirect Path, 301 vs 302, and Analytics <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when the write path is done and the GET is still "look up the DB." Redirect is the read-heavy path. 301 vs 302 is a cache decision. Analytics is an async path — it must not sit on the redirect. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: GET hits cache, then 30x, then a queue. Counting on the redirect row is how you miss the SLO. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+#### Custom Aliases, Expiry, and Abuse <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+#### Custom Aliases, Expiry, and Abuse <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  create[Create]
+  create --> alias{Custom alias?}
+  alias -->|yes| uniq[Unique constraint + reserved words]
+  alias -->|no| gen[Generated key]
+  create --> ttl[Optional expires_at]
+  create --> abuse[Rate limit, malware URL check]
+```
+
+*Aliases are user-supplied unique keys. Expiry is a TTL plus a sweeper. Abuse sits*
+
+---
+
+#### Custom Aliases, Expiry, and Abuse <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when the happy path works and the interviewer adds vanity names, TTLs, or bad actors. These are product knobs that change the data model, not decorations. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: alias = unique user key; expiry = TTL on cache and row; abuse = create-path. Do not put a malware scan on the 100ms GET. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Design a Unique ID Generator <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Design a Unique ID Generator <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  svc[Any service]
+  idgen[ID service]
+  svc -->|next id| idgen
+  idgen --> out[64-bit id]
+```
+
+*Callers should not all hit one SQL sequence. The dive is how you stay unique when clocks lie and nodes die.*
+
+---
+
+### Design a Unique ID Generator <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* This is not a user product. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* It is a primitive other services call: 64-bit (or 128-bit) ids that are unique, roughly ordered, and cheap. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* The bottleneck is coordination vs clock, not encoding. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+#### Requirements for Unique IDs <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+#### Requirements for Unique IDs <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  r[Requirements]
+  r --> unique[No duplicates]
+  r --> qps[High QPS, no hotspot]
+  r --> sort[Optional: time-ordered]
+  r --> gap[Gaps OK]
+```
+
+*Gaps are fine. Duplicates are not. Total order across datacenters is a trap unless they paid for it.*
+
+---
+
+#### Requirements for Unique IDs <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when "just UUID" or "just autoincrement" is the whole design. Write what unique means here. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: unique + fast + (maybe) sortable. Perfect sequential order is usually out of scope. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+#### UUID vs Ticket Servers vs Snowflake <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+#### UUID vs Ticket Servers vs Snowflake <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  want[Need an id]
+  want --> uuid[Local UUID/ULID]
+  want --> ticket[Ask a ticket server]
+  want --> snow[Compose time, worker, seq]
+```
+
+*UUID needs no network and no clock coordination (v4). Tickets need a network hop. Snowflake needs a clock you trust*
+
+---
+
+#### UUID vs Ticket Servers vs Snowflake <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when the board has one box labeled "IDs." Three families, three trade-offs. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: no order needed → UUID. Order + no extra hop → Snowflake-shaped. Simplest ops at low QPS → ranged tickets. Do not run a global `INCR` at tweet scale. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+#### Clock Drift and Datacenter IDs <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+#### Clock Drift and Datacenter IDs <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  ntp[NTP / chrony]
+  clk[Local clock]
+  ntp --> clk
+  clk --> snow[Time bits]
+  zk[etcd / coordinator]
+  zk --> wid[Worker id lease]
+  wid --> snow
+  snow --> seq[Per-ms sequence]
+```
+
+*Time bits come from a clock you watch. Worker bits come from a lease you can lose. Sequence is the easy part.*
+
+---
+
+#### Clock Drift and Datacenter IDs <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when snowflake is on the board and NTP is still magic. The remaining failure is time goes backwards and two workers share an id. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: never emit on a clock that went backwards; never mint without a live worker lease. Gaps are OK. Duplicate worker ids are an incident. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Design a Rate Limiter <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Design a Rate Limiter <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  req[Request]
+  rl[Limiter]
+  app[App]
+  req --> rl -->|allow| app
+  rl -->|deny 429| req
+```
+
+*The limiter is*
+
+---
+
+### Design a Rate Limiter <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* A rate limiter sheds load so one caller cannot eat the fleet. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Algorithms already taught token bucket / leaky bucket / sliding window. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* This problem is where it sits and how many nodes share a counter without racing. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+#### Requirements for Rate Limiting <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+#### Requirements for Rate Limiting <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  who[Key: user / IP / token]
+  what[Budget: N per window]
+  where[Where in the path]
+  who --> spec[Limit spec]
+  what --> spec
+  where --> spec
+```
+
+*A spec is `{key, N, window, action}`. Without a key, you are limiting "the internet" as one bucket.*
+
+---
+
+#### Requirements for Rate Limiting <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when "add Redis INCR" is the whole design. Write who is limited, to what, per what window. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: name the key, the budget, fail-open vs fail-closed. Then the algorithm is a detail. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+#### Distributed Rate Limits and Race Conditions <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+#### Distributed Rate Limits and Race Conditions <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+sequenceDiagram
+  participant G1 as Gateway 1
+  participant G2 as Gateway 2
+  participant R as Redis
+  G1->>R: INCR user:42 window
+  G2->>R: INCR user:42 window
+  R-->>G1: 51
+  R-->>G2: 52
+```
+
+*Two gateways, one key. If INCR is not atomic (or you GET-then-SET), both see 50 and both allow.*
+
+---
+
+#### Distributed Rate Limits and Race Conditions <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when each [NGINX](https://nginx.org/) replica has its own counter and the user got N × replicas requests. Local limits are easy and wrong at the fleet. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: one atomic increment per request, shared store, an explicit fail mode. Per-replica counters are a bug with extra steps. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+#### Where the Rate Limiter Sits in the Path <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+#### Where the Rate Limiter Sits in the Path <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  e[Edge / CDN]
+  g[API gateway]
+  s[Sidecar / mesh]
+  a[App middleware]
+  e --> g --> s --> a
+```
+
+*Farther left: cheaper, less identity. Farther right: user-aware, you already spent CPU.*
+
+---
+
+#### Where the Rate Limiter Sits in the Path <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when the algorithm is picked and the box is still floating. Placement changes what you protect and what you can key on. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: put the limiter in front of the expensive hop, with the identity that hop needs. Two layers beat one perfect box. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Design Pastebin <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Design Pastebin <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  u[Client]
+  api[API]
+  meta[(Paste metadata)]
+  blob[(Object store)]
+  u -->|POST text| api
+  api --> meta
+  api --> blob
+  u -->|GET /p/id| api --> meta --> blob
+```
+
+*Small JSON in a database. Body in object storage. The GET is public and cacheable unless the paste is private.*
+
+---
+
+### Design Pastebin <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* Pastebin is a shortener's cousin that stores a blob of text, not a URL. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* The bottleneck is metadata vs bytes, plus expiry and privacy on a read-heavy public link. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* If your picture is identical to the shortener, you stored the paste in the wrong place. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+#### Requirements for Pastebin <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+#### Requirements for Pastebin <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  create[Create paste]
+  read[Read by id]
+  vis[Public / unlisted / private]
+  ttl[Optional expiry]
+```
+
+*Visibility is an ACL. Expiry is a TTL. Size is why this is not a VARCHAR in the user table.*
+
+---
+
+#### Requirements for Pastebin <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when the prompt is "paste site" and you are about to reuse the entire shortener. Write what is different. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: id, blob, visibility, TTL. If the body is in the same row as the owner email, you will regret the viral paste. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+#### Paste Metadata vs Blob Storage <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+#### Paste Metadata vs Blob Storage <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  post[POST]
+  post --> meta[(PostgreSQL: id, vis, ttl, etag)]
+  post --> obj[S3: pastes/id]
+  get[GET]
+  get --> meta
+  get --> obj
+```
+
+*Look up policy in SQL. Fetch bytes from [Amazon S3](https://aws.amazon.com/s3/) / [GCS](https://cloud.google.com/storage) / [Azure Blob Storage](https://azure.microsoft.com/products/storage/blobs) / [MinIO](https://min.io/). A 2MB `TEXT` in [PostgreSQL](https://www.postgresql.…*
+
+---
+
+#### Paste Metadata vs Blob Storage <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when `pastes` is still one table with a `TEXT` column. Metadata is id, owner, visibility, expiry, size, content-type. The body is an object. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: policy in the database, bytes in the object store, a size cutoff you wrote down. Viral traffic should hit the CDN, not the primary. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+#### Expiry, Privacy, and Read-Heavy Traffic <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+#### Expiry, Privacy, and Read-Heavy Traffic <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  vis{Visibility}
+  vis -->|public| cdn[CDN cache]
+  vis -->|unlisted| origin[Origin, no listing]
+  vis -->|private| auth[Auth cookie / password]
+  ttl[TTL] --> sweep[Expire object + row + CDN]
+```
+
+*Unlisted is not private — it is an unguessable URL. Private needs a check*
+
+---
+
+#### Expiry, Privacy, and Read-Heavy Traffic <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when the two stores exist and a paste still lives forever on a CDN after "delete" or leaks because it was cached as public. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: CDN only for public; purge on delete; TTL in three places (row, object, cache). Unlisted ≠ private. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Summary: Classic Warm-Up Problems <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Summary: Classic Warm-Up Problems <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* Four small designs, four bottlenecks: a URL shortener is unique keys plus a cached redirect (Base62 of an id, not a hope-hash; 301 vs 302 vs async click logs; aliases/expiry/abuse on create). <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* A unique ID generator is coordination vs clock (UUID when you need no order, ranged tickets at low ops, Snowflake-shaped bits with rollback guards and worker leases). <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* A rate limiter is an atomic shared counter sitting in front of the expensive hop (fail-open vs fail-closed written down). <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Pastebin splits metadata from blobs, then fights CDN vs privacy vs TTL. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Draw each path in [Excalidraw](https://excalidraw.com/). <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+## Social and Content Platforms <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+## Social and Content Platforms <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  tw[Twitter: graph fan-out]
+  ig[Instagram: upload pipeline]
+  nf[News feed: rank plus cache]
+  yt[YouTube: transcode plus ABR]
+  nf2[Netflix: catalog plus ISP cache]
+```
+
+*Posts, photos, ranking, user video, studio video. Five products, five dives.*
+
+---
+
+## Social and Content Platforms <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* Classic Warm-Up Problems were small primitives. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* This chapter is feeds and media: Twitter-shaped posts, Instagram-shaped photos, a generic news feed, YouTube-shaped upload+play, Netflix-shaped catalog+ISP cache. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Same working loop. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Tools-heavy; no CodeSandboxes; no company case studies <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Design Twitter <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Design Twitter <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  post[POST tweet]
+  graph[(Follow graph)]
+  ut[(User timeline)]
+  ht[(Home timeline cache)]
+  post --> ut
+  post --> graph
+  graph --> ht
+```
+
+*User timeline is "what I tweeted" — easy, keyed by me. Home timeline is "what I should see" — the fan-out problem.*
+
+---
+
+### Design Twitter <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* A Twitter-shaped product is short posts + a follow graph + two timelines. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* The hard part is not storing a 280-character row. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* It is getting a post to millions of home timelines without melting a celebrity shard. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+#### Requirements for Twitter <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+#### Requirements for Twitter <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  must[Post, follow, two timelines]
+  park[Search, DMs, ads, Spaces]
+  nfr[Seconds of lag OK; celebrity is the scale]
+```
+
+*Write the two timelines on the board. If they wanted search, they will unshelve it.*
+
+---
+
+#### Requirements for Twitter <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when the prompt is "design Twitter" and you are about to build DMs, ads, and Blue. Slice it. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: two timelines, a graph, a celebrity story. Media is a later design. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+#### Fan-out on Write vs Fan-out on Read <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+#### Fan-out on Write vs Fan-out on Read <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  tweet[New tweet]
+  tweet --> w[Write fan-out: push to N lists]
+  tweet --> r[Read fan-out: pull from N user timelines]
+```
+
+*Normal users: write fan-out. Celebrities: skip the 50M push, mix in at read. That hybrid is the actual design, not a slogan.*
+
+---
+
+#### Fan-out on Write vs Fan-out on Read <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when "push the tweet to every follower's cache" and "pull at read time" are still the same sentence. They are opposite CPU/storage bets. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: hybrid fan-out keyed on follower count. A pure write fan-out is a celebrity outage. A pure read fan-out is a slow home for everyone. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+#### Home Timeline, User Timeline, and Search <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+#### Home Timeline, User Timeline, and Search <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  ut[User timeline: tweets by user_id]
+  ht[Home: precomputed ids plus celebrity merge]
+  se[Search: inverted index, not Redis]
+```
+
+*User timeline is a query. Home is a cache. Search is a different product — [OpenSearch](https://opensearch.org/) / [Elasticsearch](https://www.elastic.co/elasticsearch) / [Apache Solr](https://solr.apache.org/) / [Vespa](https://vespa.ai/).*
+
+---
+
+#### Home Timeline, User Timeline, and Search <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when fan-out is picked and the three read APIs are still one box. They have different keys and different freshness. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: three read paths, three stores. Home is not `SELECT FROM tweets JOIN follows`. Search is not home with a query string. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+#### Celebrities, Trends, and Hot Partitions <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+#### Celebrities, Trends, and Hot Partitions <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  celeb[Celebrity tweet]
+  celeb --> skip[Skip 50M LPUSH]
+  celeb --> merge[Home read merges that user timeline]
+  celeb --> hot[Hot tweet_id: cache body, not one SQL row]
+  trend[Hashtag]
+  trend --> cms[Count-Min / separate counter service]
+```
+
+*Do not shard tweets by tweet_id if one id is the Super Bowl. Cache the body. Count hashtags off the write path.*
+
+---
+
+#### Celebrities, Trends, and Hot Partitions <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when hybrid fan-out is on the board and a hot key still takes down a shard. Celebrities are a partition problem. Trends are a count problem. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: celebrity = skip write fan-out + cache the body + never COUNT the main table for trends. Hot keys are a cache problem; hot shards are a key-design problem. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Design Instagram <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Design Instagram <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  phone[Phone]
+  upload[Upload API]
+  raw[(Object store: original)]
+  worker[Thumb / transcode workers]
+  cdn[CDN]
+  feed[Feed of image URLs]
+  phone --> upload --> raw --> worker --> cdn --> feed
+```
+
+*User waits on "accepted." Thumbs happen async. The feed never serves the original TIFF.*
+
+---
+
+### Design Instagram <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* Instagram-shaped is photos first. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* The graph and feed look Twitter-adjacent. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* The bottleneck is the upload pipeline: bytes, thumbnails, a CDN, then a feed of image URLs, not 280 characters. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+#### Requirements for Instagram <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+#### Requirements for Instagram <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  up[Reliable upload]
+  thumbs[Derivatives]
+  feed[Follow-graph feed of URLs]
+```
+
+*Three jobs. The graph is necessary. It is not the hard part until the bytes land.*
+
+---
+
+#### Requirements for Instagram <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when the prompt is photos and the board is already a tweet service. Write bytes. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: accepted upload, async derivatives, feed of CDN URLs. Do not put 12MB in [PostgreSQL](https://www.postgresql.org/). <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+#### Upload Path, Thumbnails, and CDN <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+#### Upload Path, Thumbnails, and CDN <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+sequenceDiagram
+  participant P as Phone
+  participant API
+  participant S3 as Object store
+  participant Q as Queue
+  participant W as Worker
+  participant CDN
+  P->>API: create photo row (processing)
+  API-->>P: presigned PUT
+  P->>S3: PUT original
+  P->>API: complete
+  API->>Q: derive job
+  Q->>W: thumbs, strip EXIF
+  W->>S3: put derivatives
+  W->>CDN: purge / new keys
+```
+
+*API writes metadata. Phone writes bytes. Workers write thumbs. CDN serves thumbs. [imgproxy](https://imgproxy.net/) / [Thumbor](https://thumbor.org/) / [libvips](https://www.libvips.org/) / [Amazon Elastic Transcoder](https://aws.amazon.com/elastictranscoder/) / [AWS MediaConv…*
+
+---
+
+#### Upload Path, Thumbnails, and CDN <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when `POST /photos` still proxies the file through the API box. Mobile plus a 20MB original wants a direct-to-object path. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: presign, process async, serve variants from the edge. The API process is not an image codec. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+#### Follow Graph and Photo Feed <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+#### Follow Graph and Photo Feed <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  photoRow[Photo row: id, owner, variants]
+  graph[(Follow graph)]
+  home[(Home list of photo ids)]
+  photoRow --> home
+  graph --> home
+```
+
+*Fan-out ids, not JPEGs. The GET hydrates ids → metadata → CDN URLs. Do not store images in Redis.*
+
+---
+
+#### Follow Graph and Photo Feed <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when thumbs exist and home is still `SELECT * FROM photos JOIN follows`. The feed is Twitter's hybrid fan-out of photo ids, plus image URLs already on a CDN. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: fan-out ids; hydrate URLs; never fan-out bytes. Celebrity photos still skip the 50M push. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+#### Stories, Likes, and Counters <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+#### Stories, Likes, and Counters <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  story[Story object TTL 24h]
+  story --> cdn[CDN + Redis list per user]
+  like[Like]
+  like --> counter[Redis / counter service]
+  like --> rel[(user, photo) uniqueness]
+```
+
+*Stories die on a timer (row, object lifecycle, CDN). Likes: a set for "did I like" plus a counter for the number — two structures, one click.*
+
+---
+
+#### Stories, Likes, and Counters <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when the feed works and the interviewer adds 24h stories and hearts. Stories are a TTL product. Likes are a hot counter. Neither belongs in the photo row's `likes INT`. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: TTL stories in three places; likes are a counter service plus a uniqueness row. The photo table is not a scoreboard. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Design a News Feed <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Design a News Feed <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  cand[Candidates: friends, groups, ads]
+  rank[Ranker]
+  cache[(Feed cache of ranked ids)]
+  cand --> rank --> cache --> ui[Page]
+```
+
+*Retrieve, rank, cache a page, serve. Twitter's dive was fan-out. This dive is*
+
+---
+
+### Design a News Feed <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* A news feed is the ranking problem hiding inside Twitter/Instagram/Facebook-shaped products. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* This heading is not "Twitter again." The bottleneck is what to show next: candidates, rank, freshness, pagination, dedup — with a cache that is wrong the moment a friend posts. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+#### Requirements for a News Feed <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+#### Requirements for a News Feed <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  src[Sources: follows, groups]
+  slo[First page 200ms]
+  fresh[Close-friend freshness]
+```
+
+*If they want "For You" ML, say you'd call a ranker service and park the model. The system is still candidates → rank → cache.*
+
+---
+
+#### Requirements for a News Feed <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when the prompt is "news feed" without a brand. Write sources and SLO of freshness. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: sources, first-page latency, freshness SLO. Ranking is in scope; training GPUs are not (unless they insist). <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+#### Ranking, Freshness, and Personalization <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+#### Ranking, Freshness, and Personalization <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  recency[Recency: easy, stale-proof]
+  score[Score: p(click) from features]
+  mix[Mix: slots for recency, close friends, pages]
+  recency --> mix
+  score --> mix
+```
+
+*A 100% model feed will hide the tweet that happened 10 seconds ago. A 100% recency feed ignores the ranker you paid for.*
+
+---
+
+#### Ranking, Freshness, and Personalization <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when the feed is still `ORDER BY created_at DESC`. Ranked feeds beat recency on engagement and hurt freshness. You must say the mix. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: candidates, a score, reserved recency slots. "The model orders everything" fails the freshness SLO. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+#### Feed Cache, Pagination, and Dedup <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+#### Feed Cache, Pagination, and Dedup <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+sequenceDiagram
+  participant U as User
+  participant API
+  participant FC as Feed cache
+  participant R as Ranker
+  U->>API: GET feed?cursor=
+  API->>FC: page of ids
+  alt cold
+    API->>R: rebuild list
+    R->>FC: SET ids
+  end
+  API-->>U: items plus cursor
+```
+
+*Cursor is a position in*
+
+---
+
+#### Feed Cache, Pagination, and Dedup <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when ranking works once and every scroll re-ranks the universe. Cache a ranked id list per user, paginate through that list, and dedup what you already showed. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: materialize a list, cursor through it, dedup on hydrate. Re-rank every request is how you miss 200ms. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Design YouTube <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Design YouTube <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  up[Upload]
+  orig[(Original)]
+  xcode[Transcode ladder]
+  pack[HLS / DASH packager]
+  cdn[CDN]
+  play[Player]
+  up --> orig --> xcode --> pack --> cdn --> play
+```
+
+*Hours of CPU per upload. The user who*
+
+---
+
+### Design YouTube <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* YouTube-shaped is user-uploaded video: a file that must become many bitrates, then play without buffering, then comments/views/recs. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* The bottleneck is transcoding + adaptive playback, not the follow graph. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Netflix next is studio catalog + ISP caches — do not copy this picture there. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+#### Requirements for YouTube <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+#### Requirements for YouTube <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  up[Resumable upload]
+  proc[Async ladder]
+  play[ABR start < 2s]
+```
+
+*Upload reliability, process throughput, play latency. Three different SLOs.*
+
+---
+
+#### Requirements for YouTube <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when the prompt is video and the board is Instagram with a `.mp4`. Write ladder and startup. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: resumable in, ladder async, ABR out. One MP4 URL is a demo, not a design. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+#### Upload, Transcoding, and Adaptive Bitrate <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+#### Upload, Transcoding, and Adaptive Bitrate <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  tus[Resumable upload]
+  tus --> orig[Original in S3]
+  orig --> q[Job queue]
+  q --> w[FFmpeg / MediaConvert workers]
+  w --> r1080[1080p]
+  w --> r720[720p]
+  w --> r480[480p]
+  r1080 --> m3u8[HLS / DASH manifest]
+  r720 --> m3u8
+  r480 --> m3u8
+```
+
+*Workers: [FFmpeg](https://ffmpeg.org/), [AWS Elemental MediaConvert](https://aws.amazon.com/mediaconvert/), [Google Transcoder API](https://cloud.google.com/transcoder), [Azure Media Services](https://azure.microsoft.com/products/media-services), [Bitmovin](https://bitmovin.co…*
+
+---
+
+#### Upload, Transcoding, and Adaptive Bitrate <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when `POST /videos` still means "save the file and return the same URL." Adaptive bitrate is many renditions + a manifest. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: multipart in, queue, ladder, manifest. The player never downloads the original. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+#### Playback, CDN, and Thumbnails <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+#### Playback, CDN, and Thumbnails <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+sequenceDiagram
+  participant Pl as Player
+  participant CDN
+  participant API
+  Pl->>API: watch page (metadata, manifest URL)
+  Pl->>CDN: GET master.m3u8
+  Pl->>CDN: GET segment.ts
+```
+
+*HTML from you. Segments from [CloudFront](https://aws.amazon.com/cloudfront/) / [Fastly](https://www.fastly.com/) / [Akamai](https://www.akamai.com/) / [Cloudflare Stream](https://www.cloudflare.com/products/cloudflare-stream/) / [Mux](https://www.mux.com/). Thumbnails are a*
+
+---
+
+#### Playback, CDN, and Thumbnails <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when renditions exist and play still hits origin. Playback is edge + player, not your API. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: API = metadata + auth token; CDN = segments + thumbs. If the API box is sending video, the design is already over. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+#### Comments, Views, and Recommendations <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+#### Comments, Views, and Recommendations <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  cmt[Comments: threaded, cache per video]
+  views[Views: async counters]
+  rec[Recs: candidate plus rank funnel]
+```
+
+*Comments are a social product on a video id. Views are Pastebin-level analytics —*
+
+---
+
+#### Comments, Views, and Recommendations <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when playback works and the interviewer wants the side surfaces. Each is a different store. None of them should sit on the segment path. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: play path has no comments, no SQL views, no ranker. Side surfaces fail open (empty comments, approximate views, popular-now recs). <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Design Netflix <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Design Netflix <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  studio[Ingest from studio]
+  cat[(Catalog)]
+  oc[ISP caches / Open Connect-shaped]
+  tv[TV app]
+  rec[Home rows]
+  studio --> cat
+  cat --> oc --> tv
+  rec --> tv
+```
+
+*You control the files. You push them*
+
+---
+
+### Design Netflix <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* Netflix-shaped is a catalog you own, played on TVs, with files already at the ISP. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* The bottleneck is Open Connect-style placement + catalog + personalization, not user upload. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* If you redrew YouTube's transcode ladder as the dive, you designed the wrong company-shaped product. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+#### Requirements for Netflix <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+#### Requirements for Netflix <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  catalog[Metadata you own]
+  bits[Files at the edge / ISP]
+  peak[Prime-time planned, not a surprise]
+```
+
+*YouTube's peak is a viral upload. Netflix's peak is Thursday 8pm — capacity you can*
+
+---
+
+#### Requirements for Netflix <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when the prompt is Netflix and the board is YouTube. Write catalog and where bits live. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: catalog + pre-positioned bits + planned peak. Transcode still exists (ingest), but it is not the user-facing bottleneck. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+#### Catalog, Playback, and Open Connect <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+#### Catalog, Playback, and Open Connect <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  play[Play request]
+  play --> steer[Steer to nearest cache]
+  steer --> oc[ISP cache hit]
+  steer --> cloud[Cloud CDN / origin miss]
+```
+
+*Steering: [GeoDNS](https://www.cloudflare.com/learning/dns/dns-records/) / [Amazon Route 53](https://aws.amazon.com/route53/) / [NS1](https://ns1.com/) / [Control Plane](https://www.controlplane.com/) / anycast. Hit: a cache you placed. Miss: [Open Connect](https://openconnect…*
+
+---
+
+#### Catalog, Playback, and Open Connect <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when "CDN" is still one cloud logo. Open Connect-shaped means you ship appliances (or partnerships) so popular titles are already in the ISP. Cloud CDN is the fallback, not the design. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: push popular titles out before prime time; steer play to that cache; catalog is a cached metadata path. Origin fill is the miss, not the happy path. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+#### Personalization and A/B at Scale <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+#### Personalization and A/B at Scale <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  profile[Profile]
+  rows[Row candidates: continue, genre, because-you-watched]
+  rank[Rank titles inside rows]
+  ab[A/B assignment]
+  profile --> rows --> rank --> home[Home]
+  ab --> rank
+```
+
+*Rows are retrieval. Ranking is order. A/B pins a user to a ranker. The play path does*
+
+---
+
+#### Personalization and A/B at Scale <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when the ISP cache is drawn and the home screen is still "top 10 globally." Netflix-shaped rows are ranked per profile. A/B is how you change that without a hard cut. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: personalize the browse path; keep the play path dumb and cached. A/B is a sticky assignment, not a coin flip per request. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Summary: Social and Content Platforms <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Summary: Social and Content Platforms <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* Five products, five bottlenecks: Twitter-shaped is a follow graph and hybrid fan-out (write for normals, read-merge for celebrities) plus hot tweet bodies and off-path trends. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Instagram-shaped is a presigned upload, async thumbs, CDN variants, then fan-out of ids (stories TTL, likes as counters). <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* News feed is candidates → rank → materialize a list with recency slots, cursors, and dedup — not Twitter copied. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* YouTube-shaped is resumable upload, transcode ladder, HLS/DASH, CDN segments; comments/views/recs stay off the play path. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Netflix-shaped is a catalog plus pre-positioned ISP caches and browse personalization; prime time is planned. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+## Messaging and Notifications <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+## Messaging and Notifications <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  wa[Chat: receipts plus groups]
+  n[Notifications: many channels]
+  z[Meetings: SFU media]
+```
+
+*Chat is a store-and-forward log. Notifications are a policy engine. Meetings are a real-time media plane. Do not reuse one picture.*
+
+---
+
+## Messaging and Notifications <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* Social and Content Platforms were feeds and media. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* This chapter is messages that must arrive: WhatsApp-shaped chat, a multi-channel notification platform, Zoom-shaped meetings. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* The bottlenecks are delivery receipts, channel policy, and media bandwidth — not fan-out of photo ids. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Tools-heavy; no CodeSandboxes; no company case studies <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Design WhatsApp <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Design WhatsApp <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  a[Sender]
+  gw[Connection gateway]
+  store[(Message store)]
+  b[Recipient device]
+  a --> gw --> store --> gw --> b
+```
+
+*If B is offline, the store holds the message. The gateway is a*
+
+---
+
+### Design WhatsApp <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* WhatsApp-shaped chat is one-to-one and groups, online or off, with ticks that mean something. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* The bottleneck is delivery semantics + group fan-out + presence, not "WebSocket plus Postgres." Messages are small. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Being last-writer on a group of 1,024 people is not. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+#### Requirements for WhatsApp <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+#### Requirements for WhatsApp <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  send[Send even if peer is off]
+  ticks[Sent / delivered / read]
+  grp[Groups up to N members]
+```
+
+*Store-and-forward is the product. A WebSocket that drops messages when the app backgrounds is not.*
+
+---
+
+#### Requirements for WhatsApp <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when the prompt is chat and the board is a feed. Write devices and offline. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: durable inbox, receipts, a group size. Encryption is a named box. Presence is a later heading. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+#### One-to-One Messages and Delivery Receipts <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+#### One-to-One Messages and Delivery Receipts <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+sequenceDiagram
+  participant A as A
+  participant GW as Gateway
+  participant DB as Inbox store
+  participant B as B
+  A->>GW: msg
+  GW->>DB: append A's outbox and B's inbox
+  GW-->>A: ack (sent)
+  GW->>B: push if connected
+  B->>GW: delivered
+  GW->>A: receipt
+```
+
+*Ack to A after*
+
+---
+
+#### One-to-One Messages and Delivery Receipts <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when "I'll use WebSockets" is the design. The path is append to an inbox, then push if online. Receipts are extra messages, not a column you update on the sender's hope. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: persist, then ack, then push, then receipts. A gateway without a store is a chat that lies when the phone sleeps. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+#### Group Chat Fan-out <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+#### Group Chat Fan-out <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  send[One send]
+  send --> log[Append to group log]
+  send --> inbox[Copy to each member inbox]
+```
+
+*Shared log: cheap write, read fan-out, harder receipts per member. Per-inbox copy: easy unread counts, N writes. Pick with a group-size threshold.*
+
+---
+
+#### Group Chat Fan-out <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when 1:1 works and a group of 512 is still "send to the group row." Group send is fan-out to member inboxes (or a shared log members pull). It is not Twitter celebrity fan-out — N is hundreds, not millions — but it is a wr… <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: threshold: copy inboxes while N is small; switch to a group log when N is large. Receipts follow the model you picked (per-member cursor vs per-copy). <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+#### Online Presence and Media Messages <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+#### Online Presence and Media Messages <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  ping[Heartbeat]
+  ping --> pres[(Redis: user → last_seen, gateway)]
+  media[Photo]
+  media --> s3[Object store]
+  media --> msg[Message: media_id]
+```
+
+*Presence expires. A "last seen 3s ago" is a TTL, not a row you UPDATE on every keystroke in SQL. Media messages are ids.*
+
+---
+
+#### Online Presence and Media Messages <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when chat works and the UI still needs green dots and photos. Presence is a soft-state lease. Media is Pastebin: upload bytes, send a pointer. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: presence = TTL in Redis; media = object + pointer. The message log stays small. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Design a Notification System <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Design a Notification System <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  ev[Event]
+  orch[Orchestrator]
+  pref[(Preferences)]
+  orch --> pref
+  orch --> push[APNs / FCM]
+  orch --> email[SES / SendGrid]
+  orch --> sms[Twilio / SNS]
+  orch --> inapp[In-app inbox]
+```
+
+*One event, many channels, a policy in the middle. Chat was "deliver this ciphertext." This is "should we text them at 3am?"*
+
+---
+
+### Design a Notification System <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* A notification system is not chat. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* It is a fan-out to channels (push, email, SMS, in-app) with priority, batching, quiet hours, and user prefs. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* The bottleneck is policy + retries without dupes, not a WebSocket inbox. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+#### Requirements for Notifications <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+#### Requirements for Notifications <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  in[Event in]
+  pol[Policy]
+  out[Channel out]
+  in --> pol --> out
+```
+
+*If they wanted only mobile push, park email/SMS. Write the SLA per class of event.*
+
+---
+
+#### Requirements for Notifications <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when the prompt is "notifications" and the board is WhatsApp. Write channels and opt-out. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: event in, policy, channel out, an idempotency key. Chat receipts are not this product. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+#### Push, Email, SMS, and In-App Channels <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+#### Push, Email, SMS, and In-App Channels <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  orch[Orchestrator]
+  orch --> apns[APNs]
+  orch --> fcm[FCM]
+  orch --> web[Web Push]
+  orch --> ses[Email]
+  orch --> tw[SMS]
+  orch --> inbox[Your inbox table]
+```
+
+*Providers: [Apple APNs](https://developer.apple.com/documentation/usernotifications), [Firebase Cloud Messaging](https://firebase.google.com/docs/cloud-messaging), [Web Push](https://web.dev/articles/push-notifications-overview), [Amazon SES](https://aws.amazon.com/ses/), [Sen…*
+
+---
+
+#### Push, Email, SMS, and In-App Channels <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when policy is "send everywhere" and each provider is a different failure domain. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: one worker fleet per channel, tokens you can invalidate, templates you own. A single "notify" function that calls four APIs in-request is how you timeout. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+#### Priority, Batching, and Quiet Hours <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+#### Priority, Batching, and Quiet Hours <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  ev[Event]
+  ev --> prio{Priority?}
+  prio -->|security / 2FA| now[Immediate]
+  prio -->|social| batch[Buffer then fold]
+  prio -->|marketing| quiet[Hold for quiet hours]
+```
+
+*2FA does not batch. Likes do. Marketing does not break quiet hours. Put the class on the event.*
+
+---
+
+#### Priority, Batching, and Quiet Hours <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when every event is "send now." Priority jumps the queue. Batching turns 40 "X liked your photo" into one. Quiet hours are a user TZ rule, not a sleep() in the worker. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: class on the event: now vs batch vs hold. Quiet hours are data, not a global night. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+#### Retries, Dedup, and User Preferences <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+#### Retries, Dedup, and User Preferences <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  key[Idempotency: event_id + channel + user]
+  key --> sent[(Sent-log)]
+  pref[(Prefs: channel × type)]
+  pref --> skip[Skip]
+```
+
+*If `event_id+sms` exists, do not send. If pref says no SMS, do not send. Retries hit the same key.*
+
+---
+
+#### Retries, Dedup, and User Preferences <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when providers retry and the user got three texts. At-least-once delivery into exactly-once effect. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: prefs first, sent-log second, then the provider. Retry without a key is how password-reset storms happen. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Design Zoom <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Design Zoom <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  sig[Signaling: join, SDP, roster]
+  media[Media: RTP via SFU]
+  cli[Clients]
+  cli --> sig
+  cli --> media
+```
+
+*Signaling is small and reliable (who is in the room). Media is large and lossy-tolerant (audio/video). They are*
+
+---
+
+### Design Zoom <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* Zoom-shaped is a meeting: many live A/V streams, not chat history. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* The bottleneck is signaling vs media and SFU vs MCU vs bandwidth. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* If you drew WhatsApp with bigger messages, you will fail the bitrate math. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+#### Requirements for Zoom <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+#### Requirements for Zoom <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  n[N participants]
+  lat[Interactive latency]
+  loss[Works on bad Wi-Fi]
+```
+
+*N=2 can be P2P. N=100 cannot. Write N before you pick SFU.*
+
+---
+
+#### Requirements for Zoom <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when the prompt is video calls and the board is YouTube VOD. Write interactive and N participants. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: N, live latency, a media plane. Recording is a later heading, not the happy path. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+#### Signaling vs Media Paths <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+#### Signaling vs Media Paths <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+sequenceDiagram
+  participant A as Client A
+  participant S as Signaling
+  participant SFU as Media SFU
+  A->>S: join, SDP offer
+  S->>SFU: allocate
+  S-->>A: SDP answer, ice
+  A->>SFU: DTLS / RTP
+```
+
+*Signaling: [WebSockets](https://developer.mozilla.org/en-US/docs/Web/API/WebSockets_API) to your app ([Redis](https://redis.io/) pub/sub for roster), or [LiveKit](https://livekit.io/) / [Twilio Programmable Video](https://www.twilio.com/docs/video) / [Amazon Chime SDK](https:/…*
+
+---
+
+#### Signaling vs Media Paths <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when one box is still "WebRTC." [WebRTC](https://webrtc.org/) is a stack. You still design who talks to whom. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: two planes. If video packets hit the same box that stores passwords, you mixed planes. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+#### SFU, MCU, and Bandwidth <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+#### SFU, MCU, and Bandwidth <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  c[Clients]
+  c -->|one uplink| sfu[SFU: forward selected]
+  sfu -->|N-1 or simulcast pick| c
+  c -->|one uplink| mcu[MCU: mix]
+  mcu -->|one downlink| c
+```
+
+*SFU: [mediasoup](https://mediasoup.org/), [Janus](https://janus.conf.meetecho.com/), [Jitsi Videobridge](https://jitsi.org/jitsi-videobridge/), [LiveKit](https://livekit.io/), [Pion](https://pion.ly/). MCU: mix for PSTN / old clients / recording.*
+
+---
+
+#### SFU, MCU, and Bandwidth <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when n>2 and every client still uploads N-1 copies. That is a mesh. You cannot afford it. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: SFU plus simulcast plus subscribe-to-speakers. Mesh is N=2. MCU is mixing you pay for (PSTN, record, ancient clients). <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+#### Recording, Chat, and Meeting State <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+#### Recording, Chat, and Meeting State <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  sfu[SFU]
+  sfu --> rec[Recorder bot subscribes]
+  rec --> obj[HLS / MP4 in S3]
+  sig[Signaling]
+  sig --> state[(Room state)]
+  sig --> chat[(Chat log)]
+```
+
+*The recorder is another subscriber (or an MCU mix). It must not add one RTT to the live path. Chat is WhatsApp-small on the signaling plane. State: [Redis](https://redis.io/) with the room id.*
+
+---
+
+#### Recording, Chat, and Meeting State <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when the live call works and they want a replay and a roster. Recording is a fake participant. Chat is a side log. State is who is muted. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: recorder is a subscriber; live path does not wait for S3. State lives on signaling. Chat is not RTP. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Summary: Messaging and Notifications <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Summary: Messaging and Notifications <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* Three products, three planes: WhatsApp-shaped is store-and-forward (persist then ack then push), receipts as events, group fan-out that flips from inbox-copy to a group log as N grows, presence TTLs, media as pointers. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Notifications are an orchestrator + prefs + per-channel workers ([APNs](https://developer.apple.com/documentation/usernotifications) / [FCM](https://firebase.google.com/docs/cloud-messaging) / [SES](https://aws.amazon.c… <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Zoom-shaped splits signaling from RTP, picks SFU + simulcast + speaker subscription, and records via a bot subscriber. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Draw them in [Excalidraw](https://excalidraw.com/). <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* No [CodeSandboxes](https://codesandbox.io/). <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+## Marketplace, Maps, and Realtime <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+## Marketplace, Maps, and Realtime <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  uber[Uber: nearby + dispatch]
+  air[Airbnb: nights + search]
+  yelp[Yelp: geo index + reviews]
+  tix[Tickets: holds + waiting room]
+  eq[Exchange: in-memory book]
+```
+
+*Location, calendar, local search, flash inventory, microseconds. If two sketches share a mermaid, one is wrong.*
+
+---
+
+## Marketplace, Maps, and Realtime <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* Messaging was delivery. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* This chapter is matching in the real world: Uber-shaped dispatch, Airbnb-shaped nights, Yelp-shaped nearby search, Ticketmaster-shaped scarce seats, a stock exchange matching engine. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* The bottlenecks are geo streams, calendar inventory, geo indexes, holds, and in-memory fairness — five different dives. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Tools-heavy; no CodeSandboxes; no company case studies <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Design Uber <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Design Uber <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  drv[Driver GPS]
+  loc[(Live location index)]
+  ride[Ride request]
+  match[Matcher]
+  drv --> loc
+  ride --> match --> loc
+```
+
+*Locations are a*
+
+---
+
+### Design Uber <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* Uber-shaped is moving supply (drivers) meeting a request (rider) under a map. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* The bottleneck is fresh location + match, not a payments form. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Payments exist (Payment Systems) but they are not the dive unless they ask. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+#### Requirements for Uber <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+#### Requirements for Uber <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  gps[High-frequency GPS]
+  match[One winner]
+  trip[Trip state machine]
+```
+
+*If they wanted carpooling, park it. The one-winner match is the hard invariant.*
+
+---
+
+#### Requirements for Uber <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when the prompt is rides and the board is a chat map pin. Write update rate and match SLA. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: stream locations, unique dispatch, a trip state. Map tiles are a CDN, not your database. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+#### Location Updates and Nearby Drivers <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+#### Location Updates and Nearby Drivers <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  ping[GPS ping]
+  ping --> redis[Redis GEO / tile]
+  ping --> q[Optional: Kafka for history]
+  nearby[Nearby query]
+  nearby --> redis
+```
+
+*Live query: [Redis GEO](https://redis.io/docs/latest/commands/geoadd/), [Redis Search geo](https://redis.io/docs/latest/develop/interact/search-and-query/), [H3](https://h3geo.org/) / [S2](https://s2geometry.io/) cell as key, [PostGIS](https://postgis.net/) only for*
+
+---
+
+#### Location Updates and Nearby Drivers <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when `UPDATE drivers SET lat=?, lng=?` on every ping is the design. That is a hotspot and a slow circle query. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: live positions in a geo index with a TTL; history off-path. SQL `ST_DWithin` on every ping will not match in 1s at city scale. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+#### Matching, Dispatch, and Surge <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+#### Matching, Dispatch, and Surge <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+sequenceDiagram
+  participant R as Rider
+  participant M as Matcher
+  participant L as Lock
+  participant D as Driver app
+  R->>M: request
+  M->>M: nearby candidates, rank
+  M->>L: hold trip→driver
+  M->>D: offer 10s
+  alt accept
+    D->>M: accept
+  else timeout
+    M->>M: next candidate
+  end
+```
+
+*Rank: ETA, rating, idle time — a*
+
+---
+
+#### Matching, Dispatch, and Surge <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when nearby returns 20 drivers and all 20 get the trip. Dispatch is an offer with a timeout and a lock. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: rank, lock, offer, timeout, next. Surge is a cell counter. Two acceptances is a bug in the lock. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+#### Trip State, ETA, and Payments <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+#### Trip State, ETA, and Payments <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+stateDiagram-v2
+  [*] --> requested
+  requested --> matched
+  matched --> enroute
+  enroute --> onboard
+  onboard --> completed
+  completed --> paid
+  requested --> canceled
+  matched --> canceled
+```
+
+*Illegal jumps are 409. Store the machine in [PostgreSQL](https://www.postgresql.org/) / [DynamoDB](https://aws.amazon.com/dynamodb/) with version. ETA: [Google Routes](https://developers.google.com/maps/documentation/routes), [Mapbox Directions](https://docs.mapbox.com/api/nav…*
+
+---
+
+#### Trip State, ETA, and Payments <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when dispatch works and the trip is still a boolean. A trip is a state machine. ETA is a routing query. Pay is capture after drop-off. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: versioned state machine, ETA as a cached route, capture on complete with trip-id idempotency. Do not redesign the ledger in this loop unless they ask. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Design Airbnb <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Design Airbnb <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  search[Search + filters]
+  avail[(Availability calendar)]
+  book[Booking]
+  search --> avail
+  book --> avail
+```
+
+*Search without availability is a lie. Booking without a lock is an overbook.*
+
+---
+
+### Design Airbnb <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* Airbnb-shaped is nights, not minutes. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Supply is immobile and calendar-constrained. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* The bottleneck is search that knows availability plus a booking that cannot double-sell a night. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+#### Requirements for Airbnb <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+#### Requirements for Airbnb <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  list[Listing + calendar]
+  find[Search that hides sold nights]
+  book[Idempotent book]
+```
+
+*If they wanted Experiences, park them. Nights are the inventory.*
+
+---
+
+#### Requirements for Airbnb <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when the prompt is stays and the board is Uber. Write calendar and search. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: calendar is inventory. Search must read it. Book must lock it. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+#### Search, Filters, and Availability <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+#### Search, Filters, and Availability <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  q[Dates, map, guests, price]
+  q --> idx[Search index]
+  q --> cal[Availability filter]
+  idx --> ids[Listing ids]
+  cal --> ids
+```
+
+*Index: [OpenSearch](https://opensearch.org/) / [Elasticsearch](https://www.elastic.co/elasticsearch) / [Algolia](https://www.algolia.com/) / [Typesense](https://typesense.org/) / [Meilisearch](https://www.meilisearch.com/) / [Vespa](https://vespa.ai/) with geo + numeric filter…*
+
+---
+
+#### Search, Filters, and Availability <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when search is `SELECT * FROM listings WHERE city=?` and dates are an afterthought. Filters without availability still show a sold-out house. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: geo+filters in the search engine; nights in a calendar structure; accept brief search staleness, not a double book. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+#### Booking, Overbooking, and Idempotency <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+#### Booking, Overbooking, and Idempotency <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+sequenceDiagram
+  participant U as Guest
+  participant API
+  participant Cal as Calendar
+  participant Pay as PSP
+  U->>API: book (idempotency key)
+  API->>Cal: hold nights (version)
+  alt held
+    API->>Pay: auth
+    API->>Cal: commit booked
+  else conflict
+    API-->>U: 409
+  end
+```
+
+*Hold with TTL (10–15 min). Auth money (Payment Systems). Commit or release. Idempotency key on the booking row. [Stripe](https://stripe.com/) / [Adyen](https://www.adyen.com/) for the hop;*
+
+---
+
+#### Booking, Overbooking, and Idempotency <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when two tabs book the same Friday. This is Ticketmaster-adjacent but inventory is a date range, not a seat map, and there is no concert on-sale spike unless they add one. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: hold, pay, commit, unique nights. Search may be stale; the hold is not. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+#### Host Calendar and Photos <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+#### Host Calendar and Photos <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  host[Host app]
+  ical[iCal / Google Calendar]
+  cal[(Canonical calendar)]
+  host --> cal
+  ical --> cal
+  photos[Photos] --> s3[Object store + CDN]
+```
+
+*Canonical nights live with you. [iCal](https://datatracker.ietf.org/doc/html/rfc5545) import is*
+
+---
+
+#### Host Calendar and Photos <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when booking works and the host still edits iCal in two apps. Calendars sync. Photos are the listing's bytes. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: one canonical calendar; imports cannot clobber paid nights; photos are CDN objects. The listing row is not a photo album. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Design Yelp <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Design Yelp <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  q[Near me + query]
+  geo[(Geo index)]
+  rank[Rank: quality + distance]
+  q --> geo --> rank --> list[Results]
+```
+
+*Uber asked "who is free*
+
+---
+
+### Design Yelp <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* Yelp-shaped is local search + reviews, not bookings and not live GPS. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* The bottleneck is a geo index that ranks businesses, plus UGC (reviews, photos) that must not poison the ranking. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+#### Requirements for Yelp <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+#### Requirements for Yelp <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  near[Distance]
+  text[Category / query]
+  ugc[Reviews and photos]
+```
+
+*If they wanted bookings, that is Airbnb's hold, not this dive.*
+
+---
+
+#### Requirements for Yelp <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when the prompt is local businesses. Write geo + text + rank. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: geo + query + a reputation score. Live location of the business barely changes. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+#### Geospatial Indexes and Nearby Search <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+#### Geospatial Indexes and Nearby Search <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  pin[Business lat/lng]
+  pin --> s2[S2 / H3 / geohash cell]
+  pin --> es[OpenSearch geo_point + text]
+  q[User cell + query] --> es
+```
+
+*[OpenSearch](https://opensearch.org/) / [Elasticsearch](https://www.elastic.co/elasticsearch) geo queries, [PostGIS](https://postgis.net/) for smaller, [MongoDB 2dsphere](https://www.mongodb.com/docs/manual/core/indexes/index-types/geospatial/2dsphere/), [Typesense geo](https:…*
+
+---
+
+#### Geospatial Indexes and Nearby Search <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when nearby is `ORDER BY distance` on a heap. You need a spatial index plus text. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: cell prefilter + search engine geo+text; cache hot cell+query. Do not full-scan listings. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+#### Reviews, Photos, and Ranking <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+#### Reviews, Photos, and Ranking <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  rev[Review]
+  rev --> store[(Reviews by business_id)]
+  rev --> score[Recompute listing score async]
+  ph[Photo] --> cdn[CDN]
+  score --> idx[Reindex]
+```
+
+*Do not `UPDATE businesses SET stars=($avg)` on every review in the request. Append the review, enqueue a*
+
+---
+
+#### Reviews, Photos, and Ranking <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when search returns distance-only and a new restaurant with one 5-star sits above a 10-year regular. Ranking needs damped ratings and spam controls. Photos are UGC bytes. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: append-only reviews, async score, damped average, CDN photos. Live `AVG()` on GET is both slow and flappy. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Design Ticketmaster <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Design Ticketmaster <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  wr[Waiting room]
+  queue[Fair queue]
+  hold[Seat hold]
+  pay[Pay]
+  wr --> queue --> hold --> pay
+```
+
+*If you skip the waiting room, the checkout app dies before a hold exists.*
+
+---
+
+### Design Ticketmaster <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* Ticketmaster-shaped is a known on-sale for fixed seats. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* The bottleneck is fair access + holds, not geo. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Uber inventory moves. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+#### Requirements for Ticketmaster <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+#### Requirements for Ticketmaster <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  t0[On-sale]
+  fair[Ordered admission]
+  seat[Unique seat]
+```
+
+*If they wanted resale, park it. Primary on-sale is the dive.*
+
+---
+
+#### Requirements for Ticketmaster <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when the prompt is tickets and the board is a normal shop. Write on-sale clock and no double seat. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: gate the herd, hold a seat, unique constraint, then pay. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+#### Inventory, Holds, and Fair Queues <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+#### Inventory, Holds, and Fair Queues <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+sequenceDiagram
+  participant U as Fan
+  participant Q as Admission queue
+  participant Inv as Seat map
+  U->>Q: enter
+  Q-->>U: your turn
+  U->>Inv: hold seat 2 min
+  U->>U: pay
+  U->>Inv: sold
+```
+
+*Inventory: seat rows with `free|held|sold` and `hold_expires`. Unique seat id. Queue: [Amazon SQS FIFO](https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/FIFO-queues.html) is the wrong shape for 200k waiters — a*
+
+---
+
+#### Inventory, Holds, and Fair Queues <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when `UPDATE seats SET user=? WHERE sold=false` is the whole system. You need holds and a queue so the database sees a trickle. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: virtual queue in front, short holds, unique seats, sweeper. A bigger RDS instance is not fairness. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+#### Flash Sales and Waiting Rooms <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+#### Flash Sales and Waiting Rooms <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  dns[DNS / anycast]
+  wr[Waiting room at edge]
+  app[Checkout app]
+  inv[(Inventory)]
+  dns --> wr -->|admit N/s| app --> inv
+```
+
+*[Cloudflare Waiting Room](https://developers.cloudflare.com/waiting-room/), [Fastly](https://www.fastly.com/), [Queue-it](https://queue-it.com/), [Akamai](https://www.akamai.com/), a [CloudFront](https://aws.amazon.com/cloudfront/) + [Lambda@Edge](https://aws.amazon.com/lambda…*
+
+---
+
+#### Flash Sales and Waiting Rooms <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when the queue is drawn and 10:00 still opens the shop to everyone. A waiting room holds HTTP until the app and inventory can take N more checkouts. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: edge waiting room + admit rate = inventory QPS you measured. Flash sales fail at the door, not at the unique index. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Design a Stock Exchange <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Design a Stock Exchange <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  gw[Order gateway]
+  me[Matching engine]
+  book[(Order book in RAM)]
+  persist[WAL / sequencer]
+  gw --> me --> book
+  me --> persist
+```
+
+*The book is RAM. The log is the truth after a crash. Two engines without a sequencer is a split brain of money.*
+
+---
+
+### Design a Stock Exchange <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* A stock exchange is not Ticketmaster for prices. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* It is an in-memory matching engine with strict time-price priority and durability of fills. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* The bottleneck is latency and fairness on one box (or a tightly coupled pair), not a waiting room. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+#### Requirements for a Stock Exchange <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+#### Requirements for a Stock Exchange <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  api[Order in]
+  match[Deterministic match]
+  out[Fill + market data]
+```
+
+*If they wanted crypto L2, the picture is similar; still one sequencer.*
+
+---
+
+#### Requirements for a Stock Exchange <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when the prompt is an exchange and the board is a shop cart. Write orders, fills, fairness. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: one matching core per symbol (or shard), a WAL, fairness. Horizontal scale is by symbol, not by adding random replicas. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+#### Matching Engine and Order Books <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+#### Matching Engine and Order Books <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  buy[Incoming buy]
+  buy --> ask[Best ask]
+  ask -->|price crosses| fill[Fill]
+  ask -->|else| rest[Rest on bid book]
+```
+
+*Price-time priority: better price first, then earlier sequence number. Data structure: in-memory trees / [Redis sorted sets](https://redis.io/docs/latest/develop/data-types/sorted-sets/)*
+
+---
+
+#### Matching Engine and Order Books <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when "I'll put orders in Postgres and JOIN" is the engine. An order book is two sorted sides (bids/asks). Match is walk the book. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: in-memory book, sequencer, shard by symbol, never match in SQL. Kafka may carry drops to downstream, not the match. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+#### Latency, Fairness, and Durability <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+#### Latency, Fairness, and Durability <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  in[Network arrival]
+  in --> seq[Single sequencer]
+  seq --> wal[WAL fsync policy]
+  wal --> match[Match]
+  match --> ack[Ack + drop copy]
+```
+
+*Fairness: everyone enters the*
+
+---
+
+#### Latency, Fairness, and Durability <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when the book is in RAM and a crash would forget a fill. Durability is a WAL on the critical path (or a dual write to a pair). Fairness is one queue in. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: sequence → log → match → ack. Fairness is one inbound queue. Trades survive a crash; market-data lag is a different SLO. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Summary: Marketplace, Maps, and Realtime <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Summary: Marketplace, Maps, and Realtime <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* Five scarce things, five engines: Uber-shaped streams GPS into a geo index with TTL, then rank-lock-offer dispatch, a trip state machine, cached ETA, pay on complete. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Airbnb-shaped searches with calendar availability, holds nights, iCal cannot clobber paid stays, photos on a CDN. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Yelp-shaped is geo+text search and damped, async review scores. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Ticketmaster-shaped puts a waiting room in front of seat holds and unique inventory. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* A stock exchange sequences orders into an in-memory book with a WAL and shards by symbol. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+## Storage, Search, and Collaboration <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+## Storage, Search, and Collaboration <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  dbx[Dropbox: chunks plus metadata]
+  crawl[Crawler: frontier]
+  ta[Typeahead: prefix]
+  se[Search: inverted index]
+  docs[Docs: OT or CRDT]
+```
+
+*Sync, outbound fetch, milliseconds of prefix, ranking, concurrent edits. Five dives.*
+
+---
+
+## Storage, Search, and Collaboration <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* Marketplace problems were matching scarce things. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* This chapter is bytes and queries: Dropbox-shaped sync, a crawler, typeahead, a search engine, Google Docs-shaped concurrent editing. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Bottlenecks: chunk sync, polite frontier, prefix latency, index serve, OT vs CRDT. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Tools-heavy; no CodeSandboxes; no company case studies <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Design Dropbox <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Design Dropbox <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  disk[Local file]
+  chunk[Chunker]
+  blocks[(Block store)]
+  meta[(Metadata: tree, hashes)]
+  disk --> chunk --> blocks
+  chunk --> meta
+```
+
+*Bytes live in a block store, addressed by*
+
+---
+
+### Design Dropbox <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* Dropbox-shaped is files that appear on other devices without sending the same 2GB twice. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* The bottleneck is chunking + dedup + a metadata service, not "S3 plus a table of paths." <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+#### Requirements for Dropbox <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+#### Requirements for Dropbox <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  sync[Sync deltas]
+  share[ACL]
+  ver[Versions]
+```
+
+*If they wanted only backup, park sharing. Delta sync is still in.*
+
+---
+
+#### Requirements for Dropbox <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when the prompt is file sync and the board is Pastebin. Write devices and dedup. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: chunks by hash, a metadata tree, devices as clients of both. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+#### Chunking, Dedup, and Sync <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+#### Chunking, Dedup, and Sync <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  file[File]
+  file --> cdc[Content-defined chunks]
+  cdc --> hash[Hash per chunk]
+  hash --> have{Block store has hash?}
+  have -->|yes| skip[Skip upload]
+  have -->|no| put[Put block]
+```
+
+*[CDC](https://restic.net/blog/2018-04-01-restic-0.9.0/) / Rabin-style rolling hash so a 1-byte insert does not shift every offset (fixed 4MB chunks still help*
+
+---
+
+#### Chunking, Dedup, and Sync <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when the client still `PUT`s the whole file. Chunking is how you find the bytes you already stored. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: hash chunks, upload the miss list, name the encryption-vs-dedup trade-off. Whole-file PUT is the junior miss. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+#### Metadata Service vs Block Store <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+#### Metadata Service vs Block Store <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  meta[(Metadata DB)]
+  blk[(Immutable blocks)]
+  client[Client]
+  client --> meta
+  client --> blk
+```
+
+*Metadata: [MySQL](https://www.mysql.com/) / [PostgreSQL](https://www.postgresql.org/) / [Amazon Aurora](https://aws.amazon.com/rds/aurora/) / [FoundationDB](https://www.foundationdb.org/)-shaped / [etcd](https://etcd.io/) for small trees. It must support*
+
+---
+
+#### Metadata Service vs Block Store <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when hashes exist and "the folder" is still in S3 as a prefix listing. Metadata is a tree of inodes: name, parent, chunk list, version, ACL. It is strongly consistent enough that two devices do not fork silently. Blocks ar… <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: transactional metadata, immutable hashed blocks. S3 list-prefix is not a filesystem. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+#### Sharing, Versions, and Conflict <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+#### Sharing, Versions, and Conflict <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  share[ACL on inode]
+  ver[New chunk list = new version]
+  conf{Two writes, same version?}
+  conf -->|LWW| win[Newer mtime / vector]
+  conf -->|copy| both[file (conflict).txt]
+```
+
+*Sharing: signed links or user ids on the inode; block store stays private (presigned GET). Versions: metadata points at a new list; GC blocks only when no version references them. Conflicts: Docs-style OT is*
+
+---
+
+#### Sharing, Versions, and Conflict <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when sync works for one user and a folder link plus two offline edits appear. Sharing is ACL on the inode. Versions are keep old chunk lists. Conflicts are last-writer-wins or a conflict copy — pick one. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: ACL on metadata, versions as new chunk lists, binary conflicts as copies. Do not CRDT a JPEG. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Design a Web Crawler <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Design a Web Crawler <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  frontier[(URL frontier)]
+  dns[DNS cache]
+  fetch[Fetcher]
+  store[(Raw + metadata)]
+  frontier --> dns --> fetch --> store
+  fetch --> frontier
+```
+
+*The frontier is the scheduler. Robots and per-host delays sit*
+
+---
+
+### Design a Web Crawler <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* A crawler fetches the public web to feed a search index (next headings). <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* The bottleneck is a polite frontier, not "wget in a loop." You are a guest on other people's servers. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+#### Requirements for a Web Crawler <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+#### Requirements for a Web Crawler <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  seed[Seeds]
+  polite[Per-host budget]
+  cover[Coverage vs freshness]
+```
+
+*If they wanted the full search engine, still design the frontier first — ranking is a later problem.*
+
+---
+
+#### Requirements for a Web Crawler <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when the prompt is a crawler and the board is a search engine. This heading is outbound fetch only. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: frontier, politeness, store. Query serving is Design a Search Engine. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+#### Frontier, Politeness, and Robots <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+#### Frontier, Politeness, and Robots <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  url[URL]
+  url --> host[Queue per host]
+  robots[robots.txt]
+  robots --> host
+  host --> delay[Crawl-delay / your budget]
+  delay --> fetch[Fetch]
+```
+
+*Frontier:*
+
+---
+
+#### Frontier, Politeness, and Robots <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when a queue of URLs is FIFO across the whole web. That DDoSes one host and starves others. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: one budget per host, cached robots, a renderer as an exception. A global FIFO is an attack. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+#### Dedup, DNS, and Storage <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+#### Dedup, DNS, and Storage <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  url[URL]
+  url --> seen[URL seen: Bloom / KV]
+  body[Body]
+  body --> simhash[SimHash / hash]
+  dns[DNS cache]
+```
+
+*URL seen: [Bloom filter](https://en.wikipedia.org/wiki/Bloom_filter) + [RocksDB](https://rocksdb.org/) / [DynamoDB](https://aws.amazon.com/dynamodb/) / [Cassandra](https://cassandra.apache.org/). Content: hash for exact, [SimHash](https://en.wikipedia.org/wiki/SimHash) (Algori…*
+
+---
+
+#### Dedup, DNS, and Storage <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when you fetch the same page 40 times and `gethostbyname` on every URL. Dedup URLs and content. DNS is a cache. Storage is object + metadata. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: canonicalize, Bloom, content hash, DNS cache, WARC in object storage. Fetching is CPU/network; duplicates are wasted politeness budget. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+#### Freshness and Recrawl Priority <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+#### Freshness and Recrawl Priority <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  change[Observed change rate]
+  change --> prio[Recrawl heap]
+  imp[Page importance / PageRank-ish]
+  imp --> prio
+  prio --> frontier
+```
+
+*Priority: change rate × importance. A homepage that changed 3× yesterday is due soon. A 2014 PDF is not. Store `last_crawled`, `last_changed`, `etag` / `Last-Modified` for [conditional GET](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/If-None-Match).*
+
+---
+
+#### Freshness and Recrawl Priority <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when every URL is recrawled daily. That wastes budget on `/about` and leaves news stale. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: recrawl by change rate and importance; use HTTP conditional GET. Uniform daily crawl is a budget leak. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Design Typeahead <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Design Typeahead <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  k[Keystrokes]
+  edge[Edge cache of prefixes]
+  trie[(Trie / completion index)]
+  k --> edge --> trie --> s[Top 8]
+```
+
+*Most queries are*
+
+---
+
+### Design Typeahead <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* Typeahead is prefix → top suggestions in ~50–100ms. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* The bottleneck is a prefix index at the edge, not a search engine. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* If you drew Elasticsearch of the whole web, you will miss the SLO. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+#### Requirements for Typeahead <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+#### Requirements for Typeahead <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  slo[100ms]
+  corpus[Queries or titles]
+  hot[Head queries dominate]
+```
+
+*Typeahead returns*
+
+---
+
+#### Requirements for Typeahead <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when the prompt is autocomplete. Write latency and corpus. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: prefix in, 8 strings out, a hard latency. Ranking of web results is out of scope. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+#### Tries, Ranking, and Personalization <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+#### Tries, Ranking, and Personalization <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  pre[Prefix]
+  pre --> node[Trie node]
+  node --> topk[Precomputed top-k]
+  topk --> pers[Rerank with user]
+```
+
+*Build: aggregate query logs → prefix → top terms by frequency × CTR. [Redis](https://redis.io/) `ZRANGEBYLEX` + scores, [Meilisearch](https://www.meilisearch.com/) / [Typesense](https://typesense.org/) / [Algolia](https://www.algolia.com/) / [OpenSearch completion suggester](h…*
+
+---
+
+#### Tries, Ranking, and Personalization <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when `SELECT ... LIKE 'pre%'` is the API. A trie / radix / sorted completions structure plus a score. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: precompute top-k per prefix; rerank a handful; do not LIKE the catalog. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+#### Caching Prefixes at the Edge <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+#### Caching Prefixes at the Edge <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  type[q=inst]
+  type --> cdn[CDN / edge KV]
+  cdn -->|miss| origin[Trie service]
+```
+
+*[Cloudflare Workers KV](https://developers.cloudflare.com/kv/) / [CloudFront](https://aws.amazon.com/cloudfront/) / [Fastly](https://www.fastly.com/) / [Amazon CloudFront](https://aws.amazon.com/cloudfront/) + [API Gateway cache](https://docs.aws.amazon.com/apigateway/latest/d…*
+
+---
+
+#### Caching Prefixes at the Edge <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when the trie is fast in one region and a phone in another still waits on a 150ms RTT. Hot prefixes belong on a CDN or edge KV. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: anonymous prefix at the edge; personal data in a private cache. A global CDN key with user id is a leak and a miss rate disaster. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Design a Search Engine <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Design a Search Engine <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  crawl[Crawler]
+  idx[Indexer]
+  shard[(Inverted index shards)]
+  q[Query]
+  rank[Rank]
+  crawl --> idx --> shard
+  q --> shard --> rank
+```
+
+*Serving is scatter-gather over shards, then rank. Do not query WARC files live.*
+
+---
+
+### Design a Search Engine <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* A search engine is crawl + index + rank + serve. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* You already have a crawler. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* This design's bottleneck is the inverted index on the query path and freshness vs cost. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+#### Requirements for a Search Engine <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+#### Requirements for a Search Engine <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  qps[Query QPS]
+  docs[Corpus size]
+  fresh[News vs tail]
+```
+
+*If they wanted enterprise search, the picture shrinks but the index remains.*
+
+---
+
+#### Requirements for a Search Engine <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when the prompt is Google-shaped search. Write query QPS, corpus size, freshness. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: index offline, serve shards, rank a candidate set. Crawl is an input. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+#### Crawling, Indexing, and Ranking <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+#### Crawling, Indexing, and Ranking <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  html[HTML]
+  html --> tok[Tokenize / analyze]
+  tok --> post[Postings: term → doc ids]
+  post --> bm25[BM25 / retrieval]
+  bm25 --> ltr[Learning-to-rank / ML]
+```
+
+*Analyzer: [Lucene](https://lucene.apache.org/) (inside [OpenSearch](https://opensearch.org/) / [Elasticsearch](https://www.elastic.co/elasticsearch) / [Solr](https://solr.apache.org/)). Postings: Algorithms' inverted indexes + roaring bitmaps. Rank: BM25 first, then [XGBoost](…*
+
+---
+
+#### Crawling, Indexing, and Ranking <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when the crawler dumps HTML into Elasticsearch and you call it done. Indexing is tokenize → postings. Ranking is BM25 then a second model. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: inverted index, BM25 retrieval, heavy rank on a small set, link score offline. SQL `LIKE` is not a search engine. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+#### Serving, Sharding, and Freshness <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+#### Serving, Sharding, and Freshness <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  q[Query]
+  q --> br[Broker]
+  br --> s1[Shard 1]
+  br --> s2[Shard 2]
+  br --> s3[Shard N]
+  s1 --> br
+  s2 --> br
+  s3 --> br
+  br --> merge[Merge top-k]
+  hot[News indexer] --> side[Hot side index]
+  side --> merge
+```
+
+*Broker: [OpenSearch coordinating node](https://opensearch.org/), [Vespa](https://vespa.ai/), [FAISS](https://faiss.ai/) is the wrong index (vectors are extra). Shard count ≈ corpus / (RAM per replica). Freshness: a*
+
+---
+
+#### Serving, Sharding, and Freshness <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when one Lucene replica holds the web. You shard by doc id (or term, with different pain), replicate for QPS, and run a side index for fresh docs. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: shard docs, replicate for QPS, merge top-k, a hot side index for news. One disk is not the web. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Design Google Docs <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Design Google Docs <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  a[Client A]
+  b[Client B]
+  rt[Realtime server]
+  persist[(Document log / snapshot)]
+  a --> rt --> persist
+  b --> rt
+```
+
+*Each keystroke is an op. The server (or a peer mesh)*
+
+---
+
+### Design Google Docs <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* Google Docs-shaped is many cursors on one document with no conflicts the user has to merge (most of the time). <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* The bottleneck is OT vs CRDT plus presence, not Dropbox chunk sync. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Dropbox was files. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+#### Requirements for Google Docs <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+#### Requirements for Google Docs <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  local[Local echo]
+  conv[Convergence]
+  save[Durable ops]
+```
+
+*If they wanted only comments, that is a thread on a doc id — too small. Keep the op log.*
+
+---
+
+#### Requirements for Google Docs <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when the prompt is collaborative editing. Write latency and convergence. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: local echo, a convergence story, a durable log. S3 objects of whole doc on every key is the miss. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+#### OT vs CRDT <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+#### OT vs CRDT <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  ot[OT: server transforms concurrent ops]
+  crdt[CRDT: ops commute, maybe peer-to-peer]
+```
+
+*OT: [ShareDB](https://github.com/share/sharedb), classic Docs-shaped*
+
+---
+
+#### OT vs CRDT <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when "last write wins" is the merge. Two families: Operational Transform (central transform) vs CRDTs (commutative types). Algorithms already named CRDTs. Here you pick for a document. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: OT + central server, or CRDT + merge-anywhere. Last-write-wins on the whole file is Dropbox conflict copies, not Docs. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+#### Presence, Cursors, and Persistence <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+#### Presence, Cursors, and Persistence <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  cur[Cursor moves]
+  cur --> pres[Presence channel]
+  ops[Ops]
+  ops --> log[WAL of ops]
+  log --> snap[Snapshot every N]
+```
+
+*Presence: ephemeral, [Redis Pub/Sub](https://redis.io/docs/latest/develop/pubsub/) / [Redis](https://redis.io/) hashes with TTL / the realtime server's memory —*
+
+---
+
+#### Presence, Cursors, and Persistence <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when convergence works and the UI still has no other caret, and a refresh replays the whole history. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: presence is TTL ephemeral; persistence is snapshot + op tail. Replay-from-genesis is a join-time outage. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Summary: Storage, Search, and Collaboration <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Summary: Storage, Search, and Collaboration <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* Five systems, five truths: Dropbox-shaped hashes chunks, stores them immutably, keeps a transactional metadata tree, and treats binary conflicts as copies. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* A crawler schedules a polite per-host frontier, caches robots and DNS, dedups with Bloom/SimHash, and recrawls by change rate. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Typeahead precomputes prefix top-k, reranks a handful, and caches anonymous prefixes at the edge. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* A search engine builds inverted indexes, retrieves with BM25, ranks a small set, shards documents, and keeps a hot side index for news. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Docs-shaped editing picks OT or CRDT, keeps ephemeral presence, and persists snapshot + ops. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+## Infrastructure and Platform Problems <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+## Infrastructure and Platform Problems <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  kv[KV: quorum]
+  cache[Cache: ring, not WAL]
+  mq[Queue: partitions]
+  met[Metrics: cardinality]
+  pay[Payments: ledger plus PSP]
+  llm[LLM: batch plus KV cache]
+```
+
+*Durable map, ephemeral map, log, time series, money, tokens. Six APIs.*
+
+---
+
+## Infrastructure and Platform Problems <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* Storage and collaboration were products. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* This chapter is primitives other services call: a KV store, a cache, a queue, a metrics system, a payments platform, an LLM inference platform. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Product loops name these as boxes. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Tools-heavy; no CodeSandboxes; no company case studies <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Design a Key-Value Store <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Design a Key-Value Store <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  c[Client]
+  c --> coord[Coordinator]
+  coord --> n1[Node A]
+  coord --> n2[Node B]
+  coord --> n3[Node C]
+```
+
+*The client talks to a coordinator (or any node). N replicas get the write. R + W > N is the common quorum story (Distributed Systems).*
+
+---
+
+### Design a Key-Value Store <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* A KV store is `GET/PUT/DELETE` with replication and partitions. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* The bottleneck is quorum + failure, not a hashmap. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* This is the Dynamo-shaped interview, not "Redis as a product you rent." <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+#### Requirements for a Key-Value Store <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+#### Requirements for a Key-Value Store <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  api[GET PUT DELETE]
+  dur[Durable replicas]
+  part[Partition by key]
+```
+
+*If they wanted Redis eviction, that is the next design.*
+
+---
+
+#### Requirements for a Key-Value Store <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when the prompt is "design Dynamo / a KV" and the board is a cache. Write durability. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: durable, partitioned, replicated. RAM-only is a cache. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+#### Partitioning, Replication, and Quorum <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+#### Partitioning, Replication, and Quorum <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  key[Key]
+  key --> hash[Hash to ring]
+  hash --> p[Primary + N-1 successors]
+  p --> w[Wait W acks]
+```
+
+*Ring: [Cassandra](https://cassandra.apache.org/) / [Amazon DynamoDB](https://aws.amazon.com/dynamodb/) (you*
+
+---
+
+#### Partitioning, Replication, and Quorum <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when one node holds the map. Consistent hashing (Algorithms) places keys. N replicas along the ring. W writes and R reads must overlap for reads to see writes. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: hash the key, N replicas, write W / read R on the board. One primary SQL table is not this API. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+#### Hinted Handoff, Gossip, and Rebalancing <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+#### Hinted Handoff, Gossip, and Rebalancing <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  down[Replica down]
+  down --> hint[Hint on a live node]
+  down --> sloppy[Sloppy quorum]
+  up[Node back]
+  up --> replay[Replay hints]
+  member[Gossip] --> ring[Everyone's ring]
+  add[Add node] --> move[Move some tokens]
+```
+
+*Hinted handoff: another node*
+
+---
+
+#### Hinted Handoff, Gossip, and Rebalancing <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when quorum is drawn and a node is down. Writes for that node must not wait forever. Membership must not be a single config file you SSH. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: hints for downtime, gossip for membership, Merkle repair, steal tokens on join. Rebuilding the whole dataset on one box is the miss. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Design a Distributed Cache <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Design a Distributed Cache <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  app[App]
+  app --> hash[Client hash]
+  hash --> r1[Redis 1]
+  hash --> r2[Redis 2]
+  hash --> r3[Redis 3]
+```
+
+*Clients (or a proxy) own the ring. A miss is*
+
+---
+
+### Design a Distributed Cache <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* A cache is a KV that may forget. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* The bottleneck is client routing + invalidation + warming, not quorum durability. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* If you copied hinted handoff, you designed a database. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+#### Requirements for a Distributed Cache <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+#### Requirements for a Distributed Cache <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  fast[Sub-ms]
+  miss[Misses OK]
+  ttl[TTL / eviction]
+```
+
+*If they needed durable KV, the previous design.*
+
+---
+
+#### Requirements for a Distributed Cache <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when the prompt is Memcached/Redis cluster. Write ephemeral. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: fast, lossy, TTL. Quorum WAL is the wrong cost. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+#### Client Routing and Consistent Hashing Rings <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+#### Client Routing and Consistent Hashing Rings <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  k[Key]
+  k --> ring[Hash ring]
+  ring --> n[Node]
+  n --> miss{Hit?}
+  miss -->|no| origin[Origin DB]
+```
+
+*[Memcached](https://memcached.org/) + client library ([ketama](https://github.com/RJ/ketama)), [Redis Cluster](https://redis.io/docs/latest/operate/oss_and_stack/management/scaling/) (16384 hash slots), [Amazon ElastiCache](https://aws.amazon.com/elasticache/), [Google Memorys…*
+
+---
+
+#### Client Routing and Consistent Hashing Rings <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when every app box still points at one Redis. Scale-out is a ring. The client (or [Twemproxy](https://github.com/twitter/twemproxy) / [Envoy](https://www.envoyproxy.io/) / [Redis Cluster](https://redis.io/docs/latest/opera… <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: hash on the client or a proxy; expects misses on rebalance. Do not replica-set your way into a second database unless they asked for HA. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+#### Replication, Failover, and Cache Warming <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+#### Replication, Failover, and Cache Warming <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  die[Node death]
+  die --> fail[Failover to replica]
+  die --> stampede[Or: stampede to DB]
+  warm[Warm] --> fill[Fill from replica / replay]
+```
+
+*Optional replica: [Redis replication](https://redis.io/docs/latest/operate/oss_and_stack/management/replication/) + [Sentinel](https://redis.io/docs/latest/operate/oss_and_stack/management/sentinel/) / [Cluster](https://redis.io/docs/latest/operate/oss_and_stack/management/sca…*
+
+---
+
+#### Replication, Failover, and Cache Warming <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when a node death empties 1/N of the working set into the database. HA and warming are how you do not page the DBA. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: either fail over a replica you warmed, or shed to origin with stampede control. An empty new node as primary is a self-inflicted outage. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Design a Message Queue <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Design a Message Queue <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  p[Producer]
+  part[(Partitioned log)]
+  cg[Consumer group]
+  p --> part --> cg
+```
+
+*A log you can*
+
+---
+
+### Design a Message Queue <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* Queues chapter compared products. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* This interview builds a queue/log: topics, partitions, consumer groups, retention, DLQ. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* The bottleneck is ordering vs parallelism and what happens when a consumer dies. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+#### Requirements for a Message Queue <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+#### Requirements for a Message Queue <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  pub[Publish]
+  sub[Consume + ack]
+  g[Guarantee: at-least-once]
+```
+
+*If they wanted pub/sub fan-out to 50 teams, that is*
+
+---
+
+#### Requirements for a Message Queue <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when the prompt is "design Kafka / SQS." Write delivery and order. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: at-least-once, order scope (per key or none), retention. Exactly-once is an effect in the consumer. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+#### Topics, Partitions, and Consumer Groups <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+#### Topics, Partitions, and Consumer Groups <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  t[Topic]
+  t --> p0[P0]
+  t --> p1[P1]
+  t --> p2[P2]
+  g[Group G]
+  g --> c1[C1: P0]
+  g --> c2[C2: P1 P2]
+```
+
+*[Apache Kafka](https://kafka.apache.org/) / [Redpanda](https://www.redpanda.com/) / [Apache Pulsar](https://pulsar.apache.org/) / [Amazon MSK](https://aws.amazon.com/msk/) as the*
+
+---
+
+#### Topics, Partitions, and Consumer Groups <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when one queue is one disk and one consumer. Partitions are the parallelism unit. Groups share work. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: partition for parallelism, key for order, group for competing consumers. One partition is a global lock. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+#### Retention, Replay, and Dead-Letter Handling <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+#### Retention, Replay, and Dead-Letter Handling <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  ret[Retention: time or size]
+  replay[New group from offset]
+  poison[Fail N times]
+  poison --> dlq[DLQ]
+```
+
+*Kafka: `retention.ms`, compact for changelog topics. Replay:*
+
+---
+
+#### Retention, Replay, and Dead-Letter Handling <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when consume works and a bug poisoned 10k messages or a new service wants yesterday. Logs retain. Queues delete on ack. DLQ is not the main topic. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: retain so you can replay; DLQ so poison cannot stall a partition; lag is the SLO. Deleting on ack is a queue; say if you cannot replay. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Design a Metrics System <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Design a Metrics System <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  app[Apps]
+  scrape[Push or scrape]
+  tsdb[(TSDB)]
+  q[Query / alert]
+  app --> scrape --> tsdb --> q
+```
+
+*A bad label (`user_id`) explodes series. That is the dive. Pretty Grafana is not.*
+
+---
+
+### Design a Metrics System <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* A metrics system is time series: ingest, aggregate, query, alert. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* The bottleneck is cardinality, not "Prometheus exists." Monitoring chapter taught the use. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* This interview builds the store. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+#### Requirements for a Metrics System <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+#### Requirements for a Metrics System <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  in[Samples/s]
+  series[Series count]
+  ret[Retention]
+```
+
+*If they wanted full observability, still*
+
+---
+
+#### Requirements for a Metrics System <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when the prompt is Datadog/Prometheus-shaped. Write QPS of samples and query. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: samples, series, retention. A SQL table of `(ts, name, value)` will not last. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+#### Ingestion, Aggregation, and Cardinality <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+#### Ingestion, Aggregation, and Cardinality <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  m[metric{labels}]
+  m --> too{user_id label?}
+  too -->|yes| boom[Series explosion]
+  too -->|no| agg[Bounded series]
+```
+
+*Ingest: [Prometheus](https://prometheus.io/) scrape, [OpenTelemetry](https://opentelemetry.io/) OTLP, [StatsD](https://github.com/statsd/statsd) / [DogStatsD](https://docs.datadoghq.com/developers/dogstatsd/), [Carbon](https://graphite.readthedocs.io/). Store: [Prometheus](htt…*
+
+---
+
+#### Ingestion, Aggregation, and Cardinality <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when every request creates a new series. Cardinality is unique label sets. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: bound labels; aggregate in the agent; shard ingest. `user_id` as a label is an incident. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+#### Query Path, Downsampling, and Alerting <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+#### Query Path, Downsampling, and Alerting <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  raw[Raw 15s]
+  raw --> down[5m / 1h rollups]
+  q[Query] --> raw
+  qlong[Long range] --> down
+  rec[Recording rules]
+  rec --> alert[Alertmanager / PagerDuty]
+```
+
+*Query: [PromQL](https://prometheus.io/docs/prometheus/latest/querying/basics/), [M3](https://m3db.io/), [Grafana](https://grafana.com/). Downsample: [Thanos downsample](https://thanos.io/tip/components/compact.md/), [Mimir](https://grafana.com/docs/mimir/latest/), [Datadog rol…*
+
+---
+
+#### Query Path, Downsampling, and Alerting <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when ingest works and a 30-day graph scans raw 10s samples. Downsample. Alert off the same store or a recording rule. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: raw for recent, rollups for old, alerts on recorded series. Graphing raw 13 months is a self-DoS. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Design a Payment System <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Design a Payment System <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  api[POST /payments]
+  idemp[(Idempotency + ledger)]
+  psp[PSP]
+  api --> idemp --> psp
+```
+
+*Your journal first (or with the PSP call in a saga). The PSP is rented. The unique key is the product.*
+
+---
+
+### Design a Payment System <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* Payment Systems already taught ledgers, PSPs, and SCA. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* This interview is the 45-minute product: a charge path you can draw. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* The bottleneck is still exactly-once money, not a new theory. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+#### Requirements for a Payment System <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+#### Requirements for a Payment System <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  charge[Charge]
+  refund[Refund]
+  recon[Reconcile]
+```
+
+*Slice: one currency, one PSP, if they allow. Multi-currency is an extra heading in the foundations chapter — point at it, do not rebuild FX here.*
+
+---
+
+#### Requirements for a Payment System <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when the prompt is "design Stripe / checkout." Write charge, refund, webhook. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: one charge API, idempotency, a ledger, a PSP, a webhook. Wallets as a view. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+#### Ledgers, Idempotency Keys, and Reconciliation <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+#### Ledgers, Idempotency Keys, and Reconciliation <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+sequenceDiagram
+  participant C as Client
+  participant API
+  participant L as Ledger
+  participant P as PSP
+  C->>API: charge, Idempotency-Key
+  API->>L: insert intent (unique key)
+  API->>P: create payment
+  P-->>API: psp_id
+  API->>L: post journal
+```
+
+*[Stripe idempotency](https://docs.stripe.com/api/idempotent_requests), [TigerBeetle](https://tigerbeetle.com/), [Stripe Ledger](https://stripe.com/blog)-shaped, your [PostgreSQL](https://www.postgresql.org/) journal with unique `(idempotency_key)`. Reconciliation: PSP settleme…*
+
+---
+
+#### Ledgers, Idempotency Keys, and Reconciliation <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when `UPDATE users SET balance` is the money. Double-entry journal plus idempotency key plus PSP ids. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: key, journal, PSP id, daily settle. Balance integers without a journal will drift. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+#### PSPs, Webhooks, and Failure Handling <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+#### PSPs, Webhooks, and Failure Handling <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  psp[PSP]
+  psp --> wh[Signed webhook]
+  wh --> ver[Verify HMAC]
+  ver --> idemp[Upsert by psp_id]
+  psp --> timeout[Your timeout]
+  timeout --> recon[Reconcile job]
+```
+
+*[Stripe](https://stripe.com/), [Adyen](https://www.adyen.com/), [Braintree](https://www.braintreepayments.com/), [Checkout.com](https://www.checkout.com/), [PayPal](https://www.paypal.com/). Verify signatures ([Stripe webhooks](https://docs.stripe.com/webhooks)). Retry storms:…*
+
+---
+
+#### PSPs, Webhooks, and Failure Handling <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when the charge works in the happy path and the webhook retries. Webhooks are at-least-once and out of order. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: verify, upsert by PSP id, reconcile timeouts; never double-POST because of a 504. Foundations chapter owns FX, chargebacks, dunning — name them as parked. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Design an LLM Inference Platform <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Design an LLM Inference Platform <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  app[Caller]
+  gw[Gateway]
+  eng[Engine: vLLM-shaped]
+  app --> gw --> eng
+```
+
+*You serve tokens. Training is another team's job unless they ask. GPU Scheduling in foundations is the cluster; here is the*
+
+---
+
+### Design an LLM Inference Platform <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* AI and ML Systems already taught engines, KV cache, and safety. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* This interview is the platform: an API other apps call. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* The bottleneck is streaming + batching + cost/safety, not training. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+#### Requirements for LLM Inference <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+#### Requirements for LLM Inference <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  stream[SSE tokens]
+  slo[TTFT / ITL]
+  ten[Per-tenant budget]
+```
+
+*If they wanted RAG, add a retrieve box and keep this engine.*
+
+---
+
+#### Requirements for LLM Inference <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when the prompt is "ChatGPT-shaped API" or "internal LLM platform." Write TTFT, tokens/s, tenants. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: streaming API, two latency numbers, a quota. A notebook is not a platform. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+#### Token Streaming, Batching, and KV Cache <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+#### Token Streaming, Batching, and KV Cache <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  req[Requests]
+  sch[Scheduler]
+  kv[(KV cache pages)]
+  sch --> kv
+  sch --> sse[Token SSE]
+```
+
+*[vLLM](https://docs.vllm.ai/en/latest/), [TGI](https://huggingface.co/docs/text-generation-inference), [TensorRT-LLM](https://github.com/NVIDIA/TensorRT-LLM), [SGLang](https://github.com/sgl-project/sglang), [Triton](https://developer.nvidia.com/triton-inference-server), [Amaz…*
+
+---
+
+#### Token Streaming, Batching, and KV Cache <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when `predict()` still returns the whole string. Engines prefill + decode. Continuous batching keeps GPUs busy. KV cache is RAM. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: continuous batch, stream tokens, bound the KV pool, 429 before swap. Static `batch_size=32` is a DataLoader, not a server. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+#### Rate Limits, Safety, and Cost Controls <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+#### Rate Limits, Safety, and Cost Controls <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  in[Request]
+  in --> quota[Tokens / minute, concurrency]
+  quota --> infilter[Input guard]
+  infilter --> eng[Engine]
+  eng --> outfilter[Output guard]
+  outfilter --> bill[Meter tokens]
+```
+
+*Rate limits: Design a Rate Limiter, keyed by*
+
+---
+
+#### Rate Limits, Safety, and Cost Controls <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when the engine is fast and one tenant fills the GPUs. Quotas and filters sit on the gateway. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: quota, in-filter, engine, out-filter, meter. The GPU must not be the only limiter, and the model must not be the only safety. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Summary: Infrastructure and Platform Problems <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Summary: Infrastructure and Platform Problems <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* Six primitives, six dives: a KV store hashes, replicates, quorums, then hints, gossips, and Merkle-repairs. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* A distributed cache rings keys, expects misses, and warms replicas so failover is not a stampede. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* A message queue partitions for parallelism, keys for order, retains to replay, and DLQs poison. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* A metrics system bounds cardinality, rollups old data, and alerts on recorded series. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* A payment system (interview) is idempotency + ledger + PSP + signed webhooks, pointing at the foundations chapter for FX and SCA. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+## Common Challenges and Debugging Tips <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+## Common Challenges and Debugging Tips <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  stuck[Stuck]
+  stuck --> huge[Prompt too big]
+  stuck --> math[Math was wrong]
+  stuck --> dive[Wrong dive]
+  stuck --> chg[Requirements moved]
+  stuck --> silent[Silence]
+  stuck --> spof[Missed SPOF]
+```
+
+*Name the failure, then a move. Interviewers score recovery.*
+
+---
+
+## Common Challenges and Debugging Tips <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* Infrastructure problems were the last designs. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* This chapter is what happens when the 45-minute loop (or a real sketch) falls over. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* These are room and sketch failures, not company incidents. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Tools-heavy; no CodeSandboxes; no company case studies <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Challenge: The Prompt is Huge and the Clock is Short <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Challenge: The Prompt is Huge and the Clock is Short <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  huge[Huge prompt]
+  huge --> two[Two or three stories]
+  huge --> park[Parked list]
+  two --> confirm[Confirm]
+```
+
+*Write "today: upload + play" (YouTube-shaped) or "today: GET/PUT + node death" (KV). Put ads, DMs, and HR in a corner labeled*
+
+---
+
+### Challenge: The Prompt is Huge and the Clock is Short <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when they said "design Google" and you are listing twenty products. Huge is not vague (vague needs questions). Huge needs a slice. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: two stories, a parked list, a nod. Boxes only after that. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Challenge: Estimates Were Wrong <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Challenge: Estimates Were Wrong <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  wrong[Off by 10-100x]
+  wrong --> say[Say it]
+  wrong --> lever[Change the box, not the handwriting]
+```
+
+*10k QPS: [PostgreSQL](https://www.postgresql.org/) + [Redis](https://redis.io/). 10M: partition, cache, maybe a log. You do not need a new personality. You need a*
+
+---
+
+### Challenge: Estimates Were Wrong <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when you said 10k QPS and they smile: it is 10M. Wrong math is recoverable. Silent wrong math is not. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: announce the miss, change the store, keep the path. Do not restart from a blank board unless the product changed. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Challenge: You Deep-Dived the Wrong Bottleneck <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Challenge: You Deep-Dived the Wrong Bottleneck <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  wrong[Wrong box]
+  wrong --> admit[This is the wrong dive]
+  admit --> right[User-waiting path or node death]
+```
+
+*Product → the path the user waits on. Infra → failure of the primitive. The previous chapter's Pick the Right Deep Dives is the prevention. This is the*
+
+---
+
+### Challenge: You Deep-Dived the Wrong Bottleneck <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when minute 32 is Raft and the prompt was a news feed. Recovery is name it and switch, not "finish Raft first." <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: say the miss, spend the rest of the dive budget on the right bottleneck. Pride is not a scorecard column. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Challenge: The Interviewer Keeps Changing Requirements <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Challenge: The Interviewer Keeps Changing Requirements <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+sequenceDiagram
+  participant You
+  participant Int as Interviewer
+  Int->>You: also multi-region
+  You->>You: write it
+  You->>Int: what I will cut to fit
+```
+
+*Write the new constraint.*
+
+---
+
+### Challenge: The Interviewer Keeps Changing Requirements <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when they added multi-region at minute 20, then E2EE, then "actually it's a cache." That is collaboration, not sabotage. Treat it as a new NFR. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: write the change, cut in public, extend one box. Ignoring them is the failure mode from Interviews. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Challenge: You Went Silent at the Whiteboard <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Challenge: You Went Silent at the Whiteboard <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  quiet[Quiet too long]
+  quiet --> because[I am putting X because Y]
+  because --> box[Draw]
+```
+
+*Steal Talking Out Loud: announce, draw, pause. If you are stuck,*
+
+---
+
+### Challenge: You Went Silent at the Whiteboard <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when you have been dragging [diagrams.net](https://www.diagrams.net/) for a minute with no words. Silence is a collab miss. Ten seconds of think is fine. Ninety is not. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: a because every box, or a question. Mime is not a working loop. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Challenge: Single Points of Failure You Missed <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Challenge: Single Points of Failure You Missed <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  pic[Your picture]
+  pic --> db[Single primary]
+  pic --> az[One AZ]
+  pic --> sess[Sticky sessions in memory]
+  pic --> cron[One cron]
+```
+
+*Walk the request. Each filled cylinder: is there*
+
+---
+
+### Challenge: Single Points of Failure You Missed <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when the wrap starts and the picture is one [PostgreSQL](https://www.postgresql.org/), one AZ, one cache node, one Kafka broker drawn as a cylinder. SPOFs hide in singletons you already drew. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: finger-trace the path; name two SPOFs and how they fail over. Silent singletons are the miss. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Debug Order When a Design Falls Apart <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Debug Order When a Design Falls Apart <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  d1[1. Sentence of scope still true?]
+  d2[2. Can they finger-trace a request?]
+  d3[3. Is the bottleneck the one they care about?]
+  d4[4. Two failures named?]
+  d1 --> d2 --> d3 --> d4
+```
+
+*If 1 is false, rewrite the sentence. If 2 is false, delete boxes until a path exists. If 3 is false, wrong-dive heading. If 4 is false, wrap. [Excalidraw](https://excalidraw.com/) frames: put this list in the margin at minute 0 as insurance.*
+
+---
+
+### Debug Order When a Design Falls Apart <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when the sketch is a mess and you have 12 minutes. Do not add boxes. Run a short debug order. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: scope, path, bottleneck, failures — in that order. More logos are not a debug step. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### A 30-Day System Design Practice Plan <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### A 30-Day System Design Practice Plan <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  w1[Week 1: loop + warm-ups]
+  w2[Week 2: social + messaging]
+  w3[Week 3: marketplace + storage]
+  w4[Week 4: infra + timed mocks]
+  w1 --> w2 --> w3 --> w4
+```
+
+*Week 1: redraw the Working Loop; URL shortener, IDs, rate limiter, Pastebin on [Excalidraw](https://excalidraw.com/)*
+
+---
+
+### A 30-Day System Design Practice Plan <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when you want reps, not another blog. Thirty days is a canvas a day, not a memorized company. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: one timed canvas a day, mocks in week 4, no script. If you cannot redraw last week's shortener blank, you memorized. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### What Done Looks Like in a 45-Minute Loop <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### What Done Looks Like in a 45-Minute Loop <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  done[Done]
+  done --> s[Written scope + NFRs]
+  done --> p[Finger-traceable path]
+  done --> d[One real dive]
+  done --> w[Trade-off + two failures + parked]
+```
+
+*Junior: s + p. Senior: + d + w. Staff: + what not to build. The Interviews scorecard columns should each have*
+
+---
+
+### What Done Looks Like in a 45-Minute Loop <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when you need a definition of done that is not "every box in this book." Done is a board a peer could continue. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: four inks: scope, path, dive, wrap. That is done. Additional Resources is where the tool list lives when you are not on a timer. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Summary: Common Challenges and Debugging Tips <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Summary: Common Challenges and Debugging Tips <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* When the loop breaks: slice a huge prompt, announce and swap stores when math is wrong, name and switch a wrong dive, write and cut when requirements move, speak a because when you went quiet, finger-trace SPOFs. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Debug order is scope → path → bottleneck → failures, not more logos. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Practice is a 30-day timed canvas, mocks in week four, [Excalidraw](https://excalidraw.com/) / [interviewing.io](https://interviewing.io/) / [Pramp](https://www.pramp.com/), not a script. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Done is ink on scope, path, one dive, and a wrap. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* No [CodeSandboxes](https://codesandbox.io/). <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+## Additional Resources and Reading Materials <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+## Additional Resources and Reading Materials <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  draw[Diagramming]
+  cloud[Cloud building blocks]
+  data[Datastores, caches, queues]
+  read[Further reading]
+```
+
+*Four lists. Use them when a box in a design needs a*
+
+---
+
+## Additional Resources and Reading Materials <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* Common Challenges was the recovery moves. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* This chapter is the map of tools and reading the earlier pages already pointed at. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Nothing here is required to have finished the book. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Tools-heavy; no CodeSandboxes; no company case studies <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Recommended Tools and Software for System Design <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Recommended Tools and Software for System Design <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* Working rule: canvas first, product second. A logo without a job is still not a design. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+#### Diagramming <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+#### Diagramming <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  live[Live loop]
+  live --> ex[Excalidraw]
+  live --> handed[Whatever they handed you]
+  notes[Notes / this book]
+  notes --> mermaid[Mermaid]
+  notes --> dio[diagrams.net]
+```
+
+*Live: [Excalidraw](https://excalidraw.com/), [Excalidraw+](https://plus.excalidraw.com/), [tldraw](https://www.tldraw.com/), [FigJam](https://www.figma.com/figjam/), [Miro](https://miro.com/), [Lucidchart](https://www.lucidchart.com/), [Whimsical](https://whimsical.com/), [Cre…*
+
+---
+
+#### Diagramming <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when you need a surface. Live loops and homework use different tools. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: rectangles plus labels on whatever surface you were given. Pretty is homework. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+#### Cloud Building Blocks <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+#### Cloud Building Blocks <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  edge[DNS / CDN / WAF]
+  compute[VMs / K8s / functions]
+  obs[Logs / metrics / traces]
+```
+
+*DNS / LB / CDN: [Amazon Route 53](https://aws.amazon.com/route53/), [Amazon CloudFront](https://aws.amazon.com/cloudfront/), [Elastic Load Balancing](https://aws.amazon.com/elasticloadbalancing/), [Google Cloud DNS](https://cloud.google.com/dns), [Cloud CDN](https://cloud.goog…*
+
+---
+
+#### Cloud Building Blocks <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when the sketch needs compute, edge, or a managed envelope. Three clouds plus a few independents. Pick one per box. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: one product per job, same vendor unless you have a reason. Three CDNs on one diagram is salad. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+#### Datastores, Caches, and Queues <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+#### Datastores, Caches, and Queues <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  row[Rows]
+  doc[Documents / KV]
+  obj[Objects]
+  cache[Cache]
+  log[Log / queue]
+```
+
+*SQL: [PostgreSQL](https://www.postgresql.org/), [MySQL](https://www.mysql.com/), [Amazon Aurora](https://aws.amazon.com/rds/aurora/), [Amazon RDS](https://aws.amazon.com/rds/), [Cloud SQL](https://cloud.google.com/sql), [Azure Database](https://azure.microsoft.com/products/azu…*
+
+---
+
+#### Datastores, Caches, and Queues <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when the path needs a place for bytes. Foundations already compared types. This is the named shelf. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: rows, blobs, cache, async — at most one product each until a bottleneck says otherwise. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Further Reading and Industry Publications <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Further Reading and Industry Publications <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  books[Books]
+  sre[SRE / well-architected]
+  papers[Public papers / RFCs]
+  practice[Timed practice]
+```
+
+*Read to redraw, not to recite. Manuals and public books beat a unique architecture per company name.*
+
+---
+
+### Further Reading and Industry Publications <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when you want depth after a canvas, not a script before one. Prefer primary manuals and public books over a unique architecture per company name. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: read to redraw, not to recite. If the page is a company tour, close it and open [Excalidraw](https://excalidraw.com/). <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Summary: Additional Resources and Reading Materials <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Summary: Additional Resources and Reading Materials <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* The shelf is diagramming ([Excalidraw](https://excalidraw.com/), [diagrams.net](https://www.diagrams.net/), [Miro](https://miro.com/), [FigJam](https://www.figma.com/figjam/), [Mermaid](https://mermaid.js.org/)), cloud … <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Further reading is DDIA, SRE books, Well-Architected, vendor docs, and timed mocks — not company scripts, not [CodeSandboxes](https://codesandbox.io/). <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* The book ends here: foundations, an optional interview add-on, applied designs, then this map. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Go draw. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
         </textarea>
 
       </section>
