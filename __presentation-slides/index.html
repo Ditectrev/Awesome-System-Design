@@ -10417,6 +10417,560 @@ flowchart TB
 * Extras: auth vs capture vs refund, ledger vs wallet, webhook HMAC, chargebacks, 3DS/SCA, FX, splits, dunning <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
 * Draw the journal in [Excalidraw](https://excalidraw.com/) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
 * Next: AI and ML Systems <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+## AI and ML Systems <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+## AI and ML Systems <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  data[Data] --> train[Training job]
+  train --> ckpt[(Checkpoint)]
+  ckpt --> serve[Inference]
+  feat[(Feature store)] --> train
+  feat --> serve
+```
+
+*Training writes a checkpoint. Serving reads features and the checkpoint. Draw that split before a product logo.*
+
+---
+
+## AI and ML Systems <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* Last chapter was money on the path. This chapter is models on that path <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Draw training vs serving in [Excalidraw](https://excalidraw.com/) before a product logo <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Name [PyTorch](https://pytorch.org/), [Feast](https://feast.dev/), [vLLM](https://docs.vllm.ai/en/latest/) only when the choice matters <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Next: System Design Interviews (Optional) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Training vs Inference Architectures <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Training vs Inference Architectures <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  subgraph train [Training]
+    ds[Dataset] --> job[Distributed job]
+    job --> ckpt[(Checkpoint in object storage)]
+  end
+  subgraph infer [Inference]
+    req[Request] --> svc[Serving replica]
+    ckpt --> svc
+    svc --> out[Prediction / tokens]
+  end
+```
+
+*The checkpoint is the handoff. Training can take a day. Serving cannot.*
+
+---
+
+### Training vs Inference Architectures <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+sequenceDiagram
+  participant C as Client
+  participant G as Gateway
+  participant S as Serving replica
+  participant W as Weights
+  C->>G: predict / chat
+  G->>S: request
+  S->>W: already loaded
+  S-->>C: prediction or token stream
+```
+
+*Load weights at boot. The request path is a forward pass, not pip install.*
+
+---
+
+### Training vs Inference Architectures <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* Train with [PyTorch](https://pytorch.org/) / [DeepSpeed](https://www.deepspeed.ai/) / [Kubeflow](https://www.kubeflow.org/) / [SageMaker](https://aws.amazon.com/sagemaker/) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Serve with [vLLM](https://docs.vllm.ai/en/latest/) / [Triton](https://developer.nvidia.com/triton-inference-server) / [KServe](https://kserve.github.io/website/) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Gang-schedule training; autoscale serving on queue depth / tokens <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: two architectures, one checkpoint <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Feature Stores and Online vs Offline Features <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Feature Stores and Online vs Offline Features <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  src[Events / tables] --> def[Feature definition]
+  def --> off[(Offline: warehouse / lake)]
+  def --> on[(Online: low-latency KV)]
+  off --> train[Training]
+  on --> serve[Serving]
+```
+
+*One definition, two materializations. Offline is correct as-of a timestamp. Online is fast as-of now.*
+
+---
+
+### Feature Stores and Online vs Offline Features <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+sequenceDiagram
+  participant S as Serving
+  participant On as Online store
+  participant Log as Event log
+  participant Off as Offline store
+  S->>On: get user_features
+  S->>Log: log request features plus prediction
+  Log->>Off: materialize for next train
+```
+
+*Log what you served. A feature you cannot replay is a feature you cannot debug.*
+
+---
+
+### Feature Stores and Online vs Offline Features <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* [Feast](https://feast.dev/) / [Tecton](https://www.tecton.ai/) / [SageMaker Feature Store](https://aws.amazon.com/sagemaker/feature-store/) / [Vertex AI Feature Store](https://cloud.google.com/vertex-ai/docs/featurestore) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Offline in [Spark](https://spark.apache.org/) / [BigQuery](https://cloud.google.com/bigquery); online in [Redis](https://redis.io/) / [DynamoDB](https://aws.amazon.com/dynamodb/) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Point-in-time joins; request-time features must be logged <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: one definition, two stores, a log that joins them <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Recommendation and Ranking Pipelines <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Recommendation and Ranking Pipelines <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  ctx[User and context] --> ret[Candidate retrieval]
+  ret --> rank[Ranking model]
+  rank --> rerank[Re-rank / filters]
+  rerank --> feed[Top-N]
+```
+
+*Retrieve thousands, rank hundreds, show tens. One giant model over the catalog misses the SLO.*
+
+---
+
+### Recommendation and Ranking Pipelines <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+sequenceDiagram
+  participant C as Client
+  participant API
+  participant ANN as ANN index
+  participant R as Ranker
+  participant F as Feature store
+  C->>API: feed
+  API->>F: user and context features
+  API->>ANN: retrieve candidates
+  API->>R: score candidates
+  R-->>C: ranked list
+```
+
+*Features, retrieve, rank — in that budget. If ranking calls the warehouse, the funnel is already late.*
+
+---
+
+### Recommendation and Ranking Pipelines <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* Retrieve with [FAISS](https://faiss.ai/) / [ScaNN](https://github.com/google-research/google-research/tree/master/scann) / [Vespa](https://vespa.ai/) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Rank with [TensorFlow Recommenders](https://www.tensorflow.org/recommenders) / [PyTorch](https://pytorch.org/); session features in [Redis](https://redis.io/) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Measure retrieval recall, ranking NDCG, funnel p99 <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: funnel, not one model <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Vector Search and RAG <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Vector Search and RAG <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  docs[Documents] --> chunk[Chunk]
+  chunk --> embed[Embed]
+  embed --> idx[(Vector index)]
+  q[Query] --> qe[Query embed]
+  qe --> idx
+  idx --> hits[Top-k chunks]
+  hits --> llm[LLM]
+```
+
+*Chunk, embed, index, retrieve, then generate. Skip retrieve and the model invents.*
+
+---
+
+### Vector Search and RAG <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+sequenceDiagram
+  participant U as User
+  participant API
+  participant V as Vector index
+  participant L as LLM
+  U->>API: question
+  API->>V: embed plus top-k plus ACL filter
+  V-->>API: chunks
+  API->>L: prompt with chunks
+  L-->>U: answer plus citations
+```
+
+*ACL on retrieve. Citations from chunk ids. A prompt that says do not leak is not an ACL.*
+
+---
+
+### Vector Search and RAG <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* Index in [FAISS](https://faiss.ai/) / [Milvus](https://milvus.io/) / [Pinecone](https://www.pinecone.io/) / [pgvector](https://github.com/pgvector/pgvector) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Embedding model version is part of the index key <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [LangChain](https://www.langchain.com/) / [LlamaIndex](https://www.llamaindex.ai/) are glue, not the index or the ACL <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: index version = embedding model + chunker + distance <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### LLM Inference, Batching, and Streaming <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### LLM Inference, Batching, and Streaming <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  req[Requests] --> sch[Scheduler]
+  sch --> prefill[Prefill]
+  sch --> decode[Decode]
+  decode --> kv[(KV cache)]
+  kv --> decode
+  decode --> stream[Token stream]
+```
+
+*Prefill once, decode many. Continuous batching lets new requests join between GPU steps.*
+
+---
+
+### LLM Inference, Batching, and Streaming <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+sequenceDiagram
+  participant C as Client
+  participant G as Gateway
+  participant E as Engine
+  C->>G: POST chat stream
+  G->>E: enqueue
+  E-->>G: first token after prefill
+  loop decode
+    E-->>G: token
+    G-->>C: SSE chunk
+  end
+```
+
+*Stream tokens. TTFT is prefill. A JSON blob at the end is worse for long answers.*
+
+---
+
+### LLM Inference, Batching, and Streaming <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* [vLLM](https://docs.vllm.ai/en/latest/) / [TGI](https://huggingface.co/docs/text-generation-inference) / [TensorRT-LLM](https://github.com/NVIDIA/TensorRT-LLM) / [SGLang](https://github.com/sgl-project/sglang) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Continuous batching is iteration-level, not a DataLoader batch_size <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Stream over SSE; gateway idle timeouts must outlive the answer <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: prefill, decode, KV, stream <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### GPU Scheduling, Cost, and Safety <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### GPU Scheduling, Cost, and Safety <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  jobs[Train jobs and infer replicas]
+  jobs --> sch[GPU scheduler]
+  sch --> gpu[GPU nodes]
+  gpu --> cost[Cost: GPU-seconds and tokens]
+  gpu --> safe[Safety: filter in and out]
+```
+
+*One pool, two workloads, a bill, a filter. Training will starve serving if you let it.*
+
+---
+
+### GPU Scheduling, Cost, and Safety <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+sequenceDiagram
+  participant C as Client
+  participant G as Gateway
+  participant F as Filters
+  participant E as GPU engine
+  C->>G: prompt
+  G->>F: input check
+  F->>E: if allowed
+  E-->>F: tokens
+  F-->>C: output check then stream
+```
+
+*Filter, then spend the GPU, then filter again. A system prompt is not a filter.*
+
+---
+
+### GPU Scheduling, Cost, and Safety <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* [Kubernetes](https://kubernetes.io/) + [NVIDIA GPU Operator](https://docs.nvidia.com/datacenter/cloud-native/gpu-operator/latest/index.html); isolate serving with taints <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Bill GPU-hours and tokens; spot is for checkpointed training <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [OpenAI Moderation](https://platform.openai.com/docs/guides/moderation) / [Azure AI Content Safety](https://learn.microsoft.com/en-us/azure/ai-services/content-safety/overview) / [NeMo Guardrails](https://github.com/NVIDIA/NeMo-Guardrails) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: isolate serving GPUs, bill both units, filter both edges <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Batch vs Online vs Streaming Inference <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Batch vs Online vs Streaming Inference <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  batch[Batch: score a table]
+  online[Online: answer a request]
+  stream[Streaming: score each event]
+```
+
+*Batch can take an hour. Online has a p99. Streaming must keep up with the topic.*
+
+---
+
+### Batch vs Online vs Streaming Inference <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when inference is still one arrow <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Batch: [SageMaker Batch Transform](https://docs.aws.amazon.com/sagemaker/latest/dg/batch-transform.html) / [Spark](https://spark.apache.org/); stream: [Flink](https://flink.apache.org/) / [Kafka](https://kafka.apache.org/) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: pick the clock first — HTTP-per-event on a 10s LLM is online in denial <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Embedding Indexes: IVF, HNSW, and Product Quantization <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Embedding Indexes: IVF, HNSW, and Product Quantization <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  v[Vector] --> ivf[IVF: nprobe buckets]
+  v --> hnsw[HNSW: graph walk]
+  v --> pq[PQ: short codes]
+  ivf --> cand[Candidates]
+  hnsw --> cand
+  pq --> cand
+  cand --> topk[Top-k]
+```
+
+*Approximate neighbors. IVF and HNSW find candidates. PQ shrinks RAM.*
+
+---
+
+### Embedding Indexes: IVF, HNSW, and Product Quantization <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when vector search named an index and you still need the picture inside [FAISS](https://faiss.ai/) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* HNSW for RAM and recall; IVF+PQ when RAM is the bill; never mix embedding versions <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: recall@k is the SLO; QPS and RAM are the bill <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Prompt Caching and KV Cache <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Prompt Caching and KV Cache <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  prefix[Shared prefix] --> kv[(KV blocks)]
+  newtok[New tokens] --> kv
+  kv --> decode[Decode]
+```
+
+*Page the KV like virtual memory. Hit the prefix, skip that prefill. Miss, pay TTFT again.*
+
+---
+
+### Prompt Caching and KV Cache <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when LLM inference named the KV cache and you still need what is reused <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [vLLM prefix caching](https://docs.vllm.ai/en/latest/features/automatic_prefix_caching.html) / [Anthropic](https://docs.anthropic.com/en/docs/build-with-claude/prompt-caching) / [OpenAI](https://platform.openai.com/docs/guides/prompt-caching) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: stable prefix first, then the user — a per-user sentence at the start busts the cache <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Guardrails, Eval Harnesses, and Hallucination Risk <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Guardrails, Eval Harnesses, and Hallucination Risk <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  prompt[Prompt] --> in[Input guardrail]
+  in --> model[Model]
+  model --> out[Output guardrail]
+  out --> ans[Answer]
+  gold[Eval set] --> harness[Harness]
+  harness --> gate[Pass or block ship]
+```
+
+*Guards on the live path. Evals on the release path. Neither is a paragraph in the system prompt.*
+
+---
+
+### Guardrails, Eval Harnesses, and Hallucination Risk <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when filters and RAG grounding still need a loop that proves it <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [promptfoo](https://www.promptfoo.dev/) / [Langfuse](https://langfuse.com/) / [Ragas](https://docs.ragas.io/) plus [NeMo Guardrails](https://github.com/NVIDIA/NeMo-Guardrails) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: live guards, release evals, a number for groundedness <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Feature Freshness and Training-Serving Skew <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Feature Freshness and Training-Serving Skew <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  def[Feature definition]
+  def --> trainPath[Training: point-in-time join]
+  def --> servePath[Serving: online lookup]
+  trainPath --> same{Same bytes?}
+  servePath --> same
+  same -->|no| skew[Skew]
+  same -->|yes| ok[Comparable]
+```
+
+*Same definition, same types, same defaults. fillna on one side only is skew.*
+
+---
+
+### Feature Freshness and Training-Serving Skew <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when two materializations exist and predictions still rot <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Train on the served-feature log; watch drift with [Evidently](https://www.evidentlyai.com/) / [SageMaker Model Monitor](https://aws.amazon.com/sagemaker/model-monitor/) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: train on what you served, or compile one spec <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Model Registry, Versioning, and Rollback <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Model Registry, Versioning, and Rollback <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  train[Train] --> art[Artifact]
+  art --> reg[(Registry)]
+  reg --> stage[Staging]
+  stage --> prod[Production]
+  prod --> roll[Rollback to previous]
+```
+
+*Stage, then promote, then roll back by pointer. latest is how you cannot undo.*
+
+---
+
+### Model Registry, Versioning, and Rollback <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when the replica just pulls latest <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [MLflow Model Registry](https://mlflow.org/docs/latest/model-registry.html) / [SageMaker](https://docs.aws.amazon.com/sagemaker/latest/dg/model-registry.html) / [Hugging Face Hub](https://huggingface.co/docs/hub) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: immutable artifact, mutable pointer; rollback is a pointer move <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Distillation, Quantization, and Speculative Decoding <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Distillation, Quantization, and Speculative Decoding <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  big[Large model] --> dist[Distill student]
+  big --> quant[Quantize weights]
+  big --> spec[Draft plus verify]
+  dist --> serve[Serve]
+  quant --> serve
+  spec --> serve
+```
+
+*Student, bits, draft tokens. Each is a quality vs cost knob you measure on the eval set.*
+
+---
+
+### Distillation, Quantization, and Speculative Decoding <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when the accurate model does not fit the SLO or the GPU <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [GPTQ](https://huggingface.co/docs/transformers/en/quantization/gptq) / [AWQ](https://huggingface.co/docs/transformers/en/quantization/awq) / [llama.cpp](https://github.com/ggml-org/llama.cpp); [vLLM speculative decoding](https://docs.vllm.ai/en/latest/features/speculative_decoding.html) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: measure quality on the harness after each compression <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Multi-Tenant GPU Sharing and Preemption <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Multi-Tenant GPU Sharing and Preemption <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  gpu[Physical GPU]
+  gpu --> mig[MIG: isolated slices]
+  gpu --> ts[Time-slice / MPS]
+  gpu --> full[Full card: exclusive]
+```
+
+*MIG isolates. Time-slicing multiplexes. Exclusive is the SLO-safe default for a latency replica.*
+
+---
+
+### Multi-Tenant GPU Sharing and Preemption <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when two teams still time-share one card <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [NVIDIA MIG](https://www.nvidia.com/en-us/technologies/multi-instance-gpu/) / [Run:ai](https://www.run.ai/) / [KAI Scheduler](https://github.com/NVIDIA/KAI-Scheduler); serving never-preempt <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: serving exclusive; training preemptible with checkpoints <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Summary: AI and ML Systems <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Summary: AI and ML Systems <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* Path, not model.predict: train writes a checkpoint, serve loads it <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Feature store: one definition, offline + online, log what you served <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Ranking is a funnel; RAG is retrieve-then-generate with an ACL <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* LLMs prefill, decode, continuous-batch, stream; KV is the RAM bill <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* GPUs: isolate serving, bill GPU-hours and tokens, filter both edges <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Summary: AI and ML Systems <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* Extras: batch vs online vs stream, IVF/HNSW/PQ, prompt vs KV cache, guardrails/evals, skew, registry, distill/quantize/speculate, MIG <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Draw training vs serving in [Excalidraw](https://excalidraw.com/) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Next: System Design Interviews (Optional) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
         </textarea>
 
       </section>

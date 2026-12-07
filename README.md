@@ -507,6 +507,14 @@ We are so thankful for every contribution, which makes sure we can deliver top-n
   - [Vector Search and RAG](#vector-search-and-rag)
   - [LLM Inference, Batching, and Streaming](#llm-inference-batching-and-streaming)
   - [GPU Scheduling, Cost, and Safety](#gpu-scheduling-cost-and-safety)
+  - [Batch vs Online vs Streaming Inference](#batch-vs-online-vs-streaming-inference)
+  - [Embedding Indexes: IVF, HNSW, and Product Quantization](#embedding-indexes-ivf-hnsw-and-product-quantization)
+  - [Prompt Caching and KV Cache](#prompt-caching-and-kv-cache)
+  - [Guardrails, Eval Harnesses, and Hallucination Risk](#guardrails-eval-harnesses-and-hallucination-risk)
+  - [Feature Freshness and Training-Serving Skew](#feature-freshness-and-training-serving-skew)
+  - [Model Registry, Versioning, and Rollback](#model-registry-versioning-and-rollback)
+  - [Distillation, Quantization, and Speculative Decoding](#distillation-quantization-and-speculative-decoding)
+  - [Multi-Tenant GPU Sharing and Preemption](#multi-tenant-gpu-sharing-and-preemption)
   - [Summary: AI and ML Systems](#summary-ai-and-ml-systems)
 - [System Design Interviews (Optional)](#system-design-interviews-optional)
   - [What is a System Design Interview?](#what-is-a-system-design-interview)
@@ -9570,3 +9578,406 @@ flowchart TB
 ### Summary: Payment Systems
 
 Payments are a **path**, not `POST /charge`: a **journal** (two legs, append-only) you own, a **PSP** you rent ([Stripe](https://stripe.com/), [Adyen](https://www.adyen.com/), [Braintree](https://www.braintreepayments.com/), [Checkout.com](https://www.checkout.com/)), and **rails** ([Visa](https://usa.visa.com/) / [Mastercard](https://www.mastercard.com/), [ACH](https://www.nacha.org/), [SEPA](https://www.europeanpaymentscouncil.eu/what-we-do/sepa)) on a slower clock. **Idempotency keys** ([Stripe-shaped header](https://docs.stripe.com/api/idempotent_requests)) live **next to the ledger**, plus unique `psp_object_id` — that is exactly-once **effect**. **Webhooks** are signed, at-least-once, and **reconciled** against settlement files. **Wallets** are views of **available / held / pending**, not a lone integer. **PCI** is "PAN never on your box" ([Stripe.js](https://docs.stripe.com/js), [VGS](https://www.verygoodsecurity.com/), [Basis Theory](https://basistheory.com/)); **fraud** is velocity plus [Radar](https://stripe.com/radar) / [Sift](https://sift.com/) / [Forter](https://www.forter.com/). Extras (short pictures): authorize vs capture vs refund, ledger vs wallet, webhook HMAC and retry storms, chargebacks / representment, [EMV 3DS](https://www.emvco.com/emv-technologies/3-d-secure/) / [SCA](https://www.ecb.europa.eu/paym/integration/retail/psd2/html/index.en.html), [ISO 4217](https://www.iso.org/iso-4217-currency-codes.html) FX and rounding, split / [Connect](https://stripe.com/connect) marketplaces, dunning and soft declines. Draw the journal in [Excalidraw](https://excalidraw.com/). Next is **AI and ML Systems**.
+
+## AI and ML Systems
+
+Payment Systems was **money** on the path. This chapter is **models on that path**. We stay tools-heavy. There are no [CodeSandboxes](https://codesandbox.io/). You practice by drawing **training vs serving** on an [Excalidraw](https://excalidraw.com/) canvas first — a job that writes a checkpoint, a store that serves features, a GPU that returns tokens — then naming a product ([PyTorch](https://pytorch.org/), [Feast](https://feast.dev/), [vLLM](https://docs.vllm.ai/en/latest/), [Amazon SageMaker](https://aws.amazon.com/sagemaker/)) only when the choice matters. The next chapter is System Design Interviews (Optional) — interviews are a later add-on; you still cannot serve a model you cannot train, version, and pay for.
+
+An ML system is not `model.predict()`. It is a **path**: data becomes **features**, features become a **checkpoint**, the checkpoint becomes **inference**, and inference is **batched, streamed, or scheduled on a GPU**. A wrong feature at serve time is a silent bug (training-serving skew). Miss the path and you demo a notebook and ship a 30-second p99. Architectural Patterns already named batch vs stream and lakehouses. Algorithms already named [FAISS](https://faiss.ai/) as a vector index this chapter owns. Later, Design an LLM Inference Platform is the interview problem; here you learn the boxes you will draw.
+
+```mermaid
+flowchart LR
+  data[Data] --> train[Training job]
+  train --> ckpt[(Checkpoint)]
+  ckpt --> serve[Inference]
+  feat[(Feature store)] --> train
+  feat --> serve
+```
+
+*Training writes a checkpoint. Serving reads features and the checkpoint. Draw that split in [Excalidraw](https://excalidraw.com/) before you pick [PyTorch](https://pytorch.org/) or [vLLM](https://docs.vllm.ai/en/latest/).*
+
+### Training vs Inference Architectures
+
+**You use this when** the sketch still has one box labeled "ML." Training and inference are **different jobs**: different clocks, different hardware, different failure modes.
+
+| Quality | Training | Inference |
+| --- | --- | --- |
+| Clock | Hours to weeks | Milliseconds to seconds |
+| Input | A **dataset** (epoch, shuffle, checkpoint) | A **request** (features, prompt, batch) |
+| Output | A **checkpoint** plus metrics | A **prediction** or **tokens** |
+| Hardware | Many GPUs, gang-scheduled | Fewer GPUs, latency-sensitive |
+| Failure | Job restarts from the last checkpoint | Tail latency, GPU OOM, bad tokens |
+
+```mermaid
+flowchart TB
+  subgraph train [Training]
+    ds[Dataset] --> job[Distributed job]
+    job --> ckpt[(Checkpoint in object storage)]
+  end
+  subgraph infer [Inference]
+    req[Request] --> svc[Serving replica]
+    ckpt --> svc
+    svc --> out[Prediction / tokens]
+  end
+```
+
+*The checkpoint is the handoff. Training can take a day. Serving cannot. Do not run `train.py` on the request path.*
+
+**Walkthrough — training.** A job reads from a lake or warehouse ([Amazon S3](https://aws.amazon.com/s3/), [Google Cloud Storage](https://cloud.google.com/storage), [Azure Blob Storage](https://azure.microsoft.com/products/storage/blobs), [BigQuery](https://cloud.google.com/bigquery), [Snowflake](https://www.snowflake.com/), [Databricks](https://www.databricks.com/)), shuffles, steps, and writes checkpoints. Frameworks: [PyTorch](https://pytorch.org/) ([FSDP](https://pytorch.org/docs/stable/fsdp.html)), [TensorFlow](https://www.tensorflow.org/), [JAX](https://jax.readthedocs.io/). Scale-out: [DeepSpeed](https://www.deepspeed.ai/), [NVIDIA NCCL](https://developer.nvidia.com/nccl), [Horovod](https://horovod.ai/), [Ray Train](https://docs.ray.io/en/latest/train/train.html). Orchestrate on [Kubernetes](https://kubernetes.io/) with [Kubeflow Training](https://www.kubeflow.org/docs/components/training/), [Amazon SageMaker Training](https://aws.amazon.com/sagemaker/train/), [Vertex AI custom training](https://cloud.google.com/vertex-ai/docs/training/overview), [Azure Machine Learning](https://azure.microsoft.com/products/machine-learning). **Gang scheduling** (all workers start together) matters; a lone GPU left waiting burns money. Experiment tracking is not optional: [MLflow](https://mlflow.org/), [Weights & Biases](https://wandb.ai/), [TensorBoard](https://www.tensorflow.org/tensorboard). Weights land in object storage or a hub ([Hugging Face Hub](https://huggingface.co/docs/hub)).
+
+**Walkthrough — inference.** A replica loads the checkpoint **once**, then answers requests. Runtimes: [vLLM](https://docs.vllm.ai/en/latest/), [Hugging Face TGI](https://huggingface.co/docs/text-generation-inference), [NVIDIA TensorRT-LLM](https://github.com/NVIDIA/TensorRT-LLM), [NVIDIA Triton Inference Server](https://developer.nvidia.com/triton-inference-server), [SGLang](https://github.com/sgl-project/sglang) for LLMs; [TorchServe](https://pytorch.org/serve/), [TensorFlow Serving](https://www.tensorflow.org/tfx/guide/serving), Triton, [KServe](https://kserve.github.io/website/), [Seldon Core](https://docs.seldon.io/), [BentoML](https://www.bentoml.com/), [Ray Serve](https://docs.ray.io/en/latest/serve/index.html) for general models. Cloud envelopes: [SageMaker endpoints](https://docs.aws.amazon.com/sagemaker/latest/dg/realtime-endpoints.html), [Vertex AI Prediction](https://cloud.google.com/vertex-ai/docs/predictions/overview), [Azure ML online endpoints](https://learn.microsoft.com/en-us/azure/machine-learning/concept-endpoints). The replica is **stateful for the weights** (and for KV cache — later heading) and **stateless for the caller**. Autoscaling on **queue depth / tokens**, not only CPU.
+
+```mermaid
+sequenceDiagram
+  participant C as Client
+  participant G as Gateway
+  participant S as Serving replica
+  participant W as Weights
+  C->>G: predict / chat
+  G->>S: request
+  S->>W: already loaded
+  S-->>C: prediction or token stream
+```
+
+*Load weights at boot. The request path is forward-pass plus I/O, not `pip install` plus download.*
+
+**Working rule:** **two architectures, one checkpoint.** If training and serving share a process, you do not have a system. Next is the feature store that both sides must agree on.
+
+### Feature Stores and Online vs Offline Features
+
+**You use this when** training reads a warehouse column and serving computes "the same" feature in the request handler. Those two code paths **diverge**. A **feature store** is the contract: **offline** (point-in-time correct for training) and **online** (low-latency for serving) from **one definition**.
+
+```mermaid
+flowchart LR
+  src[Events / tables] --> def[Feature definition]
+  def --> off[(Offline: warehouse / lake)]
+  def --> on[(Online: low-latency KV)]
+  off --> train[Training]
+  on --> serve[Serving]
+```
+
+*One definition, two materializations. Offline is correct as-of a timestamp. Online is fast as-of now. Skip the store and you will train on a join you cannot run in 10ms.*
+
+**Walkthrough.** Products: [Feast](https://feast.dev/), [Tecton](https://www.tecton.ai/), [Vertex AI Feature Store](https://cloud.google.com/vertex-ai/docs/featurestore), [Amazon SageMaker Feature Store](https://aws.amazon.com/sagemaker/feature-store/), [Databricks Feature Store](https://docs.databricks.com/en/machine-learning/feature-store/index.html), [Hopsworks](https://www.hopsworks.ai/). **Offline** lives in [Spark](https://spark.apache.org/), [BigQuery](https://cloud.google.com/bigquery), [Snowflake](https://www.snowflake.com/), [DuckDB](https://duckdb.org/) on a lake. **Online** lives in [Redis](https://redis.io/), [Amazon DynamoDB](https://aws.amazon.com/dynamodb/), [Cassandra](https://cassandra.apache.org/), [Bigtable](https://cloud.google.com/bigtable), or the store's own online table. Ingest: batch jobs ([Airflow](https://airflow.apache.org/), [Dagster](https://dagster.io/), [Prefect](https://www.prefect.io/)) plus streams ([Apache Kafka](https://kafka.apache.org/), [Apache Flink](https://flink.apache.org/), [Spark Structured Streaming](https://spark.apache.org/docs/latest/structured-streaming-programming-guide.html)). **Point-in-time joins** are the training invariant: do not leak tomorrow's label into today's row.
+
+**Walkthrough — online vs offline.** **Offline features** are correct for a historical timestamp (aggregates as-of `event_time`). **Online features** are the latest value the serving path can fetch inside the SLO. Some features are **request-time only** (the query string, the current cart) — they never lived in the warehouse; you still **log them** so tomorrow's training set can replay. Dual Writes (Distributed Systems) apply: if serving writes a feature the training job never sees, skew is guaranteed (extras heading).
+
+```mermaid
+sequenceDiagram
+  participant S as Serving
+  participant On as Online store
+  participant Log as Event log
+  participant Off as Offline store
+  S->>On: get user_features
+  S->>Log: log request features plus prediction
+  Log->>Off: materialize for next train
+```
+
+*Log what you served. The next training run must be able to rebuild that row. A feature you cannot replay is a feature you cannot debug.*
+
+**Working rule:** **one definition, two stores, a log that joins them.** A Python function in the trainer and a different Python function in the API is two products. Next: ranking pipelines that consume these features.
+
+### Recommendation and Ranking Pipelines
+
+**You use this when** "personalize" is still one box. Recommendation is a **funnel**: too many items to score, so you **retrieve** candidates cheaply, **rank** a few hundred, then **re-rank** a handful. Later Design YouTube / Design a News Feed own the product problem; this heading is the **pipeline** you can draw now.
+
+```mermaid
+flowchart LR
+  ctx[User and context] --> ret[Candidate retrieval]
+  ret --> rank[Ranking model]
+  rank --> rerank[Re-rank / filters]
+  rerank --> feed[Top-N]
+```
+
+*Retrieve thousands, rank hundreds, show tens. One giant model over the catalog is not a design — it is an SLO miss.*
+
+**Walkthrough.** **Candidate generation:** two-tower / embedding nearest-neighbor ([FAISS](https://faiss.ai/), [ScaNN](https://github.com/google-research/google-research/tree/master/scann), [Vespa](https://vespa.ai/), [Milvus](https://milvus.io/)), or inverted indexes ([OpenSearch](https://opensearch.org/), [Elasticsearch](https://www.elastic.co/elasticsearch), [Apache Solr](https://solr.apache.org/)) for tags and text. **Ranking:** a heavier model on features from the store (user, item, context, cross). Libraries: [TensorFlow Recommenders](https://www.tensorflow.org/recommenders), [PyTorch](https://pytorch.org/). **Re-rank / filters:** business rules (already seen, out of stock, blocked), diversity, and sometimes a second model ([Cohere Rerank](https://cohere.com/rerank)-shaped for text; a gradient-boosted tree for tabular). Session features sit in [Redis](https://redis.io/). Events (impressions, clicks) go to [Apache Kafka](https://kafka.apache.org/) so the next train and the online counters both see them.
+
+**Walkthrough — what you measure.** Retrieval **recall** (did the good item make the candidate set). Ranking **NDCG / AUC** on a holdout that is **point-in-time**. Serving **p99** of the whole funnel, not of the model alone. A/B (Architectural Patterns' feature flags) ships the ranker; it does not replace the funnel sketch. Position bias is a data fact: you log **who saw what where**, not only who clicked.
+
+```mermaid
+sequenceDiagram
+  participant C as Client
+  participant API
+  participant ANN as ANN index
+  participant R as Ranker
+  participant F as Feature store
+  C->>API: feed
+  API->>F: user and context features
+  API->>ANN: retrieve candidates
+  API->>R: score candidates
+  R-->>C: ranked list
+```
+
+*Features, retrieve, rank — in that budget. If ranking calls the warehouse, the funnel is already late.*
+
+**Working rule:** **funnel, not one model.** Retrieval is cheap and approximate. Ranking is expensive and small. Filters are policy, not a hidden layer. Next: the vector index that retrieval and RAG both sit on.
+
+### Vector Search and RAG
+
+**You use this when** the query is **meaning**, not a keyword, or when an LLM must **ground** on your documents. Algorithms already named LSH and pointed [FAISS](https://faiss.ai/) here. **Vector search** is nearest-neighbor over embeddings. **RAG (retrieval-augmented generation)** is retrieve, then **prompt** the LLM with the chunks — not "chat with PDF" as a product story, a **path**.
+
+```mermaid
+flowchart LR
+  docs[Documents] --> chunk[Chunk]
+  chunk --> embed[Embed]
+  embed --> idx[(Vector index)]
+  q[Query] --> qe[Query embed]
+  qe --> idx
+  idx --> hits[Top-k chunks]
+  hits --> llm[LLM]
+```
+
+*Chunk, embed, index, retrieve, then generate. Skip retrieve and the model invents. Skip chunking and you embed a novel as one vector.*
+
+**Walkthrough — the index.** Libraries and services: [FAISS](https://faiss.ai/), [hnswlib](https://github.com/nmslib/hnswlib), [ScaNN](https://github.com/google-research/google-research/tree/master/scann), [Milvus](https://milvus.io/), [Pinecone](https://www.pinecone.io/), [Weaviate](https://weaviate.io/), [Qdrant](https://qdrant.tech/), [Vespa](https://vespa.ai/), [pgvector](https://github.com/pgvector/pgvector), [OpenSearch k-NN](https://opensearch.org/docs/latest/search-plugins/knn/index/), [Elasticsearch vector](https://www.elastic.co/docs/solutions/search/vector/vector-search). IVF / HNSW / PQ are a later extras heading. Embeddings: [OpenAI embeddings](https://platform.openai.com/docs/guides/embeddings), [Cohere Embed](https://cohere.com/embed), [Voyage](https://www.voyageai.com/), [Sentence Transformers](https://www.sbert.net/), a private model on [Hugging Face](https://huggingface.co/). **The embedding model version is part of the index key** — mix two models in one index and neighbors are noise.
+
+**Walkthrough — RAG.** **Ingest:** parse ([Unstructured](https://unstructured.io/), [Apache Tika](https://tika.apache.org/)), chunk (token window with overlap — size is a recall/precision knob), embed, upsert. **Query:** embed the question, top-k, optional **re-rank** ([Cohere Rerank](https://cohere.com/rerank), a cross-encoder), pack chunks into the prompt under a token budget, call the LLM. Metadata filters (tenant, ACL, time) happen **in the index**, not after you already leaked a row. Orchestrators ([LangChain](https://www.langchain.com/), [LlamaIndex](https://www.llamaindex.ai/)) are glue; they are not the index, the ACL, or the eval. Eval of retrieval vs generation is a later extras heading. Hybrid search (keyword + vector) in [OpenSearch](https://opensearch.org/) / [Elasticsearch](https://www.elastic.co/elasticsearch) / [Vespa](https://vespa.ai/) is the usual production mix, not pure k-NN.
+
+```mermaid
+sequenceDiagram
+  participant U as User
+  participant API
+  participant V as Vector index
+  participant L as LLM
+  U->>API: question
+  API->>V: embed plus top-k plus ACL filter
+  V-->>API: chunks
+  API->>L: prompt with chunks
+  L-->>U: answer plus citations
+```
+
+*ACL on retrieve. Citations from chunk ids. A prompt that says "do not leak" is not an ACL.*
+
+**Working rule:** **index version = embedding model + chunker + distance.** RAG is retrieve-then-generate with a budget. Next: how the LLM actually runs.
+
+### LLM Inference, Batching, and Streaming
+
+**You use this when** the sketch is "call the model" and you still need the **loop**. LLM serving is **prefill** (the prompt, compute-bound) then **decode** (one token at a time, memory-bound). **Batching** is how GPUs stay busy. **Streaming** is how the user sees tokens before the last one. Later Design an LLM Inference Platform repeats this as an interview; this heading is the engine.
+
+```mermaid
+flowchart LR
+  req[Requests] --> sch[Scheduler]
+  sch --> prefill[Prefill]
+  sch --> decode[Decode]
+  decode --> kv[(KV cache)]
+  kv --> decode
+  decode --> stream[Token stream]
+```
+
+*Prefill once, decode many. The KV cache is the state of the decode. Static batching waits for the slowest prompt; continuous batching lets new requests join between steps.*
+
+**Walkthrough.** Engines: [vLLM](https://docs.vllm.ai/en/latest/) ([PagedAttention](https://docs.vllm.ai/en/latest/), continuous batching, chunked prefill), [Hugging Face TGI](https://huggingface.co/docs/text-generation-inference), [NVIDIA TensorRT-LLM](https://github.com/NVIDIA/TensorRT-LLM), [SGLang](https://github.com/sgl-project/sglang), [NVIDIA Triton](https://developer.nvidia.com/triton-inference-server) + TensorRT-LLM backend, [NVIDIA NIM](https://www.nvidia.com/en-us/ai/). APIs look [OpenAI-compatible](https://platform.openai.com/docs/api-reference/chat) even when you self-host ([vLLM OpenAI server](https://docs.vllm.ai/en/latest/serving/openai_compatible_server.html)). **Continuous batching** (iteration-level): each GPU step mixes decode tokens from in-flight requests and prefills that fit the token budget — that is the throughput win, not "a bigger `batch_size` in `DataLoader`." **Streaming:** [Server-Sent Events](https://developer.mozilla.org/en-US/docs/Web/API/Server-sent_events) or a stream on the chat API; Time to First Token (TTFT) is prefill; Inter-Token Latency (ITL) is decode. Gateways: [NGINX](https://nginx.org/), an API gateway, [Envoy](https://www.envoyproxy.io/) — idle timeouts must outlive the stream (API Design's long-running heading).
+
+**Walkthrough — backpressure.** A GPU has a **max batched tokens** and a **KV pool**. When the pool is full, the scheduler **queues** or **rejects** (429), it does not swap KV to disk on the hot path. Rate limits (tokens / minute, concurrent streams) sit **in front** of the engine so one tenant cannot fill the cache. Prompt caching and speculative decoding are extras; they sit on this same loop.
+
+```mermaid
+sequenceDiagram
+  participant C as Client
+  participant G as Gateway
+  participant E as Engine
+  C->>G: POST chat stream
+  G->>E: enqueue
+  E-->>G: first token after prefill
+  loop decode
+    E-->>G: token
+    G-->>C: SSE chunk
+  end
+```
+
+*Stream tokens. TTFT is prefill. A JSON blob at the end is simpler to code and worse to use for long answers.*
+
+**Working rule:** **prefill, decode, KV, stream.** Batch at the **iteration**, not at the HTTP request. A 60s gateway timeout on a 4k-token answer is an outage you configured. Next: who gets the GPU, what it costs, and what must not come out.
+
+### GPU Scheduling, Cost, and Safety
+
+**You use this when** the model works in a notebook and the bill / the queue / the leaked prompt does not. GPUs are **scarce, expensive, and stateful**. Scheduling is **who runs**. Cost is **tokens and GPU-seconds**, not vCPU. Safety is **what you refuse** before and after the forward pass.
+
+```mermaid
+flowchart TB
+  jobs[Train jobs and infer replicas]
+  jobs --> sch[GPU scheduler]
+  sch --> gpu[GPU nodes]
+  gpu --> cost[Cost: GPU-seconds and tokens]
+  gpu --> safe[Safety: filter in and out]
+```
+
+*One pool, two workloads, a bill, a filter. Training will starve serving if you let it. Serving will OOM if you skip the KV budget.*
+
+**Walkthrough — scheduling and cost.** [Kubernetes](https://kubernetes.io/) plus the [NVIDIA GPU Operator](https://docs.nvidia.com/datacenter/cloud-native/gpu-operator/latest/index.html) / device plugin is the default picture. Gang-schedule training ([Volcano](https://volcano.sh/), [Kueue](https://kueue.sigs.k8s.io/), [Kubeflow](https://www.kubeflow.org/)). Keep **serving on a separate pool** (node selector / taint) so a 64-GPU train job cannot evict the chat replica. Cloud: [Amazon EC2 P/G](https://aws.amazon.com/ec2/instance-types/), [SageMaker](https://aws.amazon.com/sagemaker/), [Google Cloud GPUs / TPU](https://cloud.google.com/gpu), [Azure ND-series](https://learn.microsoft.com/en-us/azure/virtual-machines/sizes/gpu-accelerated/nd-family), [AWS Inferentia / Trainium](https://aws.amazon.com/machine-learning/inferentia/). **Spot / preemptible** is for training with checkpoints, not for a 200ms ranker unless you designed failover. Cost units: **GPU-hour** (training, reserved replicas) and **token** (LLM, prompt + completion, sometimes cached). An idle replica is a GPU-hour you chose for latency. Multi-tenant sharing is a later extras heading.
+
+**Walkthrough — safety.** Rate-limit and authn (Security, API Design) **before** the GPU — a prompt is the expensive request. **Input filters:** prompt injection, PII, jailbreak. **Output filters:** hate, self-harm, secrets, prompt echo. Products: [OpenAI Moderation](https://platform.openai.com/docs/guides/moderation), [Azure AI Content Safety](https://learn.microsoft.com/en-us/azure/ai-services/content-safety/overview), [Google Cloud Sensitive Data Protection](https://cloud.google.com/sensitive-data-protection), [Llama Guard](https://github.com/meta-llama/PurpleLlama), [NVIDIA NeMo Guardrails](https://github.com/NVIDIA/NeMo-Guardrails), [Guardrails](https://guardrailsai.com/). Safety is **not** a system prompt. Eval harnesses and hallucination are a later extras heading. Logs (Monitoring) must not store raw prompts if those prompts are secrets or PAN — same lesson as PCI, different payload.
+
+```mermaid
+sequenceDiagram
+  participant C as Client
+  participant G as Gateway
+  participant F as Filters
+  participant E as GPU engine
+  C->>G: prompt
+  G->>F: input check
+  F->>E: if allowed
+  E-->>F: tokens
+  F-->>C: output check then stream
+```
+
+*Filter, then spend the GPU, then filter again. A system prompt is not a filter.*
+
+**Working rule:** **isolate serving GPUs, bill tokens and GPU-hours, filter both edges.** Extras next are serving modes, index internals, KV / prompt cache, guardrails and evals, skew, registries, compression, and GPU sharing.
+
+### Batch vs Online vs Streaming Inference
+
+**You use this when** "inference" is still one arrow. Three clocks: **batch** (a bounded job), **online** (a request SLO), **streaming** (an event in, a score out). Architectural Patterns already split batch vs stream for data; this heading is **the model**.
+
+```mermaid
+flowchart TB
+  batch[Batch: score a table]
+  online[Online: answer a request]
+  stream[Streaming: score each event]
+```
+
+*Batch can take an hour. Online has a p99. Streaming must keep up with the topic. One checkpoint, three runtimes.*
+
+**Walkthrough.** **Batch:** [SageMaker Batch Transform](https://docs.aws.amazon.com/sagemaker/latest/dg/batch-transform.html), [Vertex AI batch prediction](https://cloud.google.com/vertex-ai/docs/predictions/get-batch-predictions), [Spark](https://spark.apache.org/) / [Flink](https://flink.apache.org/) UDFs, a [Ray](https://www.ray.io/) / [Kubernetes](https://kubernetes.io/) Job that writes a table. Use it for recommendations that refresh hourly, embeddings backfill, fraud **offline** review. **Online:** the replica headings above — [KServe](https://kserve.github.io/website/), [Triton](https://developer.nvidia.com/triton-inference-server), [vLLM](https://docs.vllm.ai/en/latest/). **Streaming:** consume [Apache Kafka](https://kafka.apache.org/) / [Amazon Kinesis](https://aws.amazon.com/kinesis/) / [Pub/Sub](https://cloud.google.com/pubsub), score, write back; [Flink](https://flink.apache.org/) and [Kafka Streams](https://kafka.apache.org/documentation/streams/) are the usual homes. Do not call an online GPU from every stream event if a micro-batch (100ms) meets the SLO — that is still streaming to the user, cheaper to the GPU (LLM heading's continuous batch).
+
+**Working rule:** **pick the clock first.** A Flink job that HTTP-calls a 10s LLM per event is an online system in denial.
+
+### Embedding Indexes: IVF, HNSW, and Product Quantization
+
+**You use this when** Vector Search and RAG named "an index" and you still need **the picture inside [FAISS](https://faiss.ai/)**. Three knobs: **IVF** (coarse buckets), **HNSW** (a graph), **PQ** (compress the vectors). They combine.
+
+```mermaid
+flowchart LR
+  v[Vector] --> ivf[IVF: nprobe buckets]
+  v --> hnsw[HNSW: graph walk]
+  v --> pq[PQ: short codes]
+  ivf --> cand[Candidates]
+  hnsw --> cand
+  pq --> cand
+  cand --> topk[Top-k]
+```
+
+*Approximate neighbors. IVF and HNSW find candidates. PQ shrinks RAM. Exact scan is the lab, not the catalog.*
+
+**Walkthrough.** **IVF (inverted file):** cluster vectors ([FAISS](https://github.com/facebookresearch/faiss/wiki/Faiss-indexes) `IndexIVFFlat`); at query time search `nprobe` lists. More lists / more `nprobe` = recall vs latency. **HNSW:** a layered small-world graph ([hnswlib](https://github.com/nmslib/hnswlib), FAISS `IndexHNSW`; [Milvus](https://milvus.io/), [Qdrant](https://qdrant.tech/), [Weaviate](https://weaviate.io/) default to a graph). High recall, more RAM, inserts are slower than IVF add. **Product quantization:** split the vector, code each part; `IVF+PQ` is the classic RAM win. Rerank with a short exact pass on the uncompressed (or OPQ) candidates. [ScaNN](https://github.com/google-research/google-research/tree/master/scann) and [DiskANN](https://github.com/microsoft/DiskANN) are cousins (SOAR / disk-resident graphs). **Recall@k** is the SLO; QPS and RAM are the bill. Rebuild when the embedding model changes — the extra is not a live schema migrate.
+
+**Working rule:** **HNSW if RAM and recall; IVF+PQ if RAM is the bill; never mix embedding versions in one graph.**
+
+### Prompt Caching and KV Cache
+
+**You use this when** LLM Inference named the **KV cache** and you still need **what is reused**. Decode **writes** K/V per token. **Prefix / prompt cache** **reuses** K/V when the next request shares a prefix (system prompt, RAG template, tool preamble). Later Token Streaming, Batching, and KV Cache is the interview slug; this heading is the **reuse** picture.
+
+```mermaid
+flowchart LR
+  prefix[Shared prefix] --> kv[(KV blocks)]
+  newtok[New tokens] --> kv
+  kv --> decode[Decode]
+```
+
+*Page the KV like virtual memory ([vLLM](https://docs.vllm.ai/en/latest/) PagedAttention). Hit the prefix, skip that prefill. Miss, pay TTFT again.*
+
+**Walkthrough.** **KV cache** size ≈ layers × hidden × bytes × **tokens in the window** × batch — this is why a long context **is** the GPU bill. PagedAttention allocates **blocks**, so a finished request frees pages another request can take. **Automatic prefix caching** in [vLLM](https://docs.vllm.ai/en/latest/features/automatic_prefix_caching.html) / [SGLang](https://github.com/sgl-project/sglang) / [TensorRT-LLM](https://github.com/NVIDIA/TensorRT-LLM): hash the prefix, reuse blocks. Hosted: [Anthropic prompt caching](https://docs.anthropic.com/en/docs/build-with-claude/prompt-caching), [OpenAI prompt caching](https://platform.openai.com/docs/guides/prompt-caching), [Gemini context caching](https://ai.google.dev/gemini-api/docs/caching) — billed cheaper on the cached prefix, still not free. **Put the stable text first** (system, tools, frozen RAG header); a per-user sentence at the start **busts** the cache. Multi-tenant: prefix blocks can leak **across** requests if you cache without a tenant key — isolate or do not share the prefix cache.
+
+**Working rule:** **stable prefix first, then the user.** KV is the decode's RAM; prompt cache is prefill you already paid for.
+
+### Guardrails, Eval Harnesses, and Hallucination Risk
+
+**You use this when** GPU Scheduling named filters and RAG named "grounding" and you still need **the loop that proves it**. A **guardrail** is a check on the path. An **eval harness** is a **suite you run on every prompt or every release**. **Hallucination** is confident text the retrieve step did not support — a **risk you measure**, not a vibe.
+
+```mermaid
+flowchart TB
+  prompt[Prompt] --> in[Input guardrail]
+  in --> model[Model]
+  model --> out[Output guardrail]
+  out --> ans[Answer]
+  gold[Eval set] --> harness[Harness]
+  harness --> gate[Pass or block ship]
+```
+
+*Guards on the live path. Evals on the release path. Neither is a paragraph in the system prompt.*
+
+**Walkthrough.** **Guardrails:** [NVIDIA NeMo Guardrails](https://github.com/NVIDIA/NeMo-Guardrails), [Guardrails](https://guardrailsai.com/), [Llama Guard](https://github.com/meta-llama/PurpleLlama), [OpenAI Moderation](https://platform.openai.com/docs/guides/moderation), [Azure AI Content Safety](https://learn.microsoft.com/en-us/azure/ai-services/content-safety/overview) — allow / rewrite / block. Schema checks (JSON must parse) belong here too. **Harnesses:** [promptfoo](https://www.promptfoo.dev/), [Langfuse](https://langfuse.com/), [Braintrust](https://www.braintrust.dev/), [LangSmith](https://www.langchain.com/langsmith), [Ragas](https://docs.ragas.io/), [DeepEval](https://docs.confident-ai.com/), plus ordinary CI. Store traces (Monitoring) with a **prompt version**. **Hallucination:** for RAG, score **faithfulness** against retrieved chunks (Ragas-style); for tools, score **did the call happen**. Refusal on empty retrieve is a product choice you **name**. A/B plus a **golden set** gates the registry (next extras).
+
+**Working rule:** **live guards, release evals, a number for groundedness.** "We told the model to be accurate" is not a harness.
+
+### Feature Freshness and Training-Serving Skew
+
+**You use this when** Feature Stores named two materializations and predictions still **rot**. **Freshness** is how stale the online value is allowed to be. **Training-serving skew** is when the serving path **computes a different feature** than the training path — silent, and worse than a 500.
+
+```mermaid
+flowchart TB
+  def[Feature definition]
+  def --> trainPath[Training: point-in-time join]
+  def --> servePath[Serving: online lookup]
+  trainPath --> same{Same bytes?}
+  servePath --> same
+  same -->|no| skew[Skew]
+  same -->|yes| ok[Comparable]
+```
+
+*Same definition, same types, same defaults. A `fillna(0)` on one side and drop-row on the other is skew.*
+
+**Walkthrough.** **Freshness SLOs:** "click-count older than 5 minutes is a miss" — stream into [Redis](https://redis.io/) / the [Feast](https://feast.dev/) / [Tecton](https://www.tecton.ai/) online table; a daily Spark job cannot meet that. **Skew:** generate training rows **from the log of served features** (the request log in the feature-store heading), or compile one spec to both sides ([Feast](https://docs.feast.dev/), [Tecton](https://docs.tecton.ai/)). Watch **distribution drift** ([Evidently](https://www.evidentlyai.com/), [WhyLabs](https://whylabs.ai/), [Amazon SageMaker Model Monitor](https://aws.amazon.com/sagemaker/model-monitor/), [Vertex AI Model Monitoring](https://cloud.google.com/vertex-ai/docs/model-monitoring)). Defaults, clocks, time zones, and "unknown user" vectors are the usual bugs — not the model math.
+
+**Working rule:** **train on what you served, or compile one spec.** A freshness SLO is a number; skew is a join you can test.
+
+### Model Registry, Versioning, and Rollback
+
+**You use this when** the replica "just pulls `latest`." A **registry** is **which artifact is live**, with a **lineage** back to data and code. **Rollback** is a serving action, not a git revert of a notebook.
+
+```mermaid
+flowchart LR
+  train[Train] --> art[Artifact]
+  art --> reg[(Registry)]
+  reg --> stage[Staging]
+  stage --> prod[Production]
+  prod --> roll[Rollback to previous]
+```
+
+*Stage, then promote, then roll back by pointer. `latest` is how you cannot undo.*
+
+**Walkthrough.** [MLflow Model Registry](https://mlflow.org/docs/latest/model-registry.html), [SageMaker Model Registry](https://docs.aws.amazon.com/sagemaker/latest/dg/model-registry.html), [Vertex AI Model Registry](https://cloud.google.com/vertex-ai/docs/model-registry/introduction), [Azure ML registries](https://learn.microsoft.com/en-us/azure/machine-learning/concept-model-registry), [Hugging Face Hub](https://huggingface.co/docs/hub) + revisions, [Weights & Biases Artifacts](https://docs.wandb.ai/guides/artifacts/). Record: **code SHA**, **data snapshot / feature view version**, **metrics**, **embedding model id** if RAG. Ship with **canary / shadow** (Architectural Patterns' deploys): shadow copies traffic, canary takes 5%. **Rollback:** point the endpoint at the previous registry version ([KServe](https://kserve.github.io/website/) revision, [SageMaker](https://docs.aws.amazon.com/sagemaker/latest/dg/deployment-guardrails.html) traffic shifting). Feature-store and index versions **roll with** the model or you have skew on purpose.
+
+**Working rule:** **immutable artifact, mutable pointer.** Rollback is a pointer move you practiced in staging.
+
+### Distillation, Quantization, and Speculative Decoding
+
+**You use this when** the accurate model does not fit the SLO or the GPU. Three **compressions**: **distill** (a smaller student), **quantize** (fewer bits), **speculate** (a cheap draft, a dear verify). They stack.
+
+```mermaid
+flowchart LR
+  big[Large model] --> dist[Distill student]
+  big --> quant[Quantize weights]
+  big --> spec[Draft plus verify]
+  dist --> serve[Serve]
+  quant --> serve
+  spec --> serve
+```
+
+*Student, bits, draft tokens. Each is a quality vs cost knob you measure on the eval set — not a free lunch.*
+
+**Walkthrough.** **Distillation:** train a smaller net to match logits / features of the large one ([Hugging Face distillation](https://huggingface.co/docs/transformers/en/tasks/knowledge_distillation)-shaped, task-specific students). **Quantization:** INT8 / INT4 / [GGUF](https://github.com/ggml-org/ggml/blob/master/docs/gguf.md) for [llama.cpp](https://github.com/ggml-org/llama.cpp); [GPTQ](https://huggingface.co/docs/transformers/en/quantization/gptq) / [AWQ](https://huggingface.co/docs/transformers/en/quantization/awq) / [bitsandbytes](https://huggingface.co/docs/bitsandbytes) / [TensorRT](https://developer.nvidia.com/tensorrt) for GPU serving. Calibration needs a real prompt sample, not silence. **Speculative decoding:** a draft model (or [Medusa](https://github.com/FasterDecoding/Medusa)-style heads) proposes tokens; the large model **accepts a prefix** in one forward — [vLLM speculative decoding](https://docs.vllm.ai/en/latest/features/speculative_decoding.html), [TensorRT-LLM](https://github.com/NVIDIA/TensorRT-LLM). Acceptance rate is the speedup; a bad draft wastes the verifier.
+
+**Working rule:** **measure quality on the harness after each compression.** Bits and students change the model; speculation should not — if it does, the verifier is wrong.
+
+### Multi-Tenant GPU Sharing and Preemption
+
+**You use this when** GPU Scheduling named a pool and two teams still **time-share one card**. Sharing is **spatial** (split the GPU) or **temporal** (take turns). **Preemption** is how training yields to serving (or the reverse, if you made that mistake).
+
+```mermaid
+flowchart TB
+  gpu[Physical GPU]
+  gpu --> mig[MIG: isolated slices]
+  gpu --> ts[Time-slice / MPS]
+  gpu --> full[Full card: exclusive]
+```
+
+*MIG isolates. Time-slicing multiplexes. Exclusive is the SLO-safe default for a latency replica.*
+
+**Walkthrough.** **[NVIDIA MIG](https://www.nvidia.com/en-us/technologies/multi-instance-gpu/)** partitions memory and SMs into isolated instances — good for several small models, bad for one model that wanted the whole HBM. **Time-slicing** and **MPS** (the [GPU Operator](https://docs.nvidia.com/datacenter/cloud-native/gpu-operator/latest/gpu-sharing.html) configs) raise utilization and **jitter**. **Exclusive** replicas for chat / rank p99. Platforms: [Run:ai](https://www.run.ai/), [NVIDIA KAI Scheduler](https://github.com/NVIDIA/KAI-Scheduler), [Volcano](https://volcano.sh/), [CoreWeave](https://www.coreweave.com/)-shaped clusters — fair-share, quotas, **preempt** low-priority train on a serving spike. [Kubernetes](https://kubernetes.io/) PriorityClasses: serving `never preempt`, train `preemptible` + checkpoint. Do not mix tenants in one **KV cache** without a quota (Prompt Caching heading). Bin-pack small batch jobs; pin the online replica.
+
+**Working rule:** **serving exclusive (or MIG with a latency test); training preemptible with checkpoints.** Shared time-slicing is a throughput play, not a p99 play.
+
+### Summary: AI and ML Systems
+
+AI/ML is a **path**, not `model.predict()`: **training** writes a **checkpoint** ([PyTorch](https://pytorch.org/), [DeepSpeed](https://www.deepspeed.ai/), [SageMaker](https://aws.amazon.com/sagemaker/) / [Vertex AI](https://cloud.google.com/vertex-ai) / [Kubeflow](https://www.kubeflow.org/)); **inference** loads it ([vLLM](https://docs.vllm.ai/en/latest/), [TGI](https://huggingface.co/docs/text-generation-inference), [Triton](https://developer.nvidia.com/triton-inference-server), [KServe](https://kserve.github.io/website/)). A **feature store** ([Feast](https://feast.dev/), [Tecton](https://www.tecton.ai/), [SageMaker Feature Store](https://aws.amazon.com/sagemaker/feature-store/)) is **one definition**, offline + online, plus a log of what you served. **Ranking** is a funnel (retrieve → rank → re-rank) on [FAISS](https://faiss.ai/) / [Vespa](https://vespa.ai/). **RAG** is chunk, embed, index ([Milvus](https://milvus.io/), [Pinecone](https://www.pinecone.io/), [pgvector](https://github.com/pgvector/pgvector)), ACL, then generate. LLMs **prefill then decode**, **continuous-batch**, and **stream**; the **KV cache** is the RAM bill. **GPUs** are scheduled and billed in GPU-hours and tokens; **filters** sit on both edges. Extras (short pictures): batch vs online vs streaming inference, IVF / HNSW / PQ, prompt vs KV cache, guardrails and eval harnesses, freshness and skew, registries and rollback, distill / quantize / speculate, MIG and preemption. Draw training vs serving in [Excalidraw](https://excalidraw.com/). Next is **System Design Interviews (Optional)**.
