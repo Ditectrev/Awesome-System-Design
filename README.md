@@ -10314,3 +10314,2918 @@ flowchart TB
 ### Summary: System Design Interviews (Optional)
 
 This add-on is **optional** and sits **after foundations**, not at the front of the book. A system design interview is a **timed conversation on a shared canvas** ([Excalidraw](https://excalidraw.com/), [diagrams.net](https://www.diagrams.net/), [Miro](https://miro.com/), [FigJam](https://www.figma.com/figjam/), [CoderPad](https://coderpad.io/)), not a coding round ([LeetCode](https://leetcode.com/), [HackerRank](https://www.hackerrank.com/)) and not a quiz. Label **product vs infrastructure** in minute one; match **junior / senior / staff** with **scope**, not logos ([Levels.fyi](https://www.levels.fyi/), [Engineering Ladders](https://www.engineeringladders.com/)). Interviewers score **problem sense, structure, trade-offs, useful depth, collaboration** — write those columns on the margin. Extras (short pictures): a **45-minute clock**, **signal over snowflake**, **talk and push back**, **vague vs huge**, **two rubrics**, **six room traps**, **this chapter vs the Working Loop**, **what not to memorize**. There are no [CodeSandboxes](https://codesandbox.io/) and no company case studies. Next is **The Interview Working Loop** if you need the sequence. Applied designs stay at the end. Skip both optional chapters if you are here to design systems at work.
+
+
+## The Interview Working Loop
+
+System Design Interviews (Optional) was the **room**: a timed conversation on a shared canvas. This chapter is the **sequence you run in those 45 minutes**. Skip both optional chapters if you are here to design systems at work. We stay tools-heavy. There are no [CodeSandboxes](https://codesandbox.io/). You practice by drawing the **five buckets** in [Excalidraw](https://excalidraw.com/) first — clarify, estimate, API, high-level, one deep dive, wrap — then naming a product ([CoderPad](https://coderpad.io/), [Miro](https://miro.com/), [diagrams.net](https://www.diagrams.net/)) only when that canvas is the one they handed you. Classic Warm-Up Problems and the rest are **later**; do not open Design a URL Shortener to learn the loop.
+
+The loop is not a script of boxes. It is a **path through the clock**: you leave a written scope, a request path, and one bottleneck you actually discussed. Miss the path and you spend 40 minutes on a clever storage engine nobody asked for.
+
+```mermaid
+flowchart LR
+  c[Clarify]
+  e[Estimate]
+  a[API plus model]
+  h[High-level]
+  d[One deep dive]
+  w[Wrap]
+  c --> e --> a --> h --> d --> w
+```
+
+*Six moves, one clock. Draw the labels in the corner of [Excalidraw](https://excalidraw.com/) in minute zero. The previous chapter already put minutes on these buckets.*
+
+### Clarify Functional and Non-Functional Requirements
+
+**You use this when** the prompt is a product name and you are about to draw. **Functional** is what the user can do. **Non-functional** is how the path must behave (latency, scale, durability, consistency). Introduction already defined both. Here you **write them on the canvas** before a box exists.
+
+```mermaid
+flowchart TB
+  prompt[Prompt]
+  prompt --> f[Functional: who, action, out of scope]
+  prompt --> n[NFR: latency, QPS, size, consistency]
+  f --> sentence[One confirmed sentence]
+  n --> sentence
+```
+
+*No boxes until a sentence exists. Vague prompts need questions. Huge prompts need a slice. Confirm out loud.*
+
+**Walkthrough.** Ask, then **write**: who the user is, the one or two actions they came for, read vs write, authenticated or not, what you are **not** building today. Then NFRs as **numbers**: p99 of the hot path, requests per second, payload size, how stale a read may be, what you must not lose. Large-Scale Systems already gave you SLA / SLO / SLI language — steal it. If they say "Twitter," do not start fan-out; ask whether this loop is **post + home timeline**, or also search, DMs, and ads. Park the rest. Tools: a margin list on [Excalidraw](https://excalidraw.com/), a sticky on [FigJam](https://www.figma.com/figjam/) / [Miro](https://miro.com/), the notes pane in [CoderPad](https://coderpad.io/). Copy the sentence onto the board even if [Google Docs](https://docs.google.com/) or [Notion](https://www.notion.com/) holds the longer list.
+
+**Walkthrough — the confirm.** Repeat the sentence: "Logged-in users post 280 characters; followers see it on a home timeline within a few seconds; we are not doing search or DMs." Wait. If they wanted a different slice, they will say so — that is collaboration (previous chapter), not failure.
+
+**Working rule:** **questions, a written sentence, numbers, a parked list.** Boxes come after the interviewer nods.
+
+### Back-of-the-Envelope Estimates
+
+**You use this when** the NFR list still has "scale" as a vibe. Estimates are **order-of-magnitude arithmetic** so the next boxes have a size. They are not a spreadsheet and not a promise.
+
+```mermaid
+flowchart LR
+  users[DAU] --> qps[QPS]
+  qps --> storage[Storage per year]
+  qps --> bw[Bandwidth]
+  qps --> boxes[How many boxes]
+```
+
+*Users → QPS → bytes → machines. Round to tens. A precise wrong number is worse than a rounded right one.*
+
+**Walkthrough.** Steal the latencies from Numbers Worth Memorizing (memory ~100ns, SSD ~100µs, same-DC RTT ~0.5ms, packet CA→NL ~150ms). Typical interview math: DAU, sessions per day, reads vs writes, average payload. QPS ≈ (DAU × actions per day) / 86,400, then peak = 2–3×. Storage = objects × size × retention × replicas. You need this to say "this fits in [PostgreSQL](https://www.postgresql.org/)" vs "this is a blob on [Amazon S3](https://aws.amazon.com/s3/)" vs "this needs a cache." Write three lines on [Excalidraw](https://excalidraw.com/). [WolframAlpha](https://www.wolframalpha.com/) is not in the room; a phone calculator is fine. [AWS Simple Monthly Calculator](https://calculator.aws/) / [Google Cloud pricing](https://cloud.google.com/products/calculator) / [Azure pricing calculator](https://azure.microsoft.com/pricing/calculator/) are **after** the loop, when cost is the job.
+
+**Walkthrough — what to skip.** Do not derive a unique ID scheme from first principles here. Do not count inodes. If the interviewer shrugs at the number, **state an assumption** ("I'll assume 10M DAU") and move. Wrong by 10× with a written assumption still lets you pick SQL vs object storage. Wrong by 10× in silence does not.
+
+**Working rule:** **three lines, powers of ten, an assumption you wrote down.** Then pick a store that fits. Next: the API those numbers sit behind.
+
+### Sketch the API and Data Model
+
+**You use this when** the path is still "the app." An **API** is the contract the client calls. A **data model** is the records you will store. You sketch both **before** the box diagram so the boxes have jobs.
+
+```mermaid
+flowchart LR
+  client[Client] --> api[API: resources and verbs]
+  api --> model[(Records: who owns the key)]
+```
+
+*Name the calls and the keys. A box labeled "service" with no resource is a logo.*
+
+**Walkthrough — API.** Product loop: three or four endpoints, REST-shaped is fine (`POST /posts`, `GET /timeline`, `GET /users/:id`). Write status codes for the sad path (409 on a duplicate short URL, 429 on the rate limiter). Infrastructure loop: the primitive's operations (`GET/PUT/DELETE`, `PUBLISH`, `RANGE`) plus what they guarantee. API Design already taught pagination, idempotency keys, and error contracts — steal two of them, not the whole chapter. [OpenAPI](https://www.openapis.org/) is a later artifact; the board gets a **list**. [gRPC](https://grpc.io/) / [GraphQL](https://graphql.org/) only if the prompt is mobile-bandwidth or a BFF; default is HTTP.
+
+**Walkthrough — model.** Tables or item types: primary key, what is hot, what is a blob. "User, Post, Follow, Timeline entry" is a model. "We'll use [Cassandra](https://cassandra.apache.org/)" is not. Call out the **key you will shard on** (user_id, not a hot celebrity tweet_id). Blobs ([S3](https://aws.amazon.com/s3/), [GCS](https://cloud.google.com/storage), [Azure Blob Storage](https://azure.microsoft.com/products/storage/blobs)) vs rows ([PostgreSQL](https://www.postgresql.org/), [DynamoDB](https://aws.amazon.com/dynamodb/), [MySQL](https://www.mysql.com/)) is the first split. Draw two or three rectangles on [Excalidraw](https://excalidraw.com/); [dbdiagram.io](https://dbdiagram.io/) is homework, not the live loop.
+
+**Working rule:** **four endpoints, three records, one shard key.** If you cannot name the primary key, you do not have a model yet.
+
+### High-Level Design First
+
+**You use this when** you are about to deep-dive a cache before the request has a path. **High-level** is clients → edge → app → store, plus the **async fork** if the user should not wait. It should fit on one [Excalidraw](https://excalidraw.com/) frame.
+
+```mermaid
+flowchart LR
+  u[Client]
+  e[DNS / CDN / LB]
+  a[App]
+  db[(Primary store)]
+  c[(Cache)]
+  q[Queue]
+  u --> e --> a
+  a --> db
+  a --> c
+  a -.-> q
+```
+
+*The same path Introduction drew. Fill it with **this** prompt's nouns. Do not add [Kubernetes](https://kubernetes.io/) until a box needs orchestration.*
+
+**Walkthrough.** Put users on the left. Edge: [Amazon Route 53](https://aws.amazon.com/route53/) / [Cloudflare](https://www.cloudflare.com/) / [NGINX](https://nginx.org/) / [Amazon ALB](https://aws.amazon.com/elasticloadbalancing/). App: a stateless service you can multiply. Store: the records from the last heading. Cache: only if the estimates said the read path is hot. Queue: [Amazon SQS](https://aws.amazon.com/sqs/) / [Amazon SQS FIFO](https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/FIFO-queues.html) / [Apache Kafka](https://kafka.apache.org/) / [RabbitMQ](https://www.rabbitmq.com/) when a click should return before transcoding, fan-out, or email. Object storage for bytes. Name **one** product per box, with a job. [diagrams.net](https://www.diagrams.net/) AWS icon packs are slower — rectangles plus labels beat a hunt for the official S3 glyph.
+
+**Walkthrough — what "first" means.** You are allowed to say "I'll put a cache here and justify it in the deep dive." You are not allowed to skip the path. If the interviewer cannot trace a POST from phone to disk on this picture, you are not done with high-level.
+
+**Working rule:** **one path the interviewer can finger-trace.** Async is a dotted line with a reason. Then pick **one** box to open.
+
+### Pick the Right Deep Dives
+
+**You use this when** the high-level is up and 25 minutes remain. Depth is **one bottleneck**, maybe two if they are fast. The previous chapter already said product vs infrastructure. This heading is **which box you open**.
+
+```mermaid
+flowchart TB
+  kind{Product or infra?}
+  kind -->|product| hot[The path the user waits on]
+  kind -->|infra| fail[Death, split brain, the API of the primitive]
+  hot --> dive[Go deep]
+  fail --> dive
+```
+
+*The prompt implies the dive. A product loop on Raft is the wrong box. An infra loop on button color is the other miss.*
+
+**Walkthrough — how to choose.** Ask out loud: "The hard part looks like celebrity fan-out / holds on tickets / KV quorum — I'll go there unless you want the other path." That is collaboration. Typical dives this book practices later: URL encoding, Snowflake clocks, distributed counters, blob vs metadata, fan-out, upload pipelines, ranking, transcoding, Open Connect, receipts, SFU vs MCU, geo matching, inventory, waiting rooms, matching engines, chunk sync, crawler politeness, prefix tries, inverted indexes, OT vs CRDT, quorum, cache rings, partitions, cardinality, ledgers, KV-cache batching. You do **not** need to have read those chapters to pick; you need to name **this** system's bottleneck.
+
+**Walkthrough — how to stop.** When the interviewer looks satisfied, or when the clock says minute 35, **leave the dive**. A second dive that is a sentence ("search would be an inverted index; I'd park it") is a wrap item, not a new rabbit hole. [Hello Interview](https://www.hellointerview.com/) and [Exponent](https://www.tryexponent.com/) both score **useful** depth. Logo depth is not useful.
+
+**Working rule:** **announce the dive, go deep on that bottleneck, stop when the clock or a nod says so.** Wrong-dive recovery is redrawing, not adding boxes.
+
+### Wrap-Up, Trade-offs, and Failure Modes
+
+**You use this when** minute 35 hit and the canvas still has no **ending**. Wrap is three lists: what you traded, what dies, what you would do with another hour.
+
+```mermaid
+flowchart TB
+  wrap[Wrap]
+  wrap --> t[Trade-off: two options, a pick]
+  wrap --> f[Failures: node, DC, overload]
+  wrap --> n[Not now: parked work]
+```
+
+*Trade-off, SPOF, parked list. Interviewers score this even when the middle was messy.*
+
+**Walkthrough.** **Trade-offs:** say the alternative you did **not** pick (fan-out on write vs read; SQL vs Dynamo; SFU vs MCU) and the criterion (latency, cost, complexity). **Failures:** one app node, the primary database, the cache stampede, the queue backup, a region. Monitoring already named golden signals — say what you would alert on ([Prometheus](https://prometheus.io/) / [Grafana](https://grafana.com/) / [Datadog](https://www.datadoghq.com/) / [CloudWatch](https://aws.amazon.com/cloudwatch/) as a label, not a redesign). **Not now:** the parked list from clarify, plus the second dive you did not take. Write them. Do not apologize for the clock.
+
+**Walkthrough — SPOFs.** Single-leader [PostgreSQL](https://www.postgresql.org/) without a replica is a SPOF. A sticky session store is a SPOF. One [Availability Zone](https://aws.amazon.com/about-aws/global-infrastructure/regions_az/) is a SPOF. Name the failover (read replica, [Redis](https://redis.io/) Cluster, multi-AZ). Common Challenges later is the panic version of this list. Here you just **read the picture you already drew**.
+
+**Working rule:** **protect minutes 35–45.** A messy path plus a wrap beats a perfect LSM tree with no failure story.
+
+### Diagramming Under Time Pressure
+
+**You use this when** the tool is fighting you and the clock is not. Diagramming is a **habit**, not an art skill. How We Practice already named the canvases. This heading is **what survives a 45-minute timer**.
+
+```mermaid
+flowchart LR
+  words[Words first]
+  boxes[Boxes second]
+  arrows[Arrows third]
+  words --> boxes --> arrows
+```
+
+*Label, then rectangle, then line. Aligning pixels is not a deep dive.*
+
+**Walkthrough.** Start with **text**: the sentence of scope, the API list, the three estimate lines. Then **six to ten boxes**. Then arrows with a label on the hot path (`POST /v1/posts`). Color is optional; one highlight on the bottleneck is enough. If [diagrams.net](https://www.diagrams.net/) is loading a shape library, switch to rectangles. If [Lucidchart](https://www.lucidchart.com/) / [Whimsical](https://whimsical.com/) / [tldraw](https://www.tldraw.com/) is the handout, same habit. Physical whiteboard: write big, do not erase the requirement list — box it in a corner. [Mermaid](https://mermaid.js.org/) is for this book and for notes; live loops are almost never mermaid.
+
+**Working rule:** **readable in five seconds from the other side of the table (or the Zoom tile).** Pretty is optional. Next: the first five minutes, then the tools.
+
+#### What to Draw in the First Five Minutes
+
+**You use this when** minute five is already a mesh of microservices. The first five minutes are **words plus a skeleton**, not a finished design.
+
+```mermaid
+flowchart TB
+  m1[Minute 1: write the prompt back]
+  m2[Minutes 2-4: questions, sentence, NFRs]
+  m3[Minute 5: clients, edge, app, store]
+  m1 --> m2 --> m3
+```
+
+*A skeleton is four boxes. A design is later. If minute five has a service mesh, you started in the middle.*
+
+**Walkthrough.** Minute 1: copy the prompt onto [Excalidraw](https://excalidraw.com/) so you both see the same words. Minutes 2–4: the clarify heading. Minute 5: four boxes (client, LB, app, DB) even if they are wrong — you will rewrite them. Do not open [draw.io](https://www.drawio.com/) icon search. Do not draw [Kubernetes](https://kubernetes.io/) pods. Do not draw a class diagram. [CoderPad](https://coderpad.io/) Draw and [FigJam](https://www.figma.com/figjam/) both have sticky notes — use one for the sentence.
+
+**Working rule:** **end minute five with a sentence and four boxes.** Everything else is optional until estimates land.
+
+#### Excalidraw, diagrams.net, and Whiteboard Habits
+
+**You use this when** the canvas is unfamiliar and you are about to freeze. The skill is the path. The tool is a **surface**.
+
+```mermaid
+flowchart TB
+  surf[Surface]
+  surf --> ex[Excalidraw: fast rectangles]
+  surf --> dio[diagrams.net: icons if you already know them]
+  surf --> board[Whiteboard: marker, big letters]
+  surf --> vendor[Miro / FigJam / CoderPad: their file, your habit]
+```
+
+*Same boxes on every surface. Freeze is a communication miss, not a tool miss.*
+
+**Walkthrough.** **[Excalidraw](https://excalidraw.com/)** (and [Excalidraw+ in some loops](https://plus.excalidraw.com/)): default in this book; diamond for decisions, sticky for NFRs, frames if the board gets large. **[diagrams.net](https://www.diagrams.net/)** / [draw.io](https://www.drawio.com/): official cloud icons ([AWS architecture icons](https://aws.amazon.com/architecture/icons/), [Google Cloud icons](https://cloud.google.com/icons), [Azure icons](https://learn.microsoft.com/en-us/azure/architecture/icons/)) — use them only if they are already in the file; otherwise rectangles. **Whiteboard:** two markers, write the requirement list at the top and **do not erase it**. **Handed to you:** [Miro](https://miro.com/), [FigJam](https://www.figma.com/figjam/), [Lucidchart](https://www.lucidchart.com/), [Whimsical](https://whimsical.com/), [tldraw](https://www.tldraw.com/), [Creately](https://creately.com/), [Google Drawings](https://docs.google.com/drawings), [Microsoft Whiteboard](https://whiteboard.office.com/), [Zoom](https://zoom.us/) whiteboard. Ask for a blank frame. Bind `Ctrl-Z`. Do not import a template of a company design — this book has no case studies, and the interviewer can smell a stencil.
+
+**Working rule:** **rectangles plus labels beat the official icon.** If the tool is new, say so and keep talking.
+
+### Talking Out Loud Without Rambling
+
+**You use this when** you are either silent or narrating every pixel. Collaboration (previous chapter) was the stance. This heading is the **sentence pattern**.
+
+```mermaid
+sequenceDiagram
+  participant You
+  participant Board
+  participant Int as Interviewer
+  You->>Int: I am going to put X here because Y
+  You->>Board: draw X
+  You->>Int: pause for a nod
+```
+
+*Announce, draw, pause. Not a podcast. Not a mime.*
+
+**Walkthrough.** Use a **because**: "I'm putting media on [S3](https://aws.amazon.com/s3/) **because** a 12MB photo is not a row." Then draw. Then **stop talking for a beat**. If they jump in, that is the point. Fillers to cut: restating CAP, listing every eviction policy, reading the boxes you just drew. Fillers that help: repeating their constraint, asking "does this match what you wanted to go deep on?" [Zoom](https://zoom.us/) / [Google Meet](https://meet.google.com/) / [Microsoft Teams](https://www.microsoft.com/microsoft-teams/): glance at the camera when you ask; look at the board when you draw. Ten seconds of silence while you think is fine. Ninety seconds of silent dragging is the failure mode from the previous chapter.
+
+**Working rule:** **one sentence, one box, one pause.** If you cannot finish the because, you are rambling.
+
+### Summary: The Interview Working Loop
+
+The loop is a **clocked sequence**, not a logo tour: **clarify** (a written sentence plus NFRs), **estimate** (three lines, powers of ten), **API plus data model** (four calls, three records, a shard key), **high-level path** (client → edge → app → store, async dotted), **one deep dive** on the bottleneck the prompt implied, **wrap** (trade-off, failures, parked list). Diagram under time pressure: **words, then boxes, then arrows** on [Excalidraw](https://excalidraw.com/), [diagrams.net](https://www.diagrams.net/), [Miro](https://miro.com/), [FigJam](https://www.figma.com/figjam/), [CoderPad](https://coderpad.io/), or a whiteboard — rectangles beat icon packs. First five minutes: sentence plus four boxes. Talk with a **because**, then pause. There are no [CodeSandboxes](https://codesandbox.io/) and no company scripts. Next is **Classic Warm-Up Problems** — the first designs you run this loop on. Applied product designs come after. Skip this chapter if you are not interviewing.
+
+## Classic Warm-Up Problems
+
+The Interview Working Loop was the **sequence**. This chapter is the first **problems** you run it on: a shortener, an ID factory, a limiter, a paste site. They are small on purpose. We stay tools-heavy. There are no [CodeSandboxes](https://codesandbox.io/) and no company case studies. Draw each hot path in [Excalidraw](https://excalidraw.com/) before you name [Redis](https://redis.io/) or [PostgreSQL](https://www.postgresql.org/). Social and Content Platforms is next; do not start Twitter until these four sketches are boring.
+
+Each warm-up has a **different bottleneck**: uniqueness of a short key, uniqueness of a 64-bit id without a hotspot, atomic counts across nodes, metadata vs a blob. If two of these pictures look the same, one of them is wrong.
+
+```mermaid
+flowchart LR
+  url[Shortener: encode plus redirect]
+  id[IDs: clock plus worker]
+  rl[Limiter: atomic window]
+  paste[Pastebin: blob plus TTL]
+```
+
+*Four problems, four bottlenecks. Same loop. Different dives.*
+
+### Design a URL Shortener
+
+A URL shortener turns a long URL into a short key and **redirects** the other way. The product is tiny. The load is not: **writes are unique, reads are a stampede**. This is not "a hash function plus a database." It is a write path that never collides and a read path that almost never hits disk.
+
+```mermaid
+flowchart LR
+  u[Client]
+  api[API]
+  keys[(Key store)]
+  cache[(Redirect cache)]
+  u -->|POST long URL| api --> keys
+  u -->|GET /s/abc| api --> cache --> keys
+```
+
+*POST allocates a key. GET should bounce off a cache. The bottleneck is **unique keys at write** plus **hot redirects at read** — not "how do I hash."*
+
+#### Requirements for a URL Shortener
+
+**You use this when** the prompt is "tiny URL" and the board is still blank. Write the slice.
+
+**Functional:** `POST` a long URL, get a short URL back; `GET` the short URL, land on the long one; optional custom alias, expiry, and click counts (park what they did not ask). **Out of scope until they say so:** a full analytics warehouse, user accounts, QR codes.
+
+**Non-functional (pick numbers, write them):** 100M new URLs/month is a common interview order; reads 100× writes; p99 redirect **< 100ms**; keys do not collide; links live for years unless expiry is in scope. 301 vs 302 is a later heading — it is an NFR in disguise (cacheability).
+
+```mermaid
+flowchart TB
+  f[POST create, GET redirect]
+  n[Unique keys, read-heavy, 100ms]
+  f --> slice[Confirmed slice]
+  n --> slice
+```
+
+*If they wanted analytics in this loop, they will say so after you park it.*
+
+**Working rule:** **one create, one redirect, uniqueness, read/write ratio.** Then the encoding.
+
+#### Hash vs Counter vs Base62
+
+**You use this when** "I'll MD5 the URL" is still the design. Three ways to get a short key, three failure modes.
+
+| Approach | How | Breaks when |
+| --- | --- | --- |
+| **Hash the long URL** | SHA-256 / MD5, take 6–8 chars | Collisions; same URL always same key (maybe wanted, maybe not) |
+| **Counter** | Monotonic `id`, encode | The counter is a **hot partition** |
+| **Base62 of a unique id** | `0-9A-Za-z` of a Snowflake-ish id | You still need the ID generator (next problem) |
+
+```mermaid
+flowchart TB
+  long[Long URL]
+  long --> hash[Hash and truncate]
+  long --> ctr[Take next counter]
+  long --> id[Take unique id, Base62]
+  hash --> coll[Collision handling]
+  ctr --> hot[Single row hotspot]
+  id --> gen[Depends on ID service]
+```
+
+*Hash needs a collision plan. Counter needs sharding. Base62 is an encoding, not a uniqueness story.*
+
+**Walkthrough.** **Base62** (62^7 ≈ 3.5e12) is the usual encoding once you **have** a unique integer — [sqids](https://sqids.org/) / [hashids](https://hashids.org/) are libraries for this shape; in the loop, write the alphabet on the board. **Hash + truncate:** store `short → long`; on collision, append a salt and retry, or keep a longer key. Do not pretend 6 hex chars are unique. **Counter:** [PostgreSQL](https://www.postgresql.org/) `GENERATE ALWAYS AS IDENTITY`, [Redis](https://redis.io/) `INCR`, [ZooKeeper](https://zookeeper.apache.org/) / [etcd](https://etcd.io/) tickets — then **range-allocate** (give each API box 10k ids) so you are not incrementing one row at 50k QPS. Custom aliases skip generation: they are an insert with a **unique constraint**.
+
+**Working rule:** **encoding ≠ uniqueness.** Pick how you get a unique integer (or a unique alias), then encode. Counter ranges or a Snowflake-shaped id beat a global `INCR` at scale.
+
+#### Redirect Path, 301 vs 302, and Analytics
+
+**You use this when** the write path is done and the **GET** is still "look up the DB." Redirect is the **read-heavy** path. 301 vs 302 is a **cache** decision. Analytics is an **async** path — it must not sit on the redirect.
+
+```mermaid
+sequenceDiagram
+  participant B as Browser
+  participant CDN as CDN / edge
+  participant API
+  participant Cache as Redis
+  participant DB as Key store
+  participant Q as Click log
+  B->>CDN: GET /s/abc
+  CDN-->>B: 301 if cached
+  CDN->>API: miss
+  API->>Cache: GET abc
+  Cache-->>API: long URL
+  API-->>B: 301 Location
+  API->>Q: click event
+```
+
+*Redirect first. Log later. A 301 that the browser and [Cloudflare](https://www.cloudflare.com/) remember never hits you again — which is great for latency and awkward for counts.*
+
+**Walkthrough.** Cache `short → long` in [Redis](https://redis.io/) / [Memcached](https://memcached.org/) / [Amazon ElastiCache](https://aws.amazon.com/elasticache/) / [KeyDB](https://docs.keydb.dev/). Edge: [Cloudflare](https://www.cloudflare.com/), [Fastly](https://www.fastly.com/), [Amazon CloudFront](https://aws.amazon.com/cloudfront/), [Google Cloud CDN](https://cloud.google.com/cdn). **301 Moved Permanently:** browsers and CDNs cache aggressively — p99 looks amazing, click counts undercount, a changed destination may never update. **302 Found:** every hit can count, more origin load. **307/308** keep the method; you want GET. A common split: 302 for logged-in / premium / analytics-heavy, 301 for public evergreen. **Analytics:** write a click event to [Apache Kafka](https://kafka.apache.org/) / [Kinesis](https://aws.amazon.com/kinesis/) / [Amazon SQS](https://aws.amazon.com/sqs/) / [Pub/Sub](https://cloud.google.com/pubsub); do not `UPDATE click_count` on the redirect. [ClickHouse](https://clickhouse.com/) / [BigQuery](https://cloud.google.com/bigquery) / [Snowflake](https://www.snowflake.com/) can roll it up later.
+
+**Working rule:** **GET hits cache, then 30x, then a queue.** Counting on the redirect row is how you miss the SLO.
+
+#### Custom Aliases, Expiry, and Abuse
+
+**You use this when** the happy path works and the interviewer adds **vanity names**, **TTLs**, or **bad actors**. These are product knobs that change the data model, not decorations.
+
+```mermaid
+flowchart TB
+  create[Create]
+  create --> alias{Custom alias?}
+  alias -->|yes| uniq[Unique constraint + reserved words]
+  alias -->|no| gen[Generated key]
+  create --> ttl[Optional expires_at]
+  create --> abuse[Rate limit, malware URL check]
+```
+
+*Aliases are user-supplied unique keys. Expiry is a TTL plus a sweeper. Abuse sits **on create**, not on redirect.*
+
+**Walkthrough.** **Aliases:** extra unique index; reject collisions with 409; reserve `www`, `api`, `health`. **Expiry:** store `expires_at`; cache TTL matches; a sweeper ([Redis](https://redis.io/) expire, [Cloudflare Workers KV](https://developers.cloudflare.com/kv/) TTL, a [PostgreSQL](https://www.postgresql.org/) job) deletes. Lazy-expire on GET is fine if you can stand a stale 301 — another reason 302 is easier when links die. **Abuse:** rate limit create (Design a Rate Limiter); scan destinations with [Google Safe Browsing](https://developers.google.com/safe-browsing), [VirusTotal](https://www.virustotal.com/), or a URL allow/deny list; captcha at the edge ([Cloudflare Turnstile](https://www.cloudflare.com/products/turnstile/), [reCAPTCHA](https://www.google.com/recaptcha/)). Shorteners are spam infrastructure if you skip this.
+
+**Working rule:** **alias = unique user key; expiry = TTL on cache and row; abuse = create-path.** Do not put a malware scan on the 100ms GET.
+
+### Design a Unique ID Generator
+
+This is not a user product. It is a **primitive other services call**: 64-bit (or 128-bit) ids that are unique, roughly ordered, and cheap. The bottleneck is **coordination vs clock**, not encoding. The shortener *consumes* this. Here you *design* it.
+
+```mermaid
+flowchart LR
+  svc[Any service]
+  idgen[ID service]
+  svc -->|next id| idgen
+  idgen --> out[64-bit id]
+```
+
+*Callers should not all hit one SQL sequence. The dive is how you stay unique when clocks lie and nodes die.*
+
+#### Requirements for Unique IDs
+
+**You use this when** "just UUID" or "just autoincrement" is the whole design. Write what **unique** means here.
+
+**Functional:** allocate an id; it must never be issued twice; callers can mint offline for a while if you chose that design. **Non-functional:** very high QPS (often > 10k per node), low latency (sub-ms in-DC), roughly time-sortable if the prompt wants it (indexes, pagination), some bits reserved for datacenter / worker so you can debug. **Not required unless they ask:** cryptographically random, unpredictable (that fights sortability), globally sequential with no gaps.
+
+```mermaid
+flowchart TB
+  r[Requirements]
+  r --> unique[No duplicates]
+  r --> qps[High QPS, no hotspot]
+  r --> sort[Optional: time-ordered]
+  r --> gap[Gaps OK]
+```
+
+*Gaps are fine. Duplicates are not. Total order across datacenters is a trap unless they paid for it.*
+
+**Working rule:** **unique + fast + (maybe) sortable.** Perfect sequential order is usually out of scope.
+
+#### UUID vs Ticket Servers vs Snowflake
+
+**You use this when** the board has one box labeled "IDs." Three families, three trade-offs.
+
+| Family | Example | Unique how | Pain |
+| --- | --- | --- | --- |
+| **UUID / ULID** | [UUID v4](https://datatracker.ietf.org/doc/html/rfc4122), [UUID v7](https://datatracker.ietf.org/doc/html/rfc9562), [ULID](https://github.com/ulid/spec) | Random or time+random, local | v4 **randomizes indexes**; 128 bits |
+| **Ticket server** | Flickr-style, [Redis](https://redis.io/) `INCR`, SQL sequence | Central counter | **Hotspot**, availability of that box |
+| **Snowflake-shaped** | time + worker + sequence | Worker ids + clock | **Clock rollback**, worker-id assignment |
+
+```mermaid
+flowchart TB
+  want[Need an id]
+  want --> uuid[Local UUID/ULID]
+  want --> ticket[Ask a ticket server]
+  want --> snow[Compose time, worker, seq]
+```
+
+*UUID needs no network and no clock coordination (v4). Tickets need a network hop. Snowflake needs a clock you trust **enough** and a worker id you do not duplicate.*
+
+**Walkthrough.** **UUID v4:** [uuid](https://www.ietf.org/rfc/rfc4122.txt) everywhere, including browsers; [PostgreSQL](https://www.postgresql.org/) `gen_random_uuid()`. Fine for keys that never need order. **UUID v7 / ULID / KSUID:** time-ordered 128-bit — better B-tree locality than v4. **Tickets:** one [Redis](https://redis.io/) / [ZooKeeper](https://zookeeper.apache.org/) / [etcd](https://etcd.io/) / SQL sequence, or **pre-allocated ranges** (each app node holds 1_000 ids) so the ticket server is rarely in the path. **Snowflake:** 41 bits time, 10 bits worker, 12 bits sequence per ms (Twitter-shaped; you are designing the **bit layout**, not reciting a company). [Sonyflake](https://github.com/sony/sonyflake), [Leaf](https://github.com/Meituan-Dianping/Leaf)-shaped (segment + snowflake), [Instagram-style shard+time](https://instagram-engineering.com/) as a **layout idea** — still draw **your** bits. [MongoDB ObjectId](https://www.mongodb.com/docs/manual/reference/method/ObjectId/) is another time+counter layout.
+
+**Working rule:** **no order needed → UUID. Order + no extra hop → Snowflake-shaped. Simplest ops at low QPS → ranged tickets.** Do not run a global `INCR` at tweet scale.
+
+#### Clock Drift and Datacenter IDs
+
+**You use this when** Snowflake is on the board and NTP is still magic. The remaining failure is **time goes backwards** and **two workers share an id**.
+
+```mermaid
+flowchart TB
+  ntp[NTP / chrony]
+  clk[Local clock]
+  ntp --> clk
+  clk --> snow[Time bits]
+  zk[etcd / coordinator]
+  zk --> wid[Worker id lease]
+  wid --> snow
+  snow --> seq[Per-ms sequence]
+```
+
+*Time bits come from a clock you watch. Worker bits come from a lease you can lose. Sequence is the easy part.*
+
+**Walkthrough.** **Clock rollback:** if `now < last_timestamp`, **refuse** or wait (do not emit duplicate time+seq). [chrony](https://chrony-project.org/) / [ntpd](https://www.ntp.org/) / cloud NTP ([Amazon Time Sync](https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/set-time.html), [Google TrueTime](https://cloud.google.com/spanner/docs/true-time-external-consistency) if you are on [Spanner](https://cloud.google.com/spanner) — TrueTime is a **bound**, not a Snowflake). Smear leap seconds; do not jump. **Worker ids:** assign at boot from [etcd](https://etcd.io/) / [ZooKeeper](https://zookeeper.apache.org/) / [Consul](https://www.consul.io/) with a **lease**; on miss, stop minting. Datacenter bits are just high worker bits — useful for debugging, not for uniqueness if worker ids are already unique. **Sequence overflow** in a hot millisecond: wait for the next ms (or steal from a spare worker). Multi-DC: do **not** require a single sequence; unique worker ids across DCs are enough.
+
+**Working rule:** **never emit on a clock that went backwards; never mint without a live worker lease.** Gaps are OK. Duplicate worker ids are an incident.
+
+### Design a Rate Limiter
+
+A rate limiter **sheds load** so one caller cannot eat the fleet. Algorithms already taught token bucket / leaky bucket / sliding window. This problem is **where it sits** and **how many nodes share a counter without racing**. The bottleneck is a **distributed atomic window**, not the drawing of a bucket.
+
+```mermaid
+flowchart LR
+  req[Request]
+  rl[Limiter]
+  app[App]
+  req --> rl -->|allow| app
+  rl -->|deny 429| req
+```
+
+*The limiter is **in front of** the work. If it sits behind the app, you already paid for the expensive hop.*
+
+#### Requirements for Rate Limiting
+
+**You use this when** "add Redis INCR" is the whole design. Write **who** is limited, **to what**, **per what window**.
+
+**Functional:** allow or 429; optional `Retry-After`; limits by API key, IP, user, or route. **Non-functional:** decision in ~1ms in-DC; correct **enough** (a 1% overshoot is often fine); fail **open** or **closed** when the limiter store is down (pick, do not shrug); works across many gateway replicas. **Not** a WAF, not bot management, not a quota billing system — park those.
+
+```mermaid
+flowchart TB
+  who[Key: user / IP / token]
+  what[Budget: N per window]
+  where[Where in the path]
+  who --> spec[Limit spec]
+  what --> spec
+  where --> spec
+```
+
+*A spec is `{key, N, window, action}`. Without a key, you are limiting "the internet" as one bucket.*
+
+**Working rule:** **name the key, the budget, fail-open vs fail-closed.** Then the algorithm is a detail.
+
+#### Distributed Rate Limits and Race Conditions
+
+**You use this when** each [NGINX](https://nginx.org/) replica has its own counter and the user got N × replicas requests. Local limits are easy and **wrong** at the fleet.
+
+```mermaid
+sequenceDiagram
+  participant G1 as Gateway 1
+  participant G2 as Gateway 2
+  participant R as Redis
+  G1->>R: INCR user:42 window
+  G2->>R: INCR user:42 window
+  R-->>G1: 51
+  R-->>G2: 52
+```
+
+*Two gateways, one key. If INCR is not atomic (or you GET-then-SET), both see 50 and both allow.*
+
+**Walkthrough.** Store: [Redis](https://redis.io/) (`INCR` + `EXPIRE`, or a Lua/token-bucket script), [Redis Cluster](https://redis.io/docs/latest/operate/oss_and_stack/management/scaling/), [Memcached](https://memcached.org/) is a weaker fit (no native incr+ttl atomic combo as nice), [Amazon ElastiCache](https://aws.amazon.com/elasticache/), [DynamoDB](https://aws.amazon.com/dynamodb/) atomic counters, [Envoy](https://www.envoyproxy.io/) global rate limit service, [Kong](https://konghq.com/) / [APISIX](https://apisix.apache.org/) plugins, [Cloudflare Rate Limiting](https://www.cloudflare.com/application-services/products/rate-limiting/), [AWS API Gateway usage plans](https://docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-api-usage-plans.html), [GKE Gateway](https://cloud.google.com/kubernetes-engine/docs/concepts/gateway) / [Cloud Armor](https://cloud.google.com/armor). **Atomicity:** one round-trip that increments and compares; not read-modify-write in the app. **Sliding window** vs fixed window: Algorithms already compared them — sliding is smoother, two keys per user. **Hot keys:** a celebrity token hammers one Redis shard — local **leaky** approximation plus a global budget, or jittered windows. **Fail-open:** if Redis is down, allow (protects availability, risks overload). **Fail-closed:** 503 (protects the origin, outage looks like a limit). Write the pick.
+
+**Working rule:** **one atomic increment per request, shared store, an explicit fail mode.** Per-replica counters are a bug with extra steps.
+
+#### Where the Rate Limiter Sits in the Path
+
+**You use this when** the algorithm is picked and the box is still floating. Placement changes **what you protect** and **what you can key on**.
+
+```mermaid
+flowchart TB
+  e[Edge / CDN]
+  g[API gateway]
+  s[Sidecar / mesh]
+  a[App middleware]
+  e --> g --> s --> a
+```
+
+*Farther left: cheaper, less identity. Farther right: user-aware, you already spent CPU.*
+
+**Walkthrough.** **Edge:** [Cloudflare](https://www.cloudflare.com/), [Fastly](https://www.fastly.com/), [Akamai](https://www.akamai.com/) — IP and bot; you may not have the user id yet. **Gateway:** [Amazon API Gateway](https://aws.amazon.com/api-gateway/), [Kong](https://konghq.com/), [Apigee](https://cloud.google.com/apigee), [NGINX](https://nginx.org/), [Envoy](https://www.envoyproxy.io/) + [global rate limit service](https://github.com/envoyproxy/ratelimit) — API key / JWT. **Mesh sidecar:** [Istio](https://istio.io/) / [Linkerd](https://linkerd.io/) — per-service, good for **internal** noisy neighbors. **App:** last resort, or when the budget depends on **business** data (plan tier in [PostgreSQL](https://www.postgresql.org/)). Often **two layers**: coarse IP at the edge, fine user at the gateway. Do not rate-limit **after** a 200ms ML call.
+
+**Working rule:** **put the limiter in front of the expensive hop, with the identity that hop needs.** Two layers beat one perfect box.
+
+### Design Pastebin
+
+Pastebin is a **shortener's cousin** that stores a **blob of text**, not a URL. The bottleneck is **metadata vs bytes**, plus **expiry and privacy on a read-heavy** public link. If your picture is identical to the shortener, you stored the paste in the wrong place.
+
+```mermaid
+flowchart LR
+  u[Client]
+  api[API]
+  meta[(Paste metadata)]
+  blob[(Object store)]
+  u -->|POST text| api
+  api --> meta
+  api --> blob
+  u -->|GET /p/id| api --> meta --> blob
+```
+
+*Small JSON in a database. Body in object storage. The GET is public and cacheable unless the paste is private.*
+
+#### Requirements for Pastebin
+
+**You use this when** the prompt is "paste site" and you are about to reuse the entire shortener. Write what is **different**.
+
+**Functional:** create a paste (text, optional syntax, optional password / unlisted); read it by id; optional raw vs HTML; expiry. **Non-functional:** pastes up to a few MB (pick 1MB); writes modest, **reads heavy** on viral pastes; p99 read small pastes < 200ms; private pastes **never** hit a public CDN. **Not** a git host, not a collaborative editor (Google Docs is later).
+
+```mermaid
+flowchart TB
+  create[Create paste]
+  read[Read by id]
+  vis[Public / unlisted / private]
+  ttl[Optional expiry]
+```
+
+*Visibility is an ACL. Expiry is a TTL. Size is why this is not a VARCHAR in the user table.*
+
+**Working rule:** **id, blob, visibility, TTL.** If the body is in the same row as the owner email, you will regret the viral paste.
+
+#### Paste Metadata vs Blob Storage
+
+**You use this when** `pastes` is still one table with a `TEXT` column. Metadata is **id, owner, visibility, expiry, size, content-type**. The body is an **object**.
+
+```mermaid
+flowchart LR
+  post[POST]
+  post --> meta[(PostgreSQL: id, vis, ttl, etag)]
+  post --> obj[S3: pastes/id]
+  get[GET]
+  get --> meta
+  get --> obj
+```
+
+*Look up policy in SQL. Fetch bytes from [Amazon S3](https://aws.amazon.com/s3/) / [GCS](https://cloud.google.com/storage) / [Azure Blob Storage](https://azure.microsoft.com/products/storage/blobs) / [MinIO](https://min.io/). A 2MB `TEXT` in [PostgreSQL](https://www.postgresql.org/) is how autovacuum and replicas suffer together.*
+
+**Walkthrough.** Ids: reuse the unique ID generator or the shortener's Base62. Metadata: [PostgreSQL](https://www.postgresql.org/) / [MySQL](https://www.mysql.com/) / [DynamoDB](https://aws.amazon.com/dynamodb/) (id as PK). Body: object storage, **server-side encryption**, maybe [S3 Object Lock](https://docs.aws.amazon.com/AmazonS3/latest/userguide/object-lock.html) if they asked for immutability. Tiny pastes (< 4KB) **can** live in the row — say the threshold. Large pastes: **presigned PUT** so the API box does not proxy 10MB ([S3 presigned URLs](https://docs.aws.amazon.com/AmazonS3/latest/userguide/PresignedUrlUploadObject.html)). CDN in front of **public** objects only ([CloudFront](https://aws.amazon.com/cloudfront/) OAC, [Cloudflare](https://www.cloudflare.com/)). Gzip at the edge.
+
+**Working rule:** **policy in the database, bytes in the object store, a size cutoff you wrote down.** Viral traffic should hit the CDN, not the primary.
+
+#### Expiry, Privacy, and Read-Heavy Traffic
+
+**You use this when** the two stores exist and a paste still **lives forever on a CDN** after "delete" or leaks because it was cached as public.
+
+```mermaid
+flowchart TB
+  vis{Visibility}
+  vis -->|public| cdn[CDN cache]
+  vis -->|unlisted| origin[Origin, no listing]
+  vis -->|private| auth[Auth cookie / password]
+  ttl[TTL] --> sweep[Expire object + row + CDN]
+```
+
+*Unlisted is not private — it is an unguessable URL. Private needs a check **before** the CDN. Delete must purge the edge.*
+
+**Walkthrough.** **Expiry:** object lifecycle ([S3 lifecycle](https://docs.aws.amazon.com/AmazonS3/latest/userguide/object-lifecycle-mgmt.html), [GCS Object Lifecycle](https://cloud.google.com/storage/docs/lifecycle)) plus `expires_at` on the row plus cache TTL. **Privacy:** public → CDN; unlisted → CDN with a long random id (security by obscurity — say it); private / password → API checks [session](https://owasp.org/www-community/controls/Session_Management_Cheat_Sheet) or a token, then a **short-lived presigned GET**, never a public cache key. **Read-heavy:** cache metadata in [Redis](https://redis.io/); cache **public** bodies at the CDN; **negative cache** 404s for expired ids so a deleted viral paste does not hammer SQL. Purge on delete ([Cloudflare purge](https://developers.cloudflare.com/cache/how-to/purge-cache/), [CloudFront invalidation](https://docs.aws.amazon.com/AmazonCloudFront/latest/DeveloperGuide/Invalidation.html)). Abuse: same create-path scan as the shortener; plus size quotas.
+
+**Working rule:** **CDN only for public; purge on delete; TTL in three places (row, object, cache).** Unlisted ≠ private.
+
+### Summary: Classic Warm-Up Problems
+
+Four small designs, **four bottlenecks**: a **URL shortener** is unique keys plus a cached redirect (Base62 of an id, not a hope-hash; 301 vs 302 vs async click logs; aliases/expiry/abuse on **create**). A **unique ID generator** is coordination vs clock (UUID when you need no order, ranged tickets at low ops, Snowflake-shaped bits with **rollback guards** and **worker leases**). A **rate limiter** is an **atomic shared counter** sitting **in front of** the expensive hop (fail-open vs fail-closed written down). **Pastebin** splits **metadata from blobs**, then fights **CDN vs privacy vs TTL**. Draw each path in [Excalidraw](https://excalidraw.com/). Products you actually name: [PostgreSQL](https://www.postgresql.org/), [Redis](https://redis.io/), [Amazon S3](https://aws.amazon.com/s3/), [Cloudflare](https://www.cloudflare.com/), [etcd](https://etcd.io/), [NGINX](https://nginx.org/), [Envoy](https://www.envoyproxy.io/). No [CodeSandboxes](https://codesandbox.io/). Next is **Social and Content Platforms** — feeds and media, still the same loop.
+
+## Social and Content Platforms
+
+Classic Warm-Up Problems were **small primitives**. This chapter is **feeds and media**: Twitter-shaped posts, Instagram-shaped photos, a generic news feed, YouTube-shaped upload+play, Netflix-shaped catalog+ISP cache. Same working loop. **Different bottlenecks** — if every picture is "fan-out plus Redis," you copied the wrong chapter. We stay tools-heavy. There are no [CodeSandboxes](https://codesandbox.io/) and no company postmortems. Draw the **bytes vs the graph** in [Excalidraw](https://excalidraw.com/) first. Messaging and Notifications is next.
+
+```mermaid
+flowchart TB
+  tw[Twitter: graph fan-out]
+  ig[Instagram: upload pipeline]
+  nf[News feed: rank plus cache]
+  yt[YouTube: transcode plus ABR]
+  nf2[Netflix: catalog plus ISP cache]
+```
+
+*Posts, photos, ranking, user video, studio video. Five products, five dives.*
+
+### Design Twitter
+
+A Twitter-shaped product is **short posts + a follow graph + two timelines**. The hard part is not storing a 280-character row. It is **getting a post to millions of home timelines without melting a celebrity shard**. Bytes are small. The graph is the system.
+
+```mermaid
+flowchart LR
+  post[POST tweet]
+  graph[(Follow graph)]
+  ut[(User timeline)]
+  ht[(Home timeline cache)]
+  post --> ut
+  post --> graph
+  graph --> ht
+```
+
+*User timeline is "what I tweeted" — easy, keyed by me. Home timeline is "what I should see" — the fan-out problem.*
+
+#### Requirements for Twitter
+
+**You use this when** the prompt is "design Twitter" and you are about to build DMs, ads, and Blue. Slice it.
+
+**Functional:** post a tweet; follow/unfollow; **user timeline**; **home timeline**; maybe search and trends as a parked list. **Non-functional:** very high read/write ratio on home; post visible to followers in a few seconds (eventual is OK); celebrity with 50M followers must not take down the write path; tweets are small (KB, not MB). **Not Instagram** (no photo pipeline), **not YouTube**.
+
+```mermaid
+flowchart TB
+  must[Post, follow, two timelines]
+  park[Search, DMs, ads, Spaces]
+  nfr[Seconds of lag OK; celebrity is the scale]
+```
+
+*Write the two timelines on the board. If they wanted search, they will unshelve it.*
+
+**Working rule:** **two timelines, a graph, a celebrity story.** Media is a later design.
+
+#### Fan-out on Write vs Fan-out on Read
+
+**You use this when** "push the tweet to every follower's cache" and "pull at read time" are still the same sentence. They are **opposite CPU/storage bets**.
+
+| | Fan-out on **write** | Fan-out on **read** |
+| --- | --- | --- |
+| On post | Push tweet id into each follower's home cache | Write the tweet once |
+| On home GET | Read a precomputed list | Query everyone you follow, merge |
+| Loves | Normal users, fast home | Celebrities, cheap writes |
+| Hates | 50M pushes, slow post, huge Redis | Slow home, thundering merge |
+
+```mermaid
+flowchart TB
+  tweet[New tweet]
+  tweet --> w[Write fan-out: push to N lists]
+  tweet --> r[Read fan-out: pull from N user timelines]
+```
+
+*Normal users: write fan-out. Celebrities: skip the 50M push, mix in at read. That hybrid is the actual design, not a slogan.*
+
+**Walkthrough.** Home lists live in [Redis](https://redis.io/) / [Amazon MemoryDB](https://aws.amazon.com/memorydb/) / [KeyDB](https://docs.keydb.dev/) as `user_id → [tweet_ids]` (capped, e.g. 800). Graph: [MySQL](https://www.mysql.com/) / [PostgreSQL](https://www.postgresql.org/) / [Amazon DynamoDB](https://aws.amazon.com/dynamodb/) / [Neo4j](https://neo4j.com/) / [Amazon Neptune](https://aws.amazon.com/neptune/) — at this scale often **two tables** (`followers`, `following`) sharded by user_id, not a graph DB in the first sketch. Write path: tweet row in [Cassandra](https://cassandra.apache.org/) / [DynamoDB](https://aws.amazon.com/dynamodb/) / [MySQL](https://www.mysql.com/) (user_id + tweet_id). For each follower **below a threshold**, `LPUSH` the id. For followers above the threshold, **do nothing** — the home read **merges** celebrity user-timelines. Async the push on [Apache Kafka](https://kafka.apache.org/) / [Amazon SQS](https://aws.amazon.com/sqs/) so `POST /tweets` returns after the tweet row exists, not after 2M Redis writes.
+
+**Working rule:** **hybrid fan-out keyed on follower count.** A pure write fan-out is a celebrity outage. A pure read fan-out is a slow home for everyone.
+
+#### Home Timeline, User Timeline, and Search
+
+**You use this when** fan-out is picked and the three **read APIs** are still one box. They have different keys and different freshness.
+
+```mermaid
+flowchart LR
+  ut[User timeline: tweets by user_id]
+  ht[Home: precomputed ids plus celebrity merge]
+  se[Search: inverted index, not Redis]
+```
+
+*User timeline is a query. Home is a cache. Search is a different product — [OpenSearch](https://opensearch.org/) / [Elasticsearch](https://www.elastic.co/elasticsearch) / [Apache Solr](https://solr.apache.org/) / [Vespa](https://vespa.ai/).*
+
+**Walkthrough.** **User timeline:** `SELECT * FROM tweets WHERE user_id=? ORDER BY id DESC` plus a small cache; pagination by tweet_id, not `OFFSET`. **Home:** `LRANGE` the Redis list, fetch tweet bodies in a **multiget** ([Redis](https://redis.io/) hashes, [memcached](https://memcached.org/) `get_multi`, [DynamoDB BatchGet](https://docs.aws.amazon.com/amazondynamodb/latest/APIReference/API_BatchGetItem.html)), merge in celebrity tweets, **dedup**, apply mutes/blocks. **Search:** async index on write ([Kafka](https://kafka.apache.org/) → indexer); do not query SQL `LIKE`. Trends are a later heading. [Snowflake-shaped ids](https://en.wikipedia.org/wiki/Snowflake_ID) make timeline pagination cheap.
+
+**Working rule:** **three read paths, three stores.** Home is not `SELECT FROM tweets JOIN follows`. Search is not home with a query string.
+
+#### Celebrities, Trends, and Hot Partitions
+
+**You use this when** hybrid fan-out is on the board and a **hot key** still takes down a shard. Celebrities are a **partition** problem. Trends are a **count** problem.
+
+```mermaid
+flowchart TB
+  celeb[Celebrity tweet]
+  celeb --> skip[Skip 50M LPUSH]
+  celeb --> merge[Home read merges that user timeline]
+  celeb --> hot[Hot tweet_id: cache body, not one SQL row]
+  trend[Hashtag]
+  trend --> cms[Count-Min / separate counter service]
+```
+
+*Do not shard tweets by tweet_id if one id is the Super Bowl. Cache the body. Count hashtags off the write path.*
+
+**Walkthrough.** **Hot tweet body:** cache in [Redis](https://redis.io/) with jittered TTL; [CDN](https://www.cloudflare.com/) will not help a JSON API unless you designed cache keys. **Hot partition:** shard by **author**, not by tweet; celebrity **writes** are still one user — isolate their write QPS with a queue. **Trends:** do **not** `COUNT(*)` the tweet table. Stream hashtags to [Apache Flink](https://flink.apache.org/) / [Spark Streaming](https://spark.apache.org/streaming/) / [Kafka Streams](https://kafka.apache.org/documentation/streams/) / a [Redis](https://redis.io/) sorted set with decay; Algorithms' Count-Min Sketch is enough for "what's buzzing," not for billing. Geographic trends: extra key, not extra DB.
+
+**Working rule:** **celebrity = skip write fan-out + cache the body + never COUNT the main table for trends.** Hot keys are a cache problem; hot **shards** are a key-design problem.
+
+### Design Instagram
+
+Instagram-shaped is **photos first**. The graph and feed look Twitter-adjacent. The bottleneck is the **upload pipeline**: bytes, thumbnails, a CDN, then a feed of **image URLs**, not 280 characters. If you reused the tweet fan-out picture with a `url` column, you skipped the system.
+
+```mermaid
+flowchart LR
+  phone[Phone]
+  upload[Upload API]
+  raw[(Object store: original)]
+  worker[Thumb / transcode workers]
+  cdn[CDN]
+  feed[Feed of image URLs]
+  phone --> upload --> raw --> worker --> cdn --> feed
+```
+
+*User waits on "accepted." Thumbs happen async. The feed never serves the original TIFF.*
+
+#### Requirements for Instagram
+
+**You use this when** the prompt is photos and the board is already a tweet service. Write **bytes**.
+
+**Functional:** upload a photo/video; follow; photo feed; stories (parked if they want it later); likes. **Non-functional:** originals up to tens of MB; thumbs in a few seconds; feed p99 < 200ms **of metadata**, images from the edge; upload should survive a flaky mobile radio. **Not** a live TV encoder (YouTube/Netflix).
+
+```mermaid
+flowchart TB
+  up[Reliable upload]
+  thumbs[Derivatives]
+  feed[Follow-graph feed of URLs]
+```
+
+*Three jobs. The graph is necessary. It is not the hard part until the bytes land.*
+
+**Working rule:** **accepted upload, async derivatives, feed of CDN URLs.** Do not put 12MB in [PostgreSQL](https://www.postgresql.org/).
+
+#### Upload Path, Thumbnails, and CDN
+
+**You use this when** `POST /photos` still proxies the file through the API box. Mobile plus a 20MB original wants a **direct-to-object** path.
+
+```mermaid
+sequenceDiagram
+  participant P as Phone
+  participant API
+  participant S3 as Object store
+  participant Q as Queue
+  participant W as Worker
+  participant CDN
+  P->>API: create photo row (processing)
+  API-->>P: presigned PUT
+  P->>S3: PUT original
+  P->>API: complete
+  API->>Q: derive job
+  Q->>W: thumbs, strip EXIF
+  W->>S3: put derivatives
+  W->>CDN: purge / new keys
+```
+
+*API writes metadata. Phone writes bytes. Workers write thumbs. CDN serves thumbs. [imgproxy](https://imgproxy.net/) / [Thumbor](https://thumbor.org/) / [libvips](https://www.libvips.org/) / [Amazon Elastic Transcoder](https://aws.amazon.com/elastictranscoder/) / [AWS MediaConvert](https://aws.amazon.com/mediaconvert/) / [ImageMagick](https://imagemagick.org/) are the worker, not the API.*
+
+**Walkthrough.** Presigned upload: [S3](https://aws.amazon.com/s3/), [GCS resumable](https://cloud.google.com/storage/docs/resumable-uploads), [Azure Blob](https://learn.microsoft.com/en-us/azure/storage/blobs/storage-blobs-overview), [Cloudinary](https://cloudinary.com/), [imgix](https://www.imgix.com/), [ImageKit](https://imagekit.io/) if you **rent** the pipeline. Strip GPS EXIF in the worker — that is a **privacy** box, not a nice-to-have. Variants: 150 / 640 / 1080, maybe WebP/AVIF. CDN: [CloudFront](https://aws.amazon.com/cloudfront/), [Cloudflare](https://www.cloudflare.com/), [Fastly](https://www.fastly.com/), [Akamai](https://www.akamai.com/) with cache keys on the **variant**, not on the user. Signed URLs for private accounts.
+
+**Working rule:** **presign, process async, serve variants from the edge.** The API process is not an image codec.
+
+#### Follow Graph and Photo Feed
+
+**You use this when** thumbs exist and home is still `SELECT * FROM photos JOIN follows`. The feed is Twitter's hybrid fan-out **of photo ids**, plus **image URLs already on a CDN**.
+
+```mermaid
+flowchart LR
+  photoRow[Photo row: id, owner, variants]
+  graph[(Follow graph)]
+  home[(Home list of photo ids)]
+  photoRow --> home
+  graph --> home
+```
+
+*Fan-out ids, not JPEGs. The GET hydrates ids → metadata → CDN URLs. Do not store images in Redis.*
+
+**Walkthrough.** Graph and home lists: same tools as Twitter ([DynamoDB](https://aws.amazon.com/dynamodb/), [Redis](https://redis.io/), hybrid celebrity). Difference: each card is **heavier to render** (client fetches 3 images) so the API returns **URLs + aspect ratio + placeholder hash** ([BlurHash](https://blurha.sh/)-shaped) and lets the CDN do the rest. Prefetch next page. Pagination by id. [Kafka](https://kafka.apache.org/) for the fan-out job, same as tweets — the job is smaller than "push JPEGs."
+
+**Working rule:** **fan-out ids; hydrate URLs; never fan-out bytes.** Celebrity photos still skip the 50M push.
+
+#### Stories, Likes, and Counters
+
+**You use this when** the feed works and the interviewer adds **24h stories** and **hearts**. Stories are a **TTL product**. Likes are a **hot counter**. Neither belongs in the photo row's `likes INT`.
+
+```mermaid
+flowchart TB
+  story[Story object TTL 24h]
+  story --> cdn[CDN + Redis list per user]
+  like[Like]
+  like --> counter[Redis / counter service]
+  like --> rel[(user, photo) uniqueness]
+```
+
+*Stories die on a timer (row, object lifecycle, CDN). Likes: a set for "did I like" plus a counter for the number — two structures, one click.*
+
+**Walkthrough.** **Stories:** write like photos with `expires_at = now+24h`; [S3 lifecycle](https://docs.aws.amazon.com/AmazonS3/latest/userguide/object-lifecycle-mgmt.html); a per-user Redis list the friends' home **merges** (small, so fan-out-on-read is OK). **Likes:** [Redis](https://redis.io/) `INCR` + a [PostgreSQL](https://www.postgresql.org/) unique `(user_id, photo_id)` for replay and "your likes"; or [Redis](https://redis.io/) sets for the last N. **Do not** `UPDATE photos SET likes = likes+1` on the primary at Super Bowl QPS. Sharded counters / [Redis](https://redis.io/) + periodic flush (Design a Metrics System later). Notifications of likes: async (next chapter), not on the like write's p99.
+
+**Working rule:** **TTL stories in three places; likes are a counter service plus a uniqueness row.** The photo table is not a scoreboard.
+
+### Design a News Feed
+
+A news feed is the **ranking problem** hiding inside Twitter/Instagram/Facebook-shaped products. This heading is **not** "Twitter again." The bottleneck is **what to show next**: candidates, rank, freshness, pagination, dedup — with a cache that is **wrong the moment a friend posts**.
+
+```mermaid
+flowchart LR
+  cand[Candidates: friends, groups, ads]
+  rank[Ranker]
+  cache[(Feed cache of ranked ids)]
+  cand --> rank --> cache --> ui[Page]
+```
+
+*Retrieve, rank, cache a page, serve. Twitter's dive was fan-out. This dive is **order**.*
+
+#### Requirements for a News Feed
+
+**You use this when** the prompt is "news feed" without a brand. Write **sources** and **SLO of freshness**.
+
+**Functional:** a reverse-chron or ranked list from people/pages you follow; pagination; hide/mute. **Non-functional:** first page < 200ms; new post from a close friend visible in seconds–a minute (pick); ranking can be a **heuristic** in the loop (real ML is AI and ML Systems). **Not** a full social graph redesign unless they ask.
+
+```mermaid
+flowchart TB
+  src[Sources: follows, groups]
+  slo[First page 200ms]
+  fresh[Close-friend freshness]
+```
+
+*If they want "For You" ML, say you'd call a ranker service and park the model. The system is still candidates → rank → cache.*
+
+**Working rule:** **sources, first-page latency, freshness SLO.** Ranking is in scope; training GPUs are not (unless they insist).
+
+#### Ranking, Freshness, and Personalization
+
+**You use this when** the feed is still `ORDER BY created_at DESC`. Ranked feeds beat recency on engagement and **hurt** freshness. You must **say the mix**.
+
+```mermaid
+flowchart TB
+  recency[Recency: easy, stale-proof]
+  score[Score: p(click) from features]
+  mix[Mix: slots for recency, close friends, pages]
+  recency --> mix
+  score --> mix
+```
+
+*A 100% model feed will hide the tweet that happened 10 seconds ago. A 100% recency feed ignores the ranker you paid for.*
+
+**Walkthrough.** Candidates: last N from each follow (fan-out cache or scatter-gather). Features: online store ([Feast](https://feast.dev/), [Redis](https://redis.io/) — AI chapter). Ranker: a service ([TensorFlow Serving](https://www.tensorflow.org/tfx/guide/serving), [SageMaker](https://aws.amazon.com/sagemaker/), a heuristic `0.6*recency + 0.4*affinity` is **valid in a 45-minute loop**). **Personalization:** affinity from a precomputed `user-user` or `user-page` table, not a live join over 2k friends. **Freshness:** reserve **slots** (first three items recency from close friends). A/B: [LaunchDarkly](https://launchdarkly.com/), [Unleash](https://www.getunleash.io/), [ConfigCat](https://configcat.com/) — Architectural Patterns already named flags. Do not train in this interview.
+
+**Working rule:** **candidates, a score, reserved recency slots.** "The model orders everything" fails the freshness SLO.
+
+#### Feed Cache, Pagination, and Dedup
+
+**You use this when** ranking works once and every scroll **re-ranks the universe**. Cache a **ranked id list per user**, paginate **through that list**, and **dedup** what you already showed.
+
+```mermaid
+sequenceDiagram
+  participant U as User
+  participant API
+  participant FC as Feed cache
+  participant R as Ranker
+  U->>API: GET feed?cursor=
+  API->>FC: page of ids
+  alt cold
+    API->>R: rebuild list
+    R->>FC: SET ids
+  end
+  API-->>U: items plus cursor
+```
+
+*Cursor is a position in **this** materialization, not `OFFSET 500`. Rebuild on a timer or on "too stale," not on every GET.*
+
+**Walkthrough.** Cache: [Redis](https://redis.io/) list/zset of post ids, TTL minutes. Rebuild via [Kafka](https://kafka.apache.org/) when you post (write fan-out of **ids**, then ranker can re-score the head) or a lazy rebuild if the user is inactive. **Pagination:** cursor = `(generation, offset)` or last id + score so a rebuild does not repeat page 1 as page 2. **Dedup:** remember last 100 shown ids in Redis (the same list). **Deletes/mutes:** filter on hydrate; do not rebuild the world. [GraphQL](https://graphql.org/) connections are a pagination **shape**, not a store.
+
+**Working rule:** **materialize a list, cursor through it, dedup on hydrate.** Re-rank every request is how you miss 200ms.
+
+### Design YouTube
+
+YouTube-shaped is **user-uploaded video**: a file that must become **many bitrates**, then **play without buffering**, then comments/views/recs. The bottleneck is **transcoding + adaptive playback**, not the follow graph. Netflix next is **studio catalog + ISP caches** — do not copy this picture there.
+
+```mermaid
+flowchart LR
+  up[Upload]
+  orig[(Original)]
+  xcode[Transcode ladder]
+  pack[HLS / DASH packager]
+  cdn[CDN]
+  play[Player]
+  up --> orig --> xcode --> pack --> cdn --> play
+```
+
+*Hours of CPU per upload. The user who **watches** should never meet that CPU.*
+
+#### Requirements for YouTube
+
+**You use this when** the prompt is video and the board is Instagram with a `.mp4`. Write **ladder** and **startup**.
+
+**Functional:** upload; process; play on phones/TVs; comments; view counts; a recommendation surface (park depth). **Non-functional:** originals up to many GB; processing may take **minutes**; time-to-first-frame < ~2s; ABR (not one 4K file); storage **dominates** cost. **Not** a 1:1 call (Zoom) and **not** a closed catalog (Netflix).
+
+```mermaid
+flowchart TB
+  up[Resumable upload]
+  proc[Async ladder]
+  play[ABR start < 2s]
+```
+
+*Upload reliability, process throughput, play latency. Three different SLOs.*
+
+**Working rule:** **resumable in, ladder async, ABR out.** One MP4 URL is a demo, not a design.
+
+#### Upload, Transcoding, and Adaptive Bitrate
+
+**You use this when** `POST /videos` still means "save the file and return the same URL." Adaptive bitrate is **many renditions + a manifest**.
+
+```mermaid
+flowchart TB
+  tus[Resumable upload]
+  tus --> orig[Original in S3]
+  orig --> q[Job queue]
+  q --> w[FFmpeg / MediaConvert workers]
+  w --> r1080[1080p]
+  w --> r720[720p]
+  w --> r480[480p]
+  r1080 --> m3u8[HLS / DASH manifest]
+  r720 --> m3u8
+  r480 --> m3u8
+```
+
+*Workers: [FFmpeg](https://ffmpeg.org/), [AWS Elemental MediaConvert](https://aws.amazon.com/mediaconvert/), [Google Transcoder API](https://cloud.google.com/transcoder), [Azure Media Services](https://azure.microsoft.com/products/media-services), [Bitmovin](https://bitmovin.com/), [Encoding.com](https://www.encoding.com/). Packager: HLS ([RFC 8216](https://datatracker.ietf.org/doc/html/rfc8216)) or [MPEG-DASH](https://dashif.org/). Queue: [SQS](https://aws.amazon.com/sqs/) / [Kafka](https://kafka.apache.org/) / [Google Cloud Tasks](https://cloud.google.com/tasks).*
+
+**Walkthrough.** Resumable: [tus](https://tus.io/), [S3 multipart](https://docs.aws.amazon.com/AmazonS3/latest/userguide/mpuoverview.html), [GCS resumable](https://cloud.google.com/storage/docs/resumable-uploads). On complete, enqueue. Workers on [Kubernetes](https://kubernetes.io/) / [AWS Batch](https://aws.amazon.com/batch/) / [Google Cloud Batch](https://cloud.google.com/batch) with **CPU/GPU** — this is a **throughput** fleet, not the API. Ladder: 360/480/720/1080/1440/2160 as the prompt's cost allows. Fail a rung, still publish lower rungs so playback can start. DRM only if they asked ([Widevine](https://www.widevine.com/), [FairPlay](https://developer.apple.com/streaming/fps/), [PlayReady](https://www.microsoft.com/playready)).
+
+**Working rule:** **multipart in, queue, ladder, manifest.** The player never downloads the original.
+
+#### Playback, CDN, and Thumbnails
+
+**You use this when** renditions exist and play still hits origin. Playback is **edge + player**, not your API.
+
+```mermaid
+sequenceDiagram
+  participant Pl as Player
+  participant CDN
+  participant API
+  Pl->>API: watch page (metadata, manifest URL)
+  Pl->>CDN: GET master.m3u8
+  Pl->>CDN: GET segment.ts
+```
+
+*HTML from you. Segments from [CloudFront](https://aws.amazon.com/cloudfront/) / [Fastly](https://www.fastly.com/) / [Akamai](https://www.akamai.com/) / [Cloudflare Stream](https://www.cloudflare.com/products/cloudflare-stream/) / [Mux](https://www.mux.com/). Thumbnails are a **sprite sheet** on the same CDN, not a PNG per second from origin.*
+
+**Walkthrough.** Signed cookies or tokens if the video is not public. Prefetch next segments. **Origin shield** (Caching chapter) so a miss storm does not hit [S3](https://aws.amazon.com/s3/). Thumbnails: worker emits a storyboard; the seek bar is client-side. Previews / GIFs: extra derivative, same pipeline as Instagram thumbs but from video. Hot video: the CDN handles it **if** the cache key is the segment URL. Your API should not stream bytes.
+
+**Working rule:** **API = metadata + auth token; CDN = segments + thumbs.** If the API box is sending video, the design is already over.
+
+#### Comments, Views, and Recommendations
+
+**You use this when** playback works and the interviewer wants the **side surfaces**. Each is a **different** store. None of them should sit on the segment path.
+
+```mermaid
+flowchart TB
+  cmt[Comments: threaded, cache per video]
+  views[Views: async counters]
+  rec[Recs: candidate plus rank funnel]
+```
+
+*Comments are a social product on a video id. Views are Pastebin-level analytics — **never** `UPDATE videos SET views=views+1` on play. Recs are the AI chapter's funnel: retrieve → rank → re-rank.*
+
+**Walkthrough.** **Comments:** [PostgreSQL](https://www.postgresql.org/) / [DynamoDB](https://aws.amazon.com/dynamodb/) keyed by `video_id`, cache in [Redis](https://redis.io/), rate-limit, moderate async ([Amazon Rekognition](https://aws.amazon.com/rekognition/) / a queue to humans). **Views:** beacon to [Kafka](https://kafka.apache.org/) / [Kinesis](https://aws.amazon.com/kinesis/) / [Snowplow](https://snowplow.io/); flush to a counter service. **Recommendations:** watch history → candidates ([FAISS](https://faiss.ai/), [Vespa](https://vespa.ai/), [Milvus](https://milvus.io/)) → ranker; fall back to "hot in region" if the model is down. Park training.
+
+**Working rule:** **play path has no comments, no SQL views, no ranker.** Side surfaces fail **open** (empty comments, approximate views, popular-now recs).
+
+### Design Netflix
+
+Netflix-shaped is **a catalog you own**, played on TVs, with files **already at the ISP**. The bottleneck is **Open Connect-style placement + catalog + personalization**, not user upload. If you redrew YouTube's transcode ladder as the dive, you designed the wrong company-shaped product.
+
+```mermaid
+flowchart LR
+  studio[Ingest from studio]
+  cat[(Catalog)]
+  oc[ISP caches / Open Connect-shaped]
+  tv[TV app]
+  rec[Home rows]
+  studio --> cat
+  cat --> oc --> tv
+  rec --> tv
+```
+
+*You control the files. You push them **out**. The TV should hit a box in the ISP, not your region.*
+
+#### Requirements for Netflix
+
+**You use this when** the prompt is Netflix and the board is YouTube. Write **catalog** and **where bits live**.
+
+**Functional:** browse a catalog; play licensed titles; profiles; continue-watching. **Non-functional:** startup fast on TV networks; **prime-time** is a known peak (you can **pre-position** files); DRM; multi-region catalog metadata. **Not** user UGC. **Not** a meeting (Zoom).
+
+```mermaid
+flowchart TB
+  catalog[Metadata you own]
+  bits[Files at the edge / ISP]
+  peak[Prime-time planned, not a surprise]
+```
+
+*YouTube's peak is a viral upload. Netflix's peak is Thursday 8pm — capacity you can **plan**.*
+
+**Working rule:** **catalog + pre-positioned bits + planned peak.** Transcode still exists (ingest), but it is not the user-facing bottleneck.
+
+#### Catalog, Playback, and Open Connect
+
+**You use this when** "CDN" is still one cloud logo. Open Connect-shaped means **you ship appliances (or partnerships) so popular titles are already in the ISP**. Cloud CDN is the fallback, not the design.
+
+```mermaid
+flowchart TB
+  play[Play request]
+  play --> steer[Steer to nearest cache]
+  steer --> oc[ISP cache hit]
+  steer --> cloud[Cloud CDN / origin miss]
+```
+
+*Steering: [GeoDNS](https://www.cloudflare.com/learning/dns/dns-records/) / [Amazon Route 53](https://aws.amazon.com/route53/) / [NS1](https://ns1.com/) / [Control Plane](https://www.controlplane.com/) / anycast. Hit: a cache you placed. Miss: [Open Connect](https://openconnect.netflix.com/)-shaped fill or [CloudFront](https://aws.amazon.com/cloudfront/) / [Fastly](https://www.fastly.com/) / [Akamai](https://www.akamai.com/). DRM: [Widevine](https://www.widevine.com/) / [FairPlay](https://developer.apple.com/streaming/fps/) / [PlayReady](https://www.microsoft.com/playready) via a license service, **not** a query param.*
+
+**Walkthrough.** **Catalog:** metadata in [PostgreSQL](https://www.postgresql.org/) / [Amazon Aurora](https://aws.amazon.com/rds/aurora/) / a document store; titles, availability windows, ratings, artwork URLs. This is **read-heavy** and cacheable in [Redis](https://redis.io/) and at the app edge. **Ingest:** studio mezzanine → your transcode (same ladder tools as YouTube) → pack HLS/DASH → **push** popular titles to ISP caches on a schedule ([Nielsen](https://www.nielsen.com/)-shaped popularity, your own play counts). **Playback:** the app fetches a **manifest URL that already points at the steered cache**. [AV1](https://aomedia.org/av1/) / HEVC as a cost/quality knob. This book does not re-tell a company blog; you **draw** "push popular objects to ISP-adjacent caches" as a box.
+
+**Working rule:** **push popular titles out before prime time; steer play to that cache; catalog is a cached metadata path.** Origin fill is the miss, not the happy path.
+
+#### Personalization and A/B at Scale
+
+**You use this when** the ISP cache is drawn and the home screen is still "top 10 globally." Netflix-shaped **rows** are ranked **per profile**. A/B is how you change that without a hard cut.
+
+```mermaid
+flowchart LR
+  profile[Profile]
+  rows[Row candidates: continue, genre, because-you-watched]
+  rank[Rank titles inside rows]
+  ab[A/B assignment]
+  profile --> rows --> rank --> home[Home]
+  ab --> rank
+```
+
+*Rows are retrieval. Ranking is order. A/B pins a user to a ranker. The play path does **not** call the ranker.*
+
+**Walkthrough.** Continue-watching: a small **per-profile** store ([DynamoDB](https://aws.amazon.com/dynamodb/), [Cassandra](https://cassandra.apache.org/), [Redis](https://redis.io/)) of position + title — **hot** at app open, not at every segment. Artwork: many assets per title; pick one with a model or a rule (still AI chapter's funnel, **offline**). A/B: [Split](https://www.split.io/), [LaunchDarkly](https://launchdarkly.com/), [GrowthBook](https://www.growthbook.io/), [Epoxy](https://netflixtechblog.com/)-shaped assignment at **session start**, sticky. Metrics: play-start, play-10min, not click on a tile alone. Fail open: popular-in-country rows if the ranker times out.
+
+**Working rule:** **personalize the **browse** path; keep the **play** path dumb and cached.** A/B is a sticky assignment, not a coin flip per request.
+
+### Summary: Social and Content Platforms
+
+Five products, **five bottlenecks**: **Twitter-shaped** is a **follow graph** and **hybrid fan-out** (write for normals, read-merge for celebrities) plus hot tweet bodies and off-path trends. **Instagram-shaped** is a **presigned upload**, **async thumbs**, CDN variants, then fan-out of **ids** (stories TTL, likes as counters). **News feed** is **candidates → rank → materialize a list** with recency slots, cursors, and dedup — not Twitter copied. **YouTube-shaped** is **resumable upload, transcode ladder, HLS/DASH, CDN segments**; comments/views/recs stay off the play path. **Netflix-shaped** is a **catalog** plus **pre-positioned ISP caches** and **browse** personalization; prime time is planned. Draw bytes vs graph vs rank vs ladder vs ISP in [Excalidraw](https://excalidraw.com/). Tools: [Redis](https://redis.io/), [Kafka](https://kafka.apache.org/), [S3](https://aws.amazon.com/s3/), [FFmpeg](https://ffmpeg.org/), [MediaConvert](https://aws.amazon.com/mediaconvert/), [CloudFront](https://aws.amazon.com/cloudfront/), [OpenSearch](https://opensearch.org/), [LaunchDarkly](https://launchdarkly.com/). No [CodeSandboxes](https://codesandbox.io/). Next is **Messaging and Notifications**.
+
+## Messaging and Notifications
+
+Social and Content Platforms were **feeds and media**. This chapter is **messages that must arrive**: WhatsApp-shaped chat, a multi-channel notification platform, Zoom-shaped meetings. The bottlenecks are **delivery receipts**, **channel policy**, and **media bandwidth** — not fan-out of photo ids. We stay tools-heavy. There are no [CodeSandboxes](https://codesandbox.io/). Draw **signaling vs payload** in [Excalidraw](https://excalidraw.com/). Marketplace, Maps, and Realtime is next.
+
+```mermaid
+flowchart LR
+  wa[Chat: receipts plus groups]
+  n[Notifications: many channels]
+  z[Meetings: SFU media]
+```
+
+*Chat is a store-and-forward log. Notifications are a policy engine. Meetings are a real-time media plane. Do not reuse one picture.*
+
+### Design WhatsApp
+
+WhatsApp-shaped chat is **one-to-one and groups**, **online or off**, with **ticks** that mean something. The bottleneck is **delivery semantics + group fan-out + presence**, not "WebSocket plus Postgres." Messages are small. **Being last-writer on a group of 1,024 people** is not.
+
+```mermaid
+flowchart LR
+  a[Sender]
+  gw[Connection gateway]
+  store[(Message store)]
+  b[Recipient device]
+  a --> gw --> store --> gw --> b
+```
+
+*If B is offline, the store holds the message. The gateway is a **session**, not the source of truth.*
+
+#### Requirements for WhatsApp
+
+**You use this when** the prompt is chat and the board is a feed. Write **devices** and **offline**.
+
+**Functional:** 1:1 messages; groups; media (later heading); delivery/read receipts; multi-device optional (park if they do not ask). **Non-functional:** send p99 small; end-to-end encryption **in the real product** — in a 45-minute loop, **say the box** (keys, server cannot read) and do not implement Signal. Offline delivery is **required**. Order in a 1:1 is required; **global** order in a huge group is a trade-off. **Not** email. **Not** Zoom.
+
+```mermaid
+flowchart TB
+  send[Send even if peer is off]
+  ticks[Sent / delivered / read]
+  grp[Groups up to N members]
+```
+
+*Store-and-forward is the product. A WebSocket that drops messages when the app backgrounds is not.*
+
+**Working rule:** **durable inbox, receipts, a group size.** Encryption is a named box. Presence is a later heading.
+
+#### One-to-One Messages and Delivery Receipts
+
+**You use this when** "I'll use WebSockets" is the design. The path is **append to an inbox, then push if online**. Receipts are **extra messages**, not a column you update on the sender's hope.
+
+```mermaid
+sequenceDiagram
+  participant A as A
+  participant GW as Gateway
+  participant DB as Inbox store
+  participant B as B
+  A->>GW: msg
+  GW->>DB: append A's outbox and B's inbox
+  GW-->>A: ack (sent)
+  GW->>B: push if connected
+  B->>GW: delivered
+  GW->>A: receipt
+```
+
+*Ack to A after **durability**, not after B's phone lights up. Delivered/read come **later**, as events.*
+
+**Walkthrough.** Connections: [WebSockets](https://developer.mozilla.org/en-US/docs/Web/API/WebSockets_API) / [MQTT](https://mqtt.org/) ([AWS IoT Core](https://aws.amazon.com/iot-core/)-shaped, [EMQX](https://www.emqx.io/), [HiveMQ](https://www.hivemq.com/)) / [gRPC streaming](https://grpc.io/docs/what-is-grpc/core-concepts/#server-streaming). Sticky sessions to a gateway via [NGINX](https://nginx.org/) / [Envoy](https://www.envoyproxy.io/) / [HAProxy](https://www.haproxy.org/) so the push has a target; **the store still exists** if that gateway dies. Store: [Cassandra](https://cassandra.apache.org/) / [ScyllaDB](https://www.scylladb.com/) / [DynamoDB](https://aws.amazon.com/dynamodb/) / [CockroachDB](https://www.cockroachlabs.com/) keyed by `chat_id + msg_id` (Snowflake). [Redis](https://redis.io/) for **online routing** (`user → gateway_id`), not for the message body. E2EE: [Signal protocol](https://signal.org/docs/) as a **label**; server stores ciphertext. Receipts: types `sent|delivered|read`; they are messages with ids so they can be retried. Idempotency: client `msg_id`.
+
+**Working rule:** **persist, then ack, then push, then receipts.** A gateway without a store is a chat that lies when the phone sleeps.
+
+#### Group Chat Fan-out
+
+**You use this when** 1:1 works and a group of 512 is still "send to the group row." Group send is **fan-out to member inboxes** (or a shared log members pull). It is **not** Twitter celebrity fan-out — N is hundreds, not millions — but it **is** a write amplification problem.
+
+```mermaid
+flowchart TB
+  send[One send]
+  send --> log[Append to group log]
+  send --> inbox[Copy to each member inbox]
+```
+
+*Shared log: cheap write, read fan-out, harder receipts per member. Per-inbox copy: easy unread counts, N writes. Pick with a group-size threshold.*
+
+**Walkthrough.** Small groups: write N inbox rows (batch [DynamoDB BatchWrite](https://docs.aws.amazon.com/amazondynamodb/latest/APIReference/API_BatchWriteItem.html), [Cassandra](https://cassandra.apache.org/) unlogged batch with eyes open). Large groups: a **group log** ([Kafka](https://kafka.apache.org/) is the wrong latency; a per-group partition in Cassandra / a [Redis](https://redis.io/) stream / [NATS JetStream](https://docs.nats.io/nats-concepts/jetstream)) and members **pull from last ack**. Unread badges then need a **cursor per member**. Mentions: extra push. Do **not** open a 1,024-way WebSocket mesh from the sender.
+
+**Working rule:** **threshold: copy inboxes while N is small; switch to a group log when N is large.** Receipts follow the model you picked (per-member cursor vs per-copy).
+
+#### Online Presence and Media Messages
+
+**You use this when** chat works and the UI still needs **green dots** and **photos**. Presence is a **soft-state lease**. Media is Pastebin: **upload bytes, send a pointer**.
+
+```mermaid
+flowchart LR
+  ping[Heartbeat]
+  ping --> pres[(Redis: user → last_seen, gateway)]
+  media[Photo]
+  media --> s3[Object store]
+  media --> msg[Message: media_id]
+```
+
+*Presence expires. A "last seen 3s ago" is a TTL, not a row you UPDATE on every keystroke in SQL. Media messages are ids.*
+
+**Walkthrough.** **Presence:** [Redis](https://redis.io/) `SETEX user:presence 30 gateway`, heartbeat every 10–15s over the existing socket; [Redis Pub/Sub](https://redis.io/docs/latest/develop/pubsub/) / [Redis Streams](https://redis.io/docs/latest/develop/data-types/streams/) to notify people in the open chat — **not** the whole contact list. Privacy: "last seen" is a setting. **Media:** presigned PUT to [S3](https://aws.amazon.com/s3/) / [GCS](https://cloud.google.com/storage); virus scan async; message body is `{type:image, key, size, thumb}`; CDN for **media**, never for ciphertext chat. Voice notes: same path, smaller. Do not send 8MB through the WebSocket.
+
+**Working rule:** **presence = TTL in Redis; media = object + pointer.** The message log stays small.
+
+### Design a Notification System
+
+A notification system is **not chat**. It is a **fan-out to channels** (push, email, SMS, in-app) with **priority, batching, quiet hours, and user prefs**. The bottleneck is **policy + retries without dupes**, not a WebSocket inbox.
+
+```mermaid
+flowchart LR
+  ev[Event]
+  orch[Orchestrator]
+  pref[(Preferences)]
+  orch --> pref
+  orch --> push[APNs / FCM]
+  orch --> email[SES / SendGrid]
+  orch --> sms[Twilio / SNS]
+  orch --> inapp[In-app inbox]
+```
+
+*One event, many channels, a policy in the middle. Chat was "deliver this ciphertext." This is "should we text them at 3am?"*
+
+#### Requirements for Notifications
+
+**You use this when** the prompt is "notifications" and the board is WhatsApp. Write **channels** and **opt-out**.
+
+**Functional:** accept an event (`order_shipped`); decide channels; deliver; show in-app history. **Non-functional:** at-least-once to the provider; **exactly-once effect** on the user (no three password-reset emails); p99 for **priority** (security) vs minutes for **marketing**; unsubscribe must work. **Not** a full ESP rebuild.
+
+```mermaid
+flowchart TB
+  in[Event in]
+  pol[Policy]
+  out[Channel out]
+  in --> pol --> out
+```
+
+*If they wanted only mobile push, park email/SMS. Write the SLA per class of event.*
+
+**Working rule:** **event in, policy, channel out, an idempotency key.** Chat receipts are not this product.
+
+#### Push, Email, SMS, and In-App Channels
+
+**You use this when** policy is "send everywhere" and each provider is a **different failure domain**.
+
+```mermaid
+flowchart TB
+  orch[Orchestrator]
+  orch --> apns[APNs]
+  orch --> fcm[FCM]
+  orch --> web[Web Push]
+  orch --> ses[Email]
+  orch --> tw[SMS]
+  orch --> inbox[Your inbox table]
+```
+
+*Providers: [Apple APNs](https://developer.apple.com/documentation/usernotifications), [Firebase Cloud Messaging](https://firebase.google.com/docs/cloud-messaging), [Web Push](https://web.dev/articles/push-notifications-overview), [Amazon SES](https://aws.amazon.com/ses/), [SendGrid](https://sendgrid.com/), [Postmark](https://postmarkapp.com/), [Mailgun](https://www.mailgun.com/), [Amazon SNS](https://aws.amazon.com/sns/), [Twilio](https://www.twilio.com/), [MessageBird](https://www.messagebird.com/), [OneSignal](https://onesignal.com/), [Braze](https://www.braze.com/), [Customer.io](https://customer.io/), [Novu](https://novu.co/). In-app is **your** table + websocket/poll.*
+
+**Walkthrough.** Orchestrator consumes [Kafka](https://kafka.apache.org/) / [SQS](https://aws.amazon.com/sqs/) / [Pub/Sub](https://cloud.google.com/pubsub). Each channel is a **worker pool** with its own rate limits (Twilio will 429 you). Templates: [SendGrid dynamic templates](https://www.twilio.com/docs/sendgrid/ui/sending-email/how-to-send-an-email-with-dynamic-templates), [Liquid](https://shopify.github.io/liquid/)-shaped — stored **yours**, not concatenated SQL. Device tokens in [PostgreSQL](https://www.postgresql.org/) / [DynamoDB](https://aws.amazon.com/dynamodb/); drop on APNs `Unregistered`. Email: [SPF](https://datatracker.ietf.org/doc/html/rfc7208) / [DKIM](https://datatracker.ietf.org/doc/html/rfc6376) / [DMARC](https://dmarc.org/) as named boxes. In-app: same inbox idea as chat, **without** E2EE, with a read cursor.
+
+**Working rule:** **one worker fleet per channel, tokens you can invalidate, templates you own.** A single "notify" function that calls four APIs in-request is how you timeout.
+
+#### Priority, Batching, and Quiet Hours
+
+**You use this when** every event is "send now." **Priority** jumps the queue. **Batching** turns 40 "X liked your photo" into one. **Quiet hours** are a **user TZ** rule, not a sleep() in the worker.
+
+```mermaid
+flowchart TB
+  ev[Event]
+  ev --> prio{Priority?}
+  prio -->|security / 2FA| now[Immediate]
+  prio -->|social| batch[Buffer then fold]
+  prio -->|marketing| quiet[Hold for quiet hours]
+```
+
+*2FA does not batch. Likes do. Marketing does not break quiet hours. Put the class on the event.*
+
+**Walkthrough.** Queues: [SQS](https://aws.amazon.com/sqs/) delay / [SQS FIFO](https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/FIFO-queues.html) per user for ordering, or [Redis](https://redis.io/) sorted sets as a buffer (`ZADD user:likes now photo_id`, flush every 5 minutes). Quiet hours: store TZ + window on the user; a scheduler ([EventBridge](https://aws.amazon.com/eventbridge/), [Cloud Scheduler](https://cloud.google.com/scheduler), [Celery beat](https://docs.celeryq.dev/en/stable/userguide/periodic-tasks.html), [Temporal](https://temporal.io/)) releases the hold. Priority: separate queues / [Kafka](https://kafka.apache.org/) partitions / [Amazon SQS](https://aws.amazon.com/sqs/) with a high-priority queue the workers always poll first.
+
+**Working rule:** **class on the event: now vs batch vs hold.** Quiet hours are data, not a global night.
+
+#### Retries, Dedup, and User Preferences
+
+**You use this when** providers retry and the user got **three texts**. At-least-once delivery into **exactly-once effect**.
+
+```mermaid
+flowchart LR
+  key[Idempotency: event_id + channel + user]
+  key --> sent[(Sent-log)]
+  pref[(Prefs: channel × type)]
+  pref --> skip[Skip]
+```
+
+*If `event_id+sms` exists, do not send. If pref says no SMS, do not send. Retries hit the same key.*
+
+**Walkthrough.** Sent-log: [Redis](https://redis.io/) SET NX with TTL, or a [PostgreSQL](https://www.postgresql.org/) unique `(event_id, channel)`. Providers: exponential backoff, **dead-letter** (Queues chapter). Prefs: `user_id × notification_type × channel → on|off`, plus global unsubscribe; [OneTrust](https://www.onetrust.com/)-shaped consent if they asked. Marketing vs transactional is a **legal** split in many regions — name it. Webhooks from Twilio/SES (bounces) update the token/email status. Dedup is **not** "the provider will handle it."
+
+**Working rule:** **prefs first, sent-log second, then the provider.** Retry without a key is how password-reset storms happen.
+
+### Design Zoom
+
+Zoom-shaped is **a meeting**: many live A/V streams, not chat history. The bottleneck is **signaling vs media** and **SFU vs MCU vs bandwidth**. If you drew WhatsApp with bigger messages, you will fail the bitrate math.
+
+```mermaid
+flowchart LR
+  sig[Signaling: join, SDP, roster]
+  media[Media: RTP via SFU]
+  cli[Clients]
+  cli --> sig
+  cli --> media
+```
+
+*Signaling is small and reliable (who is in the room). Media is large and lossy-tolerant (audio/video). They are **different networks**.*
+
+#### Requirements for Zoom
+
+**You use this when** the prompt is video calls and the board is YouTube VOD. Write **interactive** and **N participants**.
+
+**Functional:** create/join a meeting; A/V; screen share; optional chat, recording, waiting room. **Non-functional:** one-way latency that still feels live (hundreds of ms, not seconds); 1:1 vs 100-person webinar are **different** designs — pick N; packet loss must not freeze the call. **Not** VOD. **Not** WhatsApp.
+
+```mermaid
+flowchart TB
+  n[N participants]
+  lat[Interactive latency]
+  loss[Works on bad Wi-Fi]
+```
+
+*N=2 can be P2P. N=100 cannot. Write N before you pick SFU.*
+
+**Working rule:** **N, live latency, a media plane.** Recording is a later heading, not the happy path.
+
+#### Signaling vs Media Paths
+
+**You use this when** one box is still "WebRTC." [WebRTC](https://webrtc.org/) is a **stack**. You still design **who talks to whom**.
+
+```mermaid
+sequenceDiagram
+  participant A as Client A
+  participant S as Signaling
+  participant SFU as Media SFU
+  A->>S: join, SDP offer
+  S->>SFU: allocate
+  S-->>A: SDP answer, ice
+  A->>SFU: DTLS / RTP
+```
+
+*Signaling: [WebSockets](https://developer.mozilla.org/en-US/docs/Web/API/WebSockets_API) to your app ([Redis](https://redis.io/) pub/sub for roster), or [LiveKit](https://livekit.io/) / [Twilio Programmable Video](https://www.twilio.com/docs/video) / [Amazon Chime SDK](https://aws.amazon.com/chime/chime-sdk/) / [Agora](https://www.agora.io/) / [Daily](https://www.daily.co/) if you **rent**. Media: UDP / [QUIC](https://www.rfc-editor.org/rfc/rfc9000.html) to an SFU. [TURN](https://datatracker.ietf.org/doc/html/rfc8656) / [STUN](https://datatracker.ietf.org/doc/html/rfc8489) / [coturn](https://github.com/coturn/coturn) when NAT wins.*
+
+**Walkthrough.** Signaling stores **meeting state** (who, mute, room lock) in [Redis](https://redis.io/) / [PostgreSQL](https://www.postgresql.org/). It does **not** carry video. ICE gathering, DTLS, SRTP are the media handshake. If P2P (N=2), signaling only **introduces** them; media is direct (still need TURN). If N>2, media goes to your server. Chat in-meeting can reuse WhatsApp-shaped **small** messages on signaling — still not media.
+
+**Working rule:** **two planes.** If video packets hit the same box that stores passwords, you mixed planes.
+
+#### SFU, MCU, and Bandwidth
+
+**You use this when** N>2 and every client still **uploads N-1 copies**. That is a mesh. You cannot afford it.
+
+| | Mesh | SFU | MCU |
+| --- | --- | --- | --- |
+| Server mixes pixels? | No | No (forwards) | Yes |
+| Upload per client | N-1 streams | **1** stream | 1 stream |
+| Download | N-1 | N-1 (or selective) | **1** mixed |
+| CPU | Clients | Forwarding, cheap | **Heavy** encode |
+
+```mermaid
+flowchart TB
+  c[Clients]
+  c -->|one uplink| sfu[SFU: forward selected]
+  sfu -->|N-1 or simulcast pick| c
+  c -->|one uplink| mcu[MCU: mix]
+  mcu -->|one downlink| c
+```
+
+*SFU: [mediasoup](https://mediasoup.org/), [Janus](https://janus.conf.meetecho.com/), [Jitsi Videobridge](https://jitsi.org/jitsi-videobridge/), [LiveKit](https://livekit.io/), [Pion](https://pion.ly/). MCU: mix for PSTN / old clients / recording. **Simulcast** / SVC: client sends 2–3 layers; SFU forwards the layer each down-link can take. That is the bandwidth dive.*
+
+**Walkthrough.** Default interview pick: **SFU + simulcast**. Estimate: 1.5 Mbps uplink × N downlinks **without** selection melts a home router — **subscribe only to active speakers** (voice activity). Regions: put SFUs in [AWS](https://aws.amazon.com/) / [GCP](https://cloud.google.com/) / [Azure](https://azure.microsoft.com/) close to users; do not hairpin Tokyo→Virginia→Tokyo. [Prometheus](https://prometheus.io/) on packet loss, not on HTTP 200.
+
+**Working rule:** **SFU plus simulcast plus subscribe-to-speakers.** Mesh is N=2. MCU is mixing you pay for (PSTN, record, ancient clients).
+
+#### Recording, Chat, and Meeting State
+
+**You use this when** the live call works and they want a **replay** and a **roster**. Recording is a **fake participant**. Chat is a **side log**. State is **who is muted**.
+
+```mermaid
+flowchart TB
+  sfu[SFU]
+  sfu --> rec[Recorder bot subscribes]
+  rec --> obj[HLS / MP4 in S3]
+  sig[Signaling]
+  sig --> state[(Room state)]
+  sig --> chat[(Chat log)]
+```
+
+*The recorder is another subscriber (or an MCU mix). It must not add one RTT to the live path. Chat is WhatsApp-small on the signaling plane. State: [Redis](https://redis.io/) with the room id.*
+
+**Walkthrough.** Record: [LiveKit egress](https://docs.livekit.io/realtime/egress/overview/), [Amazon Chime media capture](https://docs.aws.amazon.com/chime-sdk/latest/dg/media-capture.html), a [GStreamer](https://gstreamer.freedesktop.org/) worker; upload to [S3](https://aws.amazon.com/s3/). Chat: persist if they need history; otherwise signaling-only. Waiting room / lock / host: state machine on the meeting row. Transcription: async ([Amazon Transcribe](https://aws.amazon.com/transcribe/), [Deepgram](https://deepgram.com/), [Whisper](https://openai.com/research/whisper) as a **batch** after, or a sidecar that must not block RTP).
+
+**Working rule:** **recorder is a subscriber; live path does not wait for S3.** State lives on signaling. Chat is not RTP.
+
+### Summary: Messaging and Notifications
+
+Three products, **three planes**: **WhatsApp-shaped** is **store-and-forward** (persist then ack then push), **receipts as events**, **group fan-out** that flips from inbox-copy to a **group log** as N grows, **presence TTLs**, **media as pointers**. **Notifications** are an **orchestrator + prefs + per-channel workers** ([APNs](https://developer.apple.com/documentation/usernotifications) / [FCM](https://firebase.google.com/docs/cloud-messaging) / [SES](https://aws.amazon.com/ses/) / [Twilio](https://www.twilio.com/)) with **priority vs batch vs quiet hours** and an **idempotent sent-log**. **Zoom-shaped** splits **signaling** from **RTP**, picks **SFU + simulcast + speaker subscription**, and records via a **bot subscriber**. Draw them in [Excalidraw](https://excalidraw.com/). No [CodeSandboxes](https://codesandbox.io/). Next is **Marketplace, Maps, and Realtime**.
+
+## Marketplace, Maps, and Realtime
+
+Messaging was **delivery**. This chapter is **matching in the real world**: Uber-shaped dispatch, Airbnb-shaped nights, Yelp-shaped nearby search, Ticketmaster-shaped scarce seats, a stock exchange matching engine. The bottlenecks are **geo streams**, **calendar inventory**, **geo indexes**, **holds**, and **in-memory fairness** — five different dives. We stay tools-heavy. There are no [CodeSandboxes](https://codesandbox.io/). Draw **the thing that is scarce** in [Excalidraw](https://excalidraw.com/). Storage, Search, and Collaboration is next.
+
+```mermaid
+flowchart TB
+  uber[Uber: nearby + dispatch]
+  air[Airbnb: nights + search]
+  yelp[Yelp: geo index + reviews]
+  tix[Tickets: holds + waiting room]
+  eq[Exchange: in-memory book]
+```
+
+*Location, calendar, local search, flash inventory, microseconds. If two sketches share a mermaid, one is wrong.*
+
+### Design Uber
+
+Uber-shaped is **moving supply** (drivers) meeting **a request** (rider) under a **map**. The bottleneck is **fresh location + match**, not a payments form. Payments exist (Payment Systems) but they are not the dive unless they ask.
+
+```mermaid
+flowchart LR
+  drv[Driver GPS]
+  loc[(Live location index)]
+  ride[Ride request]
+  match[Matcher]
+  drv --> loc
+  ride --> match --> loc
+```
+
+*Locations are a **stream**. Matching is a **read of nearby + a lock**. ETA is a later heading.*
+
+#### Requirements for Uber
+
+**You use this when** the prompt is rides and the board is a chat map pin. Write **update rate** and **match SLA**.
+
+**Functional:** driver location; rider request; match; trip lifecycle; ETA; pay at end. **Non-functional:** location every ~1–4s per driver; match in a second or two; consistency on **who got the trip** (exactly one driver); city-scale, then multi-city. **Not** food delivery unless they add it (same shape, different SKU).
+
+```mermaid
+flowchart TB
+  gps[High-frequency GPS]
+  match[One winner]
+  trip[Trip state machine]
+```
+
+*If they wanted carpooling, park it. The one-winner match is the hard invariant.*
+
+**Working rule:** **stream locations, unique dispatch, a trip state.** Map tiles are a CDN, not your database.
+
+#### Location Updates and Nearby Drivers
+
+**You use this when** `UPDATE drivers SET lat=?, lng=?` on every ping is the design. That is a hotspot and a slow circle query.
+
+```mermaid
+flowchart LR
+  ping[GPS ping]
+  ping --> redis[Redis GEO / tile]
+  ping --> q[Optional: Kafka for history]
+  nearby[Nearby query]
+  nearby --> redis
+```
+
+*Live query: [Redis GEO](https://redis.io/docs/latest/commands/geoadd/), [Redis Search geo](https://redis.io/docs/latest/develop/interact/search-and-query/), [H3](https://h3geo.org/) / [S2](https://s2geometry.io/) cell as key, [PostGIS](https://postgis.net/) only for **cold** analytics. History: [Kafka](https://kafka.apache.org/) → warehouse. The matcher should not scan [PostgreSQL](https://www.postgresql.org/).*
+
+**Walkthrough.** Cell size: ~100–500m in a city (Algorithms already named geohash/quadtree/S2). Driver writes: `GEOADD city:h3cell`. Query: neighbors of the rider's cell, filter heading / capacity / service type. Drop pings older than ~15s (lease). [Kafka](https://kafka.apache.org/) if you need playback; [Flink](https://flink.apache.org/) for "heatmap" — not on the match path. Map display: [Mapbox](https://www.mapbox.com/), [Google Maps Platform](https://mapsplatform.google.com/), [MapLibre](https://maplibre.org/) tiles from a CDN.
+
+**Working rule:** **live positions in a geo index with a TTL; history off-path.** SQL `ST_DWithin` on every ping will not match in 1s at city scale.
+
+#### Matching, Dispatch, and Surge
+
+**You use this when** nearby returns 20 drivers and **all 20 get the trip**. Dispatch is an **offer with a timeout** and a **lock**.
+
+```mermaid
+sequenceDiagram
+  participant R as Rider
+  participant M as Matcher
+  participant L as Lock
+  participant D as Driver app
+  R->>M: request
+  M->>M: nearby candidates, rank
+  M->>L: hold trip→driver
+  M->>D: offer 10s
+  alt accept
+    D->>M: accept
+  else timeout
+    M->>M: next candidate
+  end
+```
+
+*Rank: ETA, rating, idle time — a **score**, not random. Lock: [Redis](https://redis.io/) `SET trip:id driver NX EX 15` or a row in [PostgreSQL](https://www.postgresql.org/) with `version`. Surge: a **cell multiplier** from unmatched demand, not a vibe.*
+
+**Walkthrough.** Matcher is a **per-city** service (shard by geohash prefix) so you do not lock globally. Offers over the driver socket (WhatsApp-shaped gateway). Surge: count `(requests - idle drivers)` per H3 cell in [Redis](https://redis.io/) / [Flink](https://flink.apache.org/); cap it; show it **before** request. Fairness: do not starve new drivers — mix exploration. This is **not** Ticketmaster (that is a waiting room for a fixed inventory). Here inventory **moves**.
+
+**Working rule:** **rank, lock, offer, timeout, next.** Surge is a cell counter. Two acceptances is a bug in the lock.
+
+#### Trip State, ETA, and Payments
+
+**You use this when** dispatch works and the trip is still a boolean. A trip is a **state machine**. ETA is a **routing query**. Pay is **capture after drop-off**.
+
+```mermaid
+stateDiagram-v2
+  [*] --> requested
+  requested --> matched
+  matched --> enroute
+  enroute --> onboard
+  onboard --> completed
+  completed --> paid
+  requested --> canceled
+  matched --> canceled
+```
+
+*Illegal jumps are 409. Store the machine in [PostgreSQL](https://www.postgresql.org/) / [DynamoDB](https://aws.amazon.com/dynamodb/) with version. ETA: [Google Routes](https://developers.google.com/maps/documentation/routes), [Mapbox Directions](https://docs.mapbox.com/api/navigation/directions/), [OSRM](https://project-osrm.org/), [Valhalla](https://github.com/valhalla/valhalla) — cache by corridor, not per ping. Pay: Payment Systems (auth at start optional, **capture on complete**, idempotency key = trip id) via [Stripe](https://stripe.com/) / [Adyen](https://www.adyen.com/) / [Braintree](https://www.braintreepayments.com/).*
+
+**Walkthrough.** Rider and driver both subscribe to trip id (gateway). Location during the trip: same geo index, tighter TTL. Cancel: release the lock, surge may adjust. Receipt: ledger entry you **own**, PSP you **rent**.
+
+**Working rule:** **versioned state machine, ETA as a cached route, capture on complete with trip-id idempotency.** Do not redesign the ledger in this loop unless they ask.
+
+### Design Airbnb
+
+Airbnb-shaped is **nights**, not minutes. Supply is **immobile** and **calendar-constrained**. The bottleneck is **search that knows availability** plus a **booking that cannot double-sell a night**. Uber's live GEO is the wrong picture.
+
+```mermaid
+flowchart LR
+  search[Search + filters]
+  avail[(Availability calendar)]
+  book[Booking]
+  search --> avail
+  book --> avail
+```
+
+*Search without availability is a lie. Booking without a lock is an overbook.*
+
+#### Requirements for Airbnb
+
+**You use this when** the prompt is stays and the board is Uber. Write **calendar** and **search**.
+
+**Functional:** hosts list a home; calendars; search by map/dates/filters; book; pay; photos. **Non-functional:** search p99 a second or so; booking **exactly-once** for a night; photos are Instagram-shaped (CDN). **Not** real-time driver ping.
+
+```mermaid
+flowchart TB
+  list[Listing + calendar]
+  find[Search that hides sold nights]
+  book[Idempotent book]
+```
+
+*If they wanted Experiences, park them. Nights are the inventory.*
+
+**Working rule:** **calendar is inventory. Search must read it. Book must lock it.**
+
+#### Search, Filters, and Availability
+
+**You use this when** search is `SELECT * FROM listings WHERE city=?` and dates are an afterthought. Filters without availability still show a sold-out house.
+
+```mermaid
+flowchart TB
+  q[Dates, map, guests, price]
+  q --> idx[Search index]
+  q --> cal[Availability filter]
+  idx --> ids[Listing ids]
+  cal --> ids
+```
+
+*Index: [OpenSearch](https://opensearch.org/) / [Elasticsearch](https://www.elastic.co/elasticsearch) / [Algolia](https://www.algolia.com/) / [Typesense](https://typesense.org/) / [Meilisearch](https://www.meilisearch.com/) / [Vespa](https://vespa.ai/) with geo + numeric filters. Availability: **not** a JSON array of 365 booleans in the listing doc if every book must reindex — a **calendar store** you filter in the query or a **precomputed** "nights free" bitset.*
+
+**Walkthrough.** Listing docs: location ([geo_point](https://www.elastic.co/guide/en/elasticsearch/reference/current/geo-point.html)), amenities, price, guest count. Calendar: `(listing_id, date) → free|held|booked` in [PostgreSQL](https://www.postgresql.org/) / [DynamoDB](https://aws.amazon.com/dynamodb/) or a **Roaring bitmap** (Algorithms) of busy nights you **AND** with the requested range. Reindex availability **async** on book (seconds of staleness: show it, fail at book). Map: same H3/S2 cells as Yelp, **plus** dates. Sort: quality + price; do not hide the availability filter.
+
+**Working rule:** **geo+filters in the search engine; nights in a calendar structure; accept brief search staleness, not a double book.**
+
+#### Booking, Overbooking, and Idempotency
+
+**You use this when** two tabs book the same Friday. This is Ticketmaster-adjacent **but** inventory is a **date range**, not a seat map, and there is **no concert on-sale spike** unless they add one.
+
+```mermaid
+sequenceDiagram
+  participant U as Guest
+  participant API
+  participant Cal as Calendar
+  participant Pay as PSP
+  U->>API: book (idempotency key)
+  API->>Cal: hold nights (version)
+  alt held
+    API->>Pay: auth
+    API->>Cal: commit booked
+  else conflict
+    API-->>U: 409
+  end
+```
+
+*Hold with TTL (10–15 min). Auth money (Payment Systems). Commit or release. Idempotency key on the booking row. [Stripe](https://stripe.com/) / [Adyen](https://www.adyen.com/) for the hop; **your** calendar is the source of truth for nights.*
+
+**Walkthrough.** Transaction: [PostgreSQL](https://www.postgresql.org/) row locks on `(listing_id, date)` or optimistic `version`. Sagas if pay is slow: hold → auth → book → capture; compensate by releasing the hold. Do not "check then insert" without a unique `(listing_id, date)` where booked. Overbook policy (host allows it) is a **flag**, not an accident.
+
+**Working rule:** **hold, pay, commit, unique nights.** Search may be stale; the hold is not.
+
+#### Host Calendar and Photos
+
+**You use this when** booking works and the host still edits iCal in two apps. Calendars **sync**. Photos are the **listing's bytes**.
+
+```mermaid
+flowchart LR
+  host[Host app]
+  ical[iCal / Google Calendar]
+  cal[(Canonical calendar)]
+  host --> cal
+  ical --> cal
+  photos[Photos] --> s3[Object store + CDN]
+```
+
+*Canonical nights live with you. [iCal](https://datatracker.ietf.org/doc/html/rfc5545) import is **inbound sync** with conflict rules (your booked night wins). Photos: Instagram upload path — presign, variants, [CloudFront](https://aws.amazon.com/cloudfront/).*
+
+**Walkthrough.** Blocked nights from an external calendar: merge job, do not let an import **delete** a paid booking. Multi-listing hosts: calendar API, rate-limit. Search reindex on calendar change ([Kafka](https://kafka.apache.org/) CDC from the calendar table — Databases chapter).
+
+**Working rule:** **one canonical calendar; imports cannot clobber paid nights; photos are CDN objects.** The listing row is not a photo album.
+
+### Design Yelp
+
+Yelp-shaped is **local search + reviews**, not bookings and not live GPS. The bottleneck is a **geo index that ranks businesses**, plus **UGC** (reviews, photos) that must not poison the ranking.
+
+```mermaid
+flowchart LR
+  q[Near me + query]
+  geo[(Geo index)]
+  rank[Rank: quality + distance]
+  q --> geo --> rank --> list[Results]
+```
+
+*Uber asked "who is free **right now**." Yelp asks "what is good **near here**." The index is colder and the score is slower-moving.*
+
+#### Requirements for Yelp
+
+**You use this when** the prompt is local businesses. Write **geo + text + rank**.
+
+**Functional:** nearby search; business page; reviews; photos; maybe reservations parked. **Non-functional:** search p99 < 200–300ms; ranking stable; reviews eventually visible; photos CDN. **Not** a ride. **Not** a night inventory.
+
+```mermaid
+flowchart TB
+  near[Distance]
+  text[Category / query]
+  ugc[Reviews and photos]
+```
+
+*If they wanted bookings, that is Airbnb's hold, not this dive.*
+
+**Working rule:** **geo + query + a reputation score.** Live location of the **business** barely changes.
+
+#### Geospatial Indexes and Nearby Search
+
+**You use this when** nearby is `ORDER BY distance` on a heap. You need a **spatial index** plus **text**.
+
+```mermaid
+flowchart TB
+  pin[Business lat/lng]
+  pin --> s2[S2 / H3 / geohash cell]
+  pin --> es[OpenSearch geo_point + text]
+  q[User cell + query] --> es
+```
+
+*[OpenSearch](https://opensearch.org/) / [Elasticsearch](https://www.elastic.co/elasticsearch) geo queries, [PostGIS](https://postgis.net/) for smaller, [MongoDB 2dsphere](https://www.mongodb.com/docs/manual/core/indexes/index-types/geospatial/2dsphere/), [Typesense geo](https://typesense.org/docs/latest/api/geosearch.html), [Meilisearch geo](https://www.meilisearch.com/docs/learn/filtering_and_sorting/geosearch). Cell prefilter then precise haversine. [Google Places](https://developers.google.com/maps/documentation/places/web-service/overview) / [Mapbox Search](https://docs.mapbox.com/api/search/) if you **rent** the index — say so.*
+
+**Walkthrough.** Shard by region (city) so a Tokyo query does not hit a Virginia shard. Cache **the first page** of popular cells (`coffee` + cell) in [Redis](https://redis.io/) / [CDN](https://www.cloudflare.com/) with a TTL of minutes. Autocomplete is Typeahead later — park it or one sentence.
+
+**Working rule:** **cell prefilter + search engine geo+text; cache hot cell+query.** Do not full-scan listings.
+
+#### Reviews, Photos, and Ranking
+
+**You use this when** search returns distance-only and a new restaurant with one 5-star sits above a 10-year regular. Ranking needs **damped ratings** and **spam controls**. Photos are UGC bytes.
+
+```mermaid
+flowchart TB
+  rev[Review]
+  rev --> store[(Reviews by business_id)]
+  rev --> score[Recompute listing score async]
+  ph[Photo] --> cdn[CDN]
+  score --> idx[Reindex]
+```
+
+*Do not `UPDATE businesses SET stars=($avg)` on every review in the request. Append the review, enqueue a **recompute**. Bayesian average / Wilson interval so 1×5★ does not win. Spam: rate-limit, graph of reviewer vs business (Security's abuse heading).*
+
+**Walkthrough.** Reviews: [PostgreSQL](https://www.postgresql.org/) / [DynamoDB](https://aws.amazon.com/dynamodb/), cache recent on the business page. Ranking signals: distance, score, recency, "is open now" (calendar-lite, not Airbnb inventory). Photos: Instagram path. [Amazon Comprehend](https://aws.amazon.com/comprehend/) / a classifier for toxic text — async.
+
+**Working rule:** **append-only reviews, async score, damped average, CDN photos.** Live `AVG()` on GET is both slow and flappy.
+
+### Design Ticketmaster
+
+Ticketmaster-shaped is **a known on-sale** for **fixed seats**. The bottleneck is **fair access + holds**, not geo. Uber inventory moves. Airbnb nights are a calendar. Here 20,000 people want 500 seats at 10:00:00.
+
+```mermaid
+flowchart LR
+  wr[Waiting room]
+  queue[Fair queue]
+  hold[Seat hold]
+  pay[Pay]
+  wr --> queue --> hold --> pay
+```
+
+*If you skip the waiting room, the checkout app dies before a hold exists.*
+
+#### Requirements for Ticketmaster
+
+**You use this when** the prompt is tickets and the board is a normal shop. Write **on-sale clock** and **no double seat**.
+
+**Functional:** on-sale; pick seats or best-available; hold; pay; issue ticket. **Non-functional:** fairness (no secret bot shop); exactly one buyer per seat; hold TTL; the **on-sale second** is the SLO. **Not** a continuous marketplace like eBay.
+
+```mermaid
+flowchart TB
+  t0[On-sale]
+  fair[Ordered admission]
+  seat[Unique seat]
+```
+
+*If they wanted resale, park it. Primary on-sale is the dive.*
+
+**Working rule:** **gate the herd, hold a seat, unique constraint, then pay.**
+
+#### Inventory, Holds, and Fair Queues
+
+**You use this when** `UPDATE seats SET user=? WHERE sold=false` is the whole system. You need **holds** and a **queue** so the database sees a **trickle**.
+
+```mermaid
+sequenceDiagram
+  participant U as Fan
+  participant Q as Admission queue
+  participant Inv as Seat map
+  U->>Q: enter
+  Q-->>U: your turn
+  U->>Inv: hold seat 2 min
+  U->>U: pay
+  U->>Inv: sold
+```
+
+*Inventory: seat rows with `free|held|sold` and `hold_expires`. Unique seat id. Queue: [Amazon SQS FIFO](https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/FIFO-queues.html) is the wrong shape for 200k waiters — a **counter + lottery / FIFO virtual queue** in [Redis](https://redis.io/) (`INCR ticket:queue`, client position) or [Cloudflare Waiting Room](https://www.cloudflare.com/products/waiting-room/) / [Queue-it](https://queue-it.com/) / [AWS Virtual Waiting Room](https://aws.amazon.com/solutions/implementations/virtual-waiting-room/).*
+
+**Walkthrough.** Shard inventory by **event_id** (one event's seats on one primary is OK at 500–50k seats; the **click flood** is the problem, not the 50k rows). Best-available: a query that skips `held|sold`. Bots: device attestation, [reCAPTCHA](https://www.google.com/recaptcha/), purchase limits — Security's abuse heading. Release holds with a sweeper.
+
+**Working rule:** **virtual queue in front, short holds, unique seats, sweeper.** A bigger RDS instance is not fairness.
+
+#### Flash Sales and Waiting Rooms
+
+**You use this when** the queue is drawn and 10:00 still **opens the shop to everyone**. A waiting room **holds HTTP** until the app and inventory can take N more checkouts.
+
+```mermaid
+flowchart TB
+  dns[DNS / anycast]
+  wr[Waiting room at edge]
+  app[Checkout app]
+  inv[(Inventory)]
+  dns --> wr -->|admit N/s| app --> inv
+```
+
+*[Cloudflare Waiting Room](https://developers.cloudflare.com/waiting-room/), [Fastly](https://www.fastly.com/), [Queue-it](https://queue-it.com/), [Akamai](https://www.akamai.com/), a [CloudFront](https://aws.amazon.com/cloudfront/) + [Lambda@Edge](https://aws.amazon.com/lambda/edge/) / [Cloudflare Workers](https://workers.cloudflare.com/) counter. Static "you're in line" is **cacheable**. Checkout APIs are **not**. Pre-warm caches and connection pools **before** t0. This is Overload and Load Shedding (Large-Scale Systems) with a **ticket**.*
+
+**Walkthrough.** Separate **browse** (cached seat map, slightly stale) from **hold** (authoritative). Autoscaling the app **without** a room still lets 200k through to [PostgreSQL](https://www.postgresql.org/). Rate limit holds per user. Payments: Payment Systems; **auth** on hold, **capture** on confirm; idempotency = hold id.
+
+**Working rule:** **edge waiting room + admit rate = inventory QPS you measured.** Flash sales fail at the door, not at the unique index.
+
+### Design a Stock Exchange
+
+A stock exchange is **not** Ticketmaster for prices. It is an **in-memory matching engine** with **strict time-price priority** and **durability of fills**. The bottleneck is **latency and fairness on one box (or a tightly coupled pair)**, not a waiting room.
+
+```mermaid
+flowchart LR
+  gw[Order gateway]
+  me[Matching engine]
+  book[(Order book in RAM)]
+  persist[WAL / sequencer]
+  gw --> me --> book
+  me --> persist
+```
+
+*The book is RAM. The log is the truth after a crash. Two engines without a sequencer is a split brain of money.*
+
+#### Requirements for a Stock Exchange
+
+**You use this when** the prompt is an exchange and the board is a shop cart. Write **orders, fills, fairness**.
+
+**Functional:** limit/market orders; cancel; trades; market data. **Non-functional:** **fairness** (arrival order); matching in **microseconds–milliseconds** (pick a realistic interview number, not a fantasy ASIC unless they work there); durable fills; no lost trades. **Not** a retail brokerage UI (that is a client of this).
+
+```mermaid
+flowchart TB
+  api[Order in]
+  match[Deterministic match]
+  out[Fill + market data]
+```
+
+*If they wanted crypto L2, the picture is similar; still one sequencer.*
+
+**Working rule:** **one matching core per symbol (or shard), a WAL, fairness.** Horizontal scale is **by symbol**, not by adding random replicas.
+
+#### Matching Engine and Order Books
+
+**You use this when** "I'll put orders in Postgres and JOIN" is the engine. An order book is **two sorted sides** (bids/asks). Match is **walk the book**.
+
+```mermaid
+flowchart TB
+  buy[Incoming buy]
+  buy --> ask[Best ask]
+  ask -->|price crosses| fill[Fill]
+  ask -->|else| rest[Rest on bid book]
+```
+
+*Price-time priority: better price first, then earlier sequence number. Data structure: in-memory trees / [Redis sorted sets](https://redis.io/docs/latest/develop/data-types/sorted-sets/) **only** as a toy; production-shaped is a purpose-built engine ([LMAX Disruptor](https://lmax-exchange.github.io/disruptor/)-shaped, [Aeron](https://github.com/real-logic/aeron), [Chronicle Queue](https://github.com/OpenHFT/Chronicle-Queue)). Interview: draw **bids/asks + a monotonic sequencer**.*
+
+**Walkthrough.** Shard **by symbol** (`AAPL` on engine 3). Gateway validates, assigns a **sequence** from the engine (not from each API box's clock). Self-trade prevention as a rule. Market data: snapshot + incremental ([FIX](https://www.fixtrading.org/) / [SBE](https://www.fixtrading.org/standards/sbe/) as names), fan-out on a bus that is **not** the matching thread ([Aeron](https://github.com/real-logic/aeron), [Kafka](https://kafka.apache.org/) is usually too slow for the hot path — say "multicast / dedicated bus").
+
+**Working rule:** **in-memory book, sequencer, shard by symbol, never match in SQL.** Kafka may carry **drops** to downstream, not the match.
+
+#### Latency, Fairness, and Durability
+
+**You use this when** the book is in RAM and a crash would **forget a fill**. Durability is a **WAL on the critical path** (or a dual write to a pair). Fairness is **one queue in**.
+
+```mermaid
+flowchart TB
+  in[Network arrival]
+  in --> seq[Single sequencer]
+  seq --> wal[WAL fsync policy]
+  wal --> match[Match]
+  match --> ack[Ack + drop copy]
+```
+
+*Fairness: everyone enters the **same** sequenced stream (colocation debates are a product policy — name "one queue," do not design a secret fast lane unless they ask). Durability: [WAL](https://en.wikipedia.org/wiki/Write-ahead_logging) on NVMe; **ack after log** for fills; snapshot the book periodically. Pair engines: primary/replica with **the log** as leader (Distributed Systems). RPO for trades is **0**.*
+
+**Walkthrough.** Measure: gateway-to-ack. [perf](https://perf.wiki.kernel.org/) / [eBPF](https://ebpf.io/) if this were infra-oncall; in the loop, name **no GC pause** (or a pauseless runtime), pinned CPU, kernel bypass as **optional senior color**, not the junior sketch. Market-data consumers may lag; **matching must not wait** on them. Clearing/settlement is T+1 and **off** this path (a ledger).
+
+**Working rule:** **sequence → log → match → ack.** Fairness is one inbound queue. Trades survive a crash; market-data lag is a different SLO.
+
+### Summary: Marketplace, Maps, and Realtime
+
+Five scarce things, **five engines**: **Uber-shaped** streams GPS into a **geo index with TTL**, then **rank-lock-offer** dispatch, a **trip state machine**, cached ETA, pay on complete. **Airbnb-shaped** searches with **calendar availability**, **holds nights**, iCal cannot clobber paid stays, photos on a CDN. **Yelp-shaped** is **geo+text search** and **damped, async review scores**. **Ticketmaster-shaped** puts a **waiting room** in front of **seat holds** and unique inventory. A **stock exchange** **sequences** orders into an **in-memory book** with a **WAL** and shards **by symbol**. Draw the scarce object in [Excalidraw](https://excalidraw.com/). Tools: [Redis GEO](https://redis.io/docs/latest/commands/geoadd/), [H3](https://h3geo.org/), [OpenSearch](https://opensearch.org/), [PostgreSQL](https://www.postgresql.org/), [Stripe](https://stripe.com/), [Cloudflare Waiting Room](https://www.cloudflare.com/products/waiting-room/), [Queue-it](https://queue-it.com/). No [CodeSandboxes](https://codesandbox.io/). Next is **Storage, Search, and Collaboration**.
+
+## Storage, Search, and Collaboration
+
+Marketplace problems were **matching scarce things**. This chapter is **bytes and queries**: Dropbox-shaped sync, a crawler, typeahead, a search engine, Google Docs-shaped concurrent editing. Bottlenecks: **chunk sync**, **polite frontier**, **prefix latency**, **index serve**, **OT vs CRDT**. We stay tools-heavy. There are no [CodeSandboxes](https://codesandbox.io/). Draw **metadata vs bytes vs index** in [Excalidraw](https://excalidraw.com/). Infrastructure and Platform Problems is next.
+
+```mermaid
+flowchart TB
+  dbx[Dropbox: chunks plus metadata]
+  crawl[Crawler: frontier]
+  ta[Typeahead: prefix]
+  se[Search: inverted index]
+  docs[Docs: OT or CRDT]
+```
+
+*Sync, outbound fetch, milliseconds of prefix, ranking, concurrent edits. Five dives.*
+
+### Design Dropbox
+
+Dropbox-shaped is **files that appear on other devices** without sending the same 2GB twice. The bottleneck is **chunking + dedup + a metadata service**, not "S3 plus a table of paths."
+
+```mermaid
+flowchart LR
+  disk[Local file]
+  chunk[Chunker]
+  blocks[(Block store)]
+  meta[(Metadata: tree, hashes)]
+  disk --> chunk --> blocks
+  chunk --> meta
+```
+
+*Bytes live in a block store, addressed by **hash**. The tree of names lives in metadata. Sync is "which hashes don't I have?"*
+
+#### Requirements for Dropbox
+
+**You use this when** the prompt is file sync and the board is Pastebin. Write **devices** and **dedup**.
+
+**Functional:** upload/download; sync to other devices; share a folder; versions; conflict if two offline edits. **Non-functional:** a 1-byte edit should not re-upload 2GB; metadata p99 small; blocks durable; sharing is an ACL. **Not** Google Docs (collaborative **characters**). **Not** a generic object store API (that's S3).
+
+```mermaid
+flowchart TB
+  sync[Sync deltas]
+  share[ACL]
+  ver[Versions]
+```
+
+*If they wanted only backup, park sharing. Delta sync is still in.*
+
+**Working rule:** **chunks by hash, a metadata tree, devices as clients of both.**
+
+#### Chunking, Dedup, and Sync
+
+**You use this when** the client still `PUT`s the whole file. Chunking is **how you find the bytes you already stored**.
+
+```mermaid
+flowchart TB
+  file[File]
+  file --> cdc[Content-defined chunks]
+  cdc --> hash[Hash per chunk]
+  hash --> have{Block store has hash?}
+  have -->|yes| skip[Skip upload]
+  have -->|no| put[Put block]
+```
+
+*[CDC](https://restic.net/blog/2018-04-01-restic-0.9.0/) / Rabin-style rolling hash so a 1-byte insert does not shift every offset (fixed 4MB chunks still help **identical** files). Hash: SHA-256. Store: [S3](https://aws.amazon.com/s3/) / [GCS](https://cloud.google.com/storage) / [Azure Blob](https://azure.microsoft.com/products/storage/blobs) with key = hash; or [SeaweedFS](https://github.com/seaweedfs/seaweedfs) / [MinIO](https://min.io/). Sync: the client sends the **list of hashes**; the server returns the missing set. [rsync](https://rsync.samba.org/) rolling checksum is the ancestor idea — name it, do not implement it on the board.*
+
+**Walkthrough.** Client journal of local watches ([FSEvents](https://developer.apple.com/documentation/coreservices/file_system_events), [inotify](https://man7.org/linux/man-pages/man7/inotify.7.html), [ReadDirectoryChangesW](https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-readdirectorychangesw)). Upload missing blocks with concurrency and retry. Dedup is **global** (two users, same PDF, one block) — **encryption** then needs convergent encryption or per-user keys; in the loop, **say the privacy vs dedup trade-off**.
+
+**Working rule:** **hash chunks, upload the miss list, name the encryption-vs-dedup trade-off.** Whole-file PUT is the junior miss.
+
+#### Metadata Service vs Block Store
+
+**You use this when** hashes exist and "the folder" is still in S3 as a prefix listing. **Metadata** is a **tree of inodes**: name, parent, chunk list, version, ACL. It is **strongly consistent** enough that two devices do not fork silently. Blocks are **immutable**.
+
+```mermaid
+flowchart LR
+  meta[(Metadata DB)]
+  blk[(Immutable blocks)]
+  client[Client]
+  client --> meta
+  client --> blk
+```
+
+*Metadata: [MySQL](https://www.mysql.com/) / [PostgreSQL](https://www.postgresql.org/) / [Amazon Aurora](https://aws.amazon.com/rds/aurora/) / [FoundationDB](https://www.foundationdb.org/)-shaped / [etcd](https://etcd.io/) for small trees. It must support **transactions** on a rename. Block store has **no rename**. Listing a folder is a metadata query, not `ListObjects`.*
+
+**Walkthrough.** Path `/a/b/c.txt` → inode ids. Sync protocol: "give me the tree since cursor N" (a changelog of metadata, [Kafka](https://kafka.apache.org/) / a binlog). Devices apply. Block fetch is parallel by hash. **Never** store the chunk payload in the metadata row.
+
+**Working rule:** **transactional metadata, immutable hashed blocks.** S3 list-prefix is not a filesystem.
+
+#### Sharing, Versions, and Conflict
+
+**You use this when** sync works for one user and a **folder link** plus **two offline edits** appear. Sharing is **ACL on the inode**. Versions are **keep old chunk lists**. Conflicts are **last-writer-wins or a conflict copy** — pick one.
+
+```mermaid
+flowchart TB
+  share[ACL on inode]
+  ver[New chunk list = new version]
+  conf{Two writes, same version?}
+  conf -->|LWW| win[Newer mtime / vector]
+  conf -->|copy| both[file (conflict).txt]
+```
+
+*Sharing: signed links or user ids on the inode; block store stays private (presigned GET). Versions: metadata points at a new list; GC blocks only when no version references them. Conflicts: Docs-style OT is **wrong here** (binary files); a conflict copy is honest.*
+
+**Walkthrough.** [S3 Versioning](https://docs.aws.amazon.com/AmazonS3/latest/userguide/Versioning.html) is a **safety net**, not the user-visible history — your metadata is. Namespace: unique `(parent, name)` except conflict copies. Notifications: the notification chapter.
+
+**Working rule:** **ACL on metadata, versions as new chunk lists, binary conflicts as copies.** Do not CRDT a JPEG.
+
+### Design a Web Crawler
+
+A crawler **fetches the public web** to feed a search index (next headings). The bottleneck is a **polite frontier**, not "wget in a loop." You are a **guest** on other people's servers.
+
+```mermaid
+flowchart LR
+  frontier[(URL frontier)]
+  dns[DNS cache]
+  fetch[Fetcher]
+  store[(Raw + metadata)]
+  frontier --> dns --> fetch --> store
+  fetch --> frontier
+```
+
+*The frontier is the scheduler. Robots and per-host delays sit **in front of** fetch. Storage is later in this design.*
+
+#### Requirements for a Web Crawler
+
+**You use this when** the prompt is a crawler and the board is a search engine. This heading is **outbound fetch only**.
+
+**Functional:** start from seeds; discover links; fetch; store; respect robots; recrawl. **Non-functional:** billions of URLs (write an order of magnitude); **politeness** per host; throughput of the fleet; some pages change hourly, some yearly. **Not** ranking. **Not** the query path.
+
+```mermaid
+flowchart TB
+  seed[Seeds]
+  polite[Per-host budget]
+  cover[Coverage vs freshness]
+```
+
+*If they wanted the full search engine, still design the frontier first — ranking is a later problem.*
+
+**Working rule:** **frontier, politeness, store.** Query serving is Design a Search Engine.
+
+#### Frontier, Politeness, and Robots
+
+**You use this when** a queue of URLs is FIFO across the whole web. That **DDoSes** one host and starves others.
+
+```mermaid
+flowchart TB
+  url[URL]
+  url --> host[Queue per host]
+  robots[robots.txt]
+  robots --> host
+  host --> delay[Crawl-delay / your budget]
+  delay --> fetch[Fetch]
+```
+
+*Frontier: **per-host queues** plus a heap of "next eligible time" ([Redis](https://redis.io/) sorted set of hosts, or a custom scheduler). [robots.txt](https://www.rfc-editor.org/rfc/rfc9309.html) cached per host; [sitemaps](https://www.sitemaps.org/). Crawl-delay, concurrency 1–N per host. Identify yourself (`User-Agent`, a **project** URL). [Scrapy](https://scrapy.org/), [Heritrix](https://github.com/internetarchive/heritrix3), [Nutch](https://nutch.apache.org/) as **shapes**, not a paste.*
+
+**Walkthrough.** Priority: seeds and sitemaps first, then discovered. Cap URL length, strip tracking params (carefully). JavaScript-heavy pages: a **separate** renderer pool ([Playwright](https://playwright.dev/), [Chromium](https://www.chromium.org/)) with a tiny QPS — not the default path.
+
+**Working rule:** **one budget per host, cached robots, a renderer as an exception.** A global FIFO is an attack.
+
+#### Dedup, DNS, and Storage
+
+**You use this when** you fetch the same page 40 times and `gethostbyname` on every URL. Dedup **URLs** and **content**. DNS is a **cache**. Storage is **object + metadata**.
+
+```mermaid
+flowchart LR
+  url[URL]
+  url --> seen[URL seen: Bloom / KV]
+  body[Body]
+  body --> simhash[SimHash / hash]
+  dns[DNS cache]
+```
+
+*URL seen: [Bloom filter](https://en.wikipedia.org/wiki/Bloom_filter) + [RocksDB](https://rocksdb.org/) / [DynamoDB](https://aws.amazon.com/dynamodb/) / [Cassandra](https://cassandra.apache.org/). Content: hash for exact, [SimHash](https://en.wikipedia.org/wiki/SimHash) (Algorithms) for near-dup. DNS: cache with TTL, **your** resolver ([Unbound](https://nlnetlabs.nl/projects/unbound/), [CoreDNS](https://coredns.io/)) so you do not hammer public 8.8.8.8. WARC files on [S3](https://aws.amazon.com/s3/) ([ISO 28500 WARC](https://iipc.github.io/warc-specifications/)); metadata in a KV.*
+
+**Walkthrough.** Canonicalize URLs before the Bloom. Redirects: store the chain, budget hops. Binary vs HTML: skip or separate pipeline.
+
+**Working rule:** **canonicalize, Bloom, content hash, DNS cache, WARC in object storage.** Fetching is CPU/network; duplicates are wasted politeness budget.
+
+#### Freshness and Recrawl Priority
+
+**You use this when** every URL is recrawled daily. That wastes budget on `/about` and leaves news stale.
+
+```mermaid
+flowchart TB
+  change[Observed change rate]
+  change --> prio[Recrawl heap]
+  imp[Page importance / PageRank-ish]
+  imp --> prio
+  prio --> frontier
+```
+
+*Priority: change rate × importance. A homepage that changed 3× yesterday is due soon. A 2014 PDF is not. Store `last_crawled`, `last_changed`, `etag` / `Last-Modified` for [conditional GET](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/If-None-Match).*
+
+**Walkthrough.** Adaptive recrawl: multiplicative increase of interval when 304s keep returning. News sitemaps: a **fast lane**. Importance: in-links, or a cheap site-level score — full PageRank is Design a Search Engine.
+
+**Working rule:** **recrawl by change rate and importance; use HTTP conditional GET.** Uniform daily crawl is a budget leak.
+
+### Design Typeahead
+
+Typeahead is **prefix → top suggestions in ~50–100ms**. The bottleneck is a **prefix index at the edge**, not a search engine. If you drew Elasticsearch of the whole web, you will miss the SLO.
+
+```mermaid
+flowchart LR
+  k[Keystrokes]
+  edge[Edge cache of prefixes]
+  trie[(Trie / completion index)]
+  k --> edge --> trie --> s[Top 8]
+```
+
+*Most queries are **repeats of hot prefixes**. The trie (or a sorted set) is for the rest. Personalization is a **rerank of a tiny list**.*
+
+#### Requirements for Typeahead
+
+**You use this when** the prompt is autocomplete. Write **latency** and **corpus**.
+
+**Functional:** suggestions as the user types; optional personalization; handle typos lightly. **Non-functional:** p99 **< 100ms** globally; corpus of queries or of documents (pick); update suggestions minutes–hours, not microseconds. **Not** full-text search of results (that's the next design).
+
+```mermaid
+flowchart TB
+  slo[100ms]
+  corpus[Queries or titles]
+  hot[Head queries dominate]
+```
+
+*Typeahead returns **strings**. Search returns **documents**. Do not mix the stores.*
+
+**Working rule:** **prefix in, 8 strings out, a hard latency.** Ranking of web results is out of scope.
+
+#### Tries, Ranking, and Personalization
+
+**You use this when** `SELECT ... LIKE 'pre%'` is the API. A **trie** / **radix** / **sorted completions** structure plus a **score**.
+
+```mermaid
+flowchart TB
+  pre[Prefix]
+  pre --> node[Trie node]
+  node --> topk[Precomputed top-k]
+  topk --> pers[Rerank with user]
+```
+
+*Build: aggregate query logs → prefix → top terms by frequency × CTR. [Redis](https://redis.io/) `ZRANGEBYLEX` + scores, [Meilisearch](https://www.meilisearch.com/) / [Typesense](https://typesense.org/) / [Algolia](https://www.algolia.com/) / [OpenSearch completion suggester](https://opensearch.org/docs/latest/search-plugins/searching-data/autocomplete/), a custom trie in [RocksDB](https://rocksdb.org/). Algorithms already named tries. **Personalization:** boost the user's recent searches / locale **after** the global top-k (20 candidates, not 2 million).*
+
+**Walkthrough.** Typo: [FST](https://en.wikipedia.org/wiki/Finite-state_transducer) / a second index of common misspellings, not Levenshtein over the corpus in 50ms. Empty prefix: show recents, not the whole trie.
+
+**Working rule:** **precompute top-k per prefix; rerank a handful; do not LIKE the catalog.**
+
+#### Caching Prefixes at the Edge
+
+**You use this when** the trie is fast in one region and a phone in another still waits on a 150ms RTT. Hot prefixes belong on a **CDN or edge KV**.
+
+```mermaid
+flowchart LR
+  type[q=inst]
+  type --> cdn[CDN / edge KV]
+  cdn -->|miss| origin[Trie service]
+```
+
+*[Cloudflare Workers KV](https://developers.cloudflare.com/kv/) / [CloudFront](https://aws.amazon.com/cloudfront/) / [Fastly](https://www.fastly.com/) / [Amazon CloudFront](https://aws.amazon.com/cloudfront/) + [API Gateway cache](https://docs.aws.amazon.com/apigateway/latest/developerguide/api-gateway-caching.html) keyed by `prefix + locale`. TTL minutes. **Do not** cache personalized lists at a **shared** CDN key — include `user` only on a **private** cache ([Redis](https://redis.io/) per user recents). Stampede: lock or request coalescing on miss (Caching chapter).*
+
+**Walkthrough.** Prefetch: the client can request the next letters speculatively. Invalidate on a new viral term: purge that prefix, not the world.
+
+**Working rule:** **anonymous prefix at the edge; personal data in a private cache.** A global CDN key with user id is a leak and a miss rate disaster.
+
+### Design a Search Engine
+
+A search engine is **crawl + index + rank + serve**. You already have a crawler. This design's bottleneck is **the inverted index on the query path** and **freshness vs cost**. Typeahead was prefixes. This is **documents**.
+
+```mermaid
+flowchart LR
+  crawl[Crawler]
+  idx[Indexer]
+  shard[(Inverted index shards)]
+  q[Query]
+  rank[Rank]
+  crawl --> idx --> shard
+  q --> shard --> rank
+```
+
+*Serving is scatter-gather over shards, then rank. Do not query WARC files live.*
+
+#### Requirements for a Search Engine
+
+**You use this when** the prompt is Google-shaped search. Write **query QPS**, **corpus size**, **freshness**.
+
+**Functional:** query → ranked docs; snippet; maybe images parked. **Non-functional:** p99 tens–hundreds of ms; corpus you stated (10B pages is a different sketch than 10M); news in minutes vs long-tail in days. **Not** typeahead. **Not** the crawler only.
+
+```mermaid
+flowchart TB
+  qps[Query QPS]
+  docs[Corpus size]
+  fresh[News vs tail]
+```
+
+*If they wanted enterprise search, the picture shrinks but the index remains.*
+
+**Working rule:** **index offline, serve shards, rank a candidate set.** Crawl is an input.
+
+#### Crawling, Indexing, and Ranking
+
+**You use this when** the crawler dumps HTML into Elasticsearch and you call it done. **Indexing** is tokenize → postings. **Ranking** is BM25 then a **second model**.
+
+```mermaid
+flowchart TB
+  html[HTML]
+  html --> tok[Tokenize / analyze]
+  tok --> post[Postings: term → doc ids]
+  post --> bm25[BM25 / retrieval]
+  bm25 --> ltr[Learning-to-rank / ML]
+```
+
+*Analyzer: [Lucene](https://lucene.apache.org/) (inside [OpenSearch](https://opensearch.org/) / [Elasticsearch](https://www.elastic.co/elasticsearch) / [Solr](https://solr.apache.org/)). Postings: Algorithms' inverted indexes + roaring bitmaps. Rank: BM25 first, then [XGBoost](https://xgboost.ai/) / a neural ranker on the top 200. Links: PageRank-shaped **offline** score as a feature, not a live graph walk.*
+
+**Walkthrough.** Pipeline: WARC → parser ([Apache Tika](https://tika.apache.org/), [Trafilatura](https://trafilatura.readthedocs.io/)) → indexer jobs ([Spark](https://spark.apache.org/), [MapReduce](https://hadoop.apache.org/docs/current/hadoop-mapreduce-client/hadoop-mapreduce-client-core/MapReduceTutorial.html)-shaped, [Lucene IndexWriter](https://lucene.apache.org/core/9_0_0/core/org/apache/lucene/index/IndexWriter.html)). Schema: doc id, url, title, body terms, language, pagerank, last_modified.
+
+**Working rule:** **inverted index, BM25 retrieval, heavy rank on a small set, link score offline.** SQL `LIKE` is not a search engine.
+
+#### Serving, Sharding, and Freshness
+
+**You use this when** one Lucene replica holds the web. You **shard by doc id** (or term, with different pain), **replicate** for QPS, and run a **side index** for fresh docs.
+
+```mermaid
+flowchart TB
+  q[Query]
+  q --> br[Broker]
+  br --> s1[Shard 1]
+  br --> s2[Shard 2]
+  br --> s3[Shard N]
+  s1 --> br
+  s2 --> br
+  s3 --> br
+  br --> merge[Merge top-k]
+  hot[News indexer] --> side[Hot side index]
+  side --> merge
+```
+
+*Broker: [OpenSearch coordinating node](https://opensearch.org/), [Vespa](https://vespa.ai/), [FAISS](https://faiss.ai/) is the wrong index (vectors are extra). Shard count ≈ corpus / (RAM per replica). Freshness: a **small hot index** that always gets queried, merged with the main; roll into main on a schedule. Cache: [Redis](https://redis.io/) / CDN for **exact** popular queries (Careful: personalized off).*
+
+**Walkthrough.** Tail latency: skip-at-N, hedging (Large-Scale Systems). Spell correction **before** scatter. [Prometheus](https://prometheus.io/) on per-shard p99 — one slow shard is the user's p99.
+
+**Working rule:** **shard docs, replicate for QPS, merge top-k, a hot side index for news.** One disk is not the web.
+
+### Design Google Docs
+
+Google Docs-shaped is **many cursors on one document** with **no conflicts the user has to merge** (most of the time). The bottleneck is **OT vs CRDT** plus **presence**, not Dropbox chunk sync. Dropbox was files. This is **characters**.
+
+```mermaid
+flowchart LR
+  a[Client A]
+  b[Client B]
+  rt[Realtime server]
+  persist[(Document log / snapshot)]
+  a --> rt --> persist
+  b --> rt
+```
+
+*Each keystroke is an op. The server (or a peer mesh) **converges**. Snapshots exist so you do not replay 10 million ops.*
+
+#### Requirements for Google Docs
+
+**You use this when** the prompt is collaborative editing. Write **latency** and **convergence**.
+
+**Functional:** concurrent edits; cursors; comments; offline-ish (park hard offline if needed); save. **Non-functional:** keystroke feels local (< 100ms echo); eventual same doc; durability of accepted ops. **Not** file sync. **Not** Zoom.
+
+```mermaid
+flowchart TB
+  local[Local echo]
+  conv[Convergence]
+  save[Durable ops]
+```
+
+*If they wanted only comments, that is a thread on a doc id — too small. Keep the op log.*
+
+**Working rule:** **local echo, a convergence story, a durable log.** S3 objects of whole doc on every key is the miss.
+
+#### OT vs CRDT
+
+**You use this when** "last write wins" is the merge. Two families: **Operational Transform** (central transform) vs **CRDTs** (commutative types). Algorithms already named CRDTs. Here you **pick for a document**.
+
+```mermaid
+flowchart TB
+  ot[OT: server transforms concurrent ops]
+  crdt[CRDT: ops commute, maybe peer-to-peer]
+```
+
+*OT: [ShareDB](https://github.com/share/sharedb), classic Docs-shaped **central** server — simpler clients, server is a **bottleneck and a source of truth**. CRDT: [Yjs](https://yjs.dev/), [Automerge](https://automerge.org/), [Liveblocks](https://liveblocks.io/), [Loro](https://loro.dev/), [Electric](https://electric-sql.com/) — better offline, **heavier** metadata. Interview: **OT if you want one server; CRDT if you promised offline-first.** Neither is LWW on a blob.*
+
+**Walkthrough.** Identity of a character: positions (OT) vs IDs (CRDT). Tombstones in CRDTs need GC. Rich text: a sequence CRDT plus marks, or OT on a tree — say "sequence of chars + attributes," do not invent a novel type in 10 minutes. [WebSocket](https://developer.mozilla.org/en-US/docs/Web/API/WebSockets_API) / [WebRTC data](https://webrtc.org/) for the pipe.
+
+**Working rule:** **OT + central server, or CRDT + merge-anywhere.** Last-write-wins on the whole file is Dropbox conflict copies, not Docs.
+
+#### Presence, Cursors, and Persistence
+
+**You use this when** convergence works and the UI still has no **other caret**, and a refresh replays the whole history.
+
+```mermaid
+flowchart LR
+  cur[Cursor moves]
+  cur --> pres[Presence channel]
+  ops[Ops]
+  ops --> log[WAL of ops]
+  log --> snap[Snapshot every N]
+```
+
+*Presence: ephemeral, [Redis Pub/Sub](https://redis.io/docs/latest/develop/pubsub/) / [Redis](https://redis.io/) hashes with TTL / the realtime server's memory — **not** the op log. Cursors are not document history. Persistence: append ops to [PostgreSQL](https://www.postgresql.org/) / [Kafka](https://kafka.apache.org/) / [S3](https://aws.amazon.com/s3/) log; **snapshot** the CRDT/OT state every N ops or T seconds so joiners load snapshot + tail. [Firebase Realtime Database](https://firebase.google.com/products/realtime-database) / [Firestore](https://firebase.google.com/products/firestore) / [Supabase Realtime](https://supabase.com/realtime) / [PartyKit](https://www.partykit.io/) / [Cloudflare Durable Objects](https://developers.cloudflare.com/durable-objects/) if you **rent** the room.*
+
+**Walkthrough.** Join: fetch snapshot, subscribe, replay tail, then local echo. GC old ops after snapshot is durable. Comments: ids on ranges (those ranges must **transform** with OT/CRDT or they drift).
+
+**Working rule:** **presence is TTL ephemeral; persistence is snapshot + op tail.** Replay-from-genesis is a join-time outage.
+
+### Summary: Storage, Search, and Collaboration
+
+Five systems, **five truths**: **Dropbox-shaped** hashes **chunks**, stores them immutably, keeps a **transactional metadata tree**, and treats binary conflicts as **copies**. A **crawler** schedules a **polite per-host frontier**, caches **robots and DNS**, dedups with Bloom/SimHash, and recrawls by **change rate**. **Typeahead** precomputes **prefix top-k**, reranks a handful, and caches **anonymous prefixes at the edge**. A **search engine** builds **inverted indexes**, retrieves with BM25, ranks a small set, **shards documents**, and keeps a **hot side index** for news. **Docs-shaped** editing picks **OT or CRDT**, keeps **ephemeral presence**, and persists **snapshot + ops**. Draw them in [Excalidraw](https://excalidraw.com/). Tools: [S3](https://aws.amazon.com/s3/), [Lucene](https://lucene.apache.org/), [OpenSearch](https://opensearch.org/), [Redis](https://redis.io/), [Yjs](https://yjs.dev/), [Automerge](https://automerge.org/), [Playwright](https://playwright.dev/). No [CodeSandboxes](https://codesandbox.io/). Next is **Infrastructure and Platform Problems**.
+
+## Infrastructure and Platform Problems
+
+Storage and collaboration were **products**. This chapter is **primitives other services call**: a KV store, a cache, a queue, a metrics system, a payments platform, an LLM inference platform. Product loops name these as **boxes**. Infra loops **open the box**. We stay tools-heavy. There are no [CodeSandboxes](https://codesandbox.io/). Draw **the API of the primitive** in [Excalidraw](https://excalidraw.com/). Common Challenges is next.
+
+These six must not clone earlier chapters: Caching taught eviction; here you **place replicas**. Queues taught Kafka vs SQS; here you **design partitions**. Payments and AI already taught ledgers and vLLM; here you **run the 45-minute infra/product hybrid** without repeating those pages.
+
+```mermaid
+flowchart TB
+  kv[KV: quorum]
+  cache[Cache: ring, not WAL]
+  mq[Queue: partitions]
+  met[Metrics: cardinality]
+  pay[Payments: ledger plus PSP]
+  llm[LLM: batch plus KV cache]
+```
+
+*Durable map, ephemeral map, log, time series, money, tokens. Six APIs.*
+
+### Design a Key-Value Store
+
+A KV store is `GET/PUT/DELETE` with **replication and partitions**. The bottleneck is **quorum + failure**, not a hashmap. This is the Dynamo-shaped interview, not "Redis as a product you rent."
+
+```mermaid
+flowchart LR
+  c[Client]
+  c --> coord[Coordinator]
+  coord --> n1[Node A]
+  coord --> n2[Node B]
+  coord --> n3[Node C]
+```
+
+*The client talks to a coordinator (or any node). N replicas get the write. R + W > N is the common quorum story (Distributed Systems).*
+
+#### Requirements for a Key-Value Store
+
+**You use this when** the prompt is "design Dynamo / a KV" and the board is a cache. Write **durability**.
+
+**Functional:** `GET`, `PUT`, `DELETE`, maybe range parked. **Non-functional:** high QPS; tunable consistency; **survive node loss**; scale by adding nodes; values of bounded size (blobs belong in object storage). **Not** SQL. **Not** a cache (a cache may **lose** data).
+
+```mermaid
+flowchart TB
+  api[GET PUT DELETE]
+  dur[Durable replicas]
+  part[Partition by key]
+```
+
+*If they wanted Redis eviction, that is the next design.*
+
+**Working rule:** **durable, partitioned, replicated.** RAM-only is a cache.
+
+#### Partitioning, Replication, and Quorum
+
+**You use this when** one node holds the map. **Consistent hashing** (Algorithms) places keys. **N replicas** along the ring. **W writes** and **R reads** must overlap for reads to see writes.
+
+```mermaid
+flowchart TB
+  key[Key]
+  key --> hash[Hash to ring]
+  hash --> p[Primary + N-1 successors]
+  p --> w[Wait W acks]
+```
+
+*Ring: [Cassandra](https://cassandra.apache.org/) / [Amazon DynamoDB](https://aws.amazon.com/dynamodb/) (you **design** this shape; DynamoDB is what you **rent** in a product loop) / [Riak](https://riak.com/) / [ScyllaDB](https://www.scylladb.com/). Virtual nodes so one physical box is not a hotspot. Coordinator: any node ([gossip](https://en.wikipedia.org/wiki/Gossip_protocol) membership). W=N, R=1: fast reads, stale possible. W=N, R=N: slow, strong-ish. Put the numbers on the board.*
+
+**Walkthrough.** Replication: leader-per-partition ([Raft](https://raft.github.io/) / [etcd](https://etcd.io/)-shaped) **or** leaderless quorum (Dynamo). Pick one and stay. Leader: easier reads, failover story. Leaderless: hinted handoff heading. Values: [LSM](https://en.wikipedia.org/wiki/Log-structured_merge-tree) on disk ([RocksDB](https://rocksdb.org/), [LevelDB](https://github.com/google/leveldb), [Cassandra](https://cassandra.apache.org/) memtable+SSTable).
+
+**Working rule:** **hash the key, N replicas, write W / read R on the board.** One primary SQL table is not this API.
+
+#### Hinted Handoff, Gossip, and Rebalancing
+
+**You use this when** quorum is drawn and a node is **down**. Writes for that node must **not** wait forever. Membership must **not** be a single config file you SSH.
+
+```mermaid
+flowchart TB
+  down[Replica down]
+  down --> hint[Hint on a live node]
+  down --> sloppy[Sloppy quorum]
+  up[Node back]
+  up --> replay[Replay hints]
+  member[Gossip] --> ring[Everyone's ring]
+  add[Add node] --> move[Move some tokens]
+```
+
+*Hinted handoff: another node **stores** the write, delivers later. Gossip: [SWIM](https://www.cs.cornell.edu/projects/Quicksilver/public_pdfs/SWIM.pdf)-shaped / Cassandra gossip — membership and failure. Rebalance: **move a fraction of keys** (consistent hashing's point); Merkle trees (Algorithms) to **repair** in the background. [Cassandra nodetool](https://cassandra.apache.org/doc/latest/cassandra/operating/repair.html) is the ops color, not the sketch.*
+
+**Walkthrough.** Sloppy quorum: W acks from **whoever is up**, including a hint replica — availability over strict placement; **read repair** on GET. Anti-entropy: replica vs replica Merkle. Adding a node: steal vnodes, **stream** SSTables; do not pause the API.
+
+**Working rule:** **hints for downtime, gossip for membership, Merkle repair, steal tokens on join.** Rebuilding the whole dataset on one box is the miss.
+
+### Design a Distributed Cache
+
+A cache is a **KV that may forget**. The bottleneck is **client routing + invalidation + warming**, not quorum durability. If you copied hinted handoff, you designed a database.
+
+```mermaid
+flowchart LR
+  app[App]
+  app --> hash[Client hash]
+  hash --> r1[Redis 1]
+  hash --> r2[Redis 2]
+  hash --> r3[Redis 3]
+```
+
+*Clients (or a proxy) own the ring. A miss is **allowed**. A replica here is for **hot HA**, not for W+R>N truth.*
+
+#### Requirements for a Distributed Cache
+
+**You use this when** the prompt is Memcached/Redis cluster. Write **ephemeral**.
+
+**Functional:** `GET/SET/DEL`, TTL, maybe pub/sub parked. **Non-functional:** sub-ms in-DC; **loss on crash is OK** (or replica if they want HA); hot keys; stampede control (Caching chapter). **Not** a source of truth.
+
+```mermaid
+flowchart TB
+  fast[Sub-ms]
+  miss[Misses OK]
+  ttl[TTL / eviction]
+```
+
+*If they needed durable KV, the previous design.*
+
+**Working rule:** **fast, lossy, TTL.** Quorum WAL is the wrong cost.
+
+#### Client Routing and Consistent Hashing Rings
+
+**You use this when** every app box still points at one Redis. Scale-out is a **ring**. The client (or [Twemproxy](https://github.com/twitter/twemproxy) / [Envoy](https://www.envoyproxy.io/) / [Redis Cluster](https://redis.io/docs/latest/operate/oss_and_stack/management/scaling/)) **hashes the key**.
+
+```mermaid
+flowchart TB
+  k[Key]
+  k --> ring[Hash ring]
+  ring --> n[Node]
+  n --> miss{Hit?}
+  miss -->|no| origin[Origin DB]
+```
+
+*[Memcached](https://memcached.org/) + client library ([ketama](https://github.com/RJ/ketama)), [Redis Cluster](https://redis.io/docs/latest/operate/oss_and_stack/management/scaling/) (16384 hash slots), [Amazon ElastiCache](https://aws.amazon.com/elasticache/), [Google Memorystore](https://cloud.google.com/memorystore), [Hazelcast](https://hazelcast.com/), [KeyDB](https://docs.keydb.dev/), [Dragonfly](https://www.dragonflydb.io/). Bounded loads (Algorithms) so one node does not own all celebrities. **Hot key:** local cache, or split the key, or [Redis](https://redis.io/) replica reads.*
+
+**Walkthrough.** Adding a cache node: consistent hashing moves ~1/N keys — **those keys miss** (unlike KV repair). Say it. Proxy vs smart client: proxy is ops-simple and an extra hop; Cluster-aware client is the usual Redis picture.
+
+**Working rule:** **hash on the client or a proxy; expects misses on rebalance.** Do not replica-set your way into a second database unless they asked for HA.
+
+#### Replication, Failover, and Cache Warming
+
+**You use this when** a node death **empties 1/N of the working set** into the database. HA and **warming** are how you do not page the DBA.
+
+```mermaid
+flowchart TB
+  die[Node death]
+  die --> fail[Failover to replica]
+  die --> stampede[Or: stampede to DB]
+  warm[Warm] --> fill[Fill from replica / replay]
+```
+
+*Optional replica: [Redis replication](https://redis.io/docs/latest/operate/oss_and_stack/management/replication/) + [Sentinel](https://redis.io/docs/latest/operate/oss_and_stack/management/sentinel/) / [Cluster](https://redis.io/docs/latest/operate/oss_and_stack/management/scaling/). Failover: **minutes of stale** vs empty. Warming: start a new node as replica until it has data, then promote; or **replay** a sample of keys from [Kafka](https://kafka.apache.org/) / the origin at low QPS. Stampede: singleflight / lock / stale-while-revalidate (Caching).*
+
+**Walkthrough.** You often **choose** "let it miss" for a true cache. Write that pick. Multi-AZ: replica in another AZ for HA, still **not** multi-region active-active unless you like split brains of **cache** (usually a bad idea).
+
+**Working rule:** **either fail over a replica you warmed, or shed to origin with stampede control.** An empty new node as primary is a self-inflicted outage.
+
+### Design a Message Queue
+
+Queues chapter compared products. This interview **builds** a queue/log: **topics, partitions, consumer groups, retention, DLQ**. The bottleneck is **ordering vs parallelism** and **what happens when a consumer dies**.
+
+```mermaid
+flowchart LR
+  p[Producer]
+  part[(Partitioned log)]
+  cg[Consumer group]
+  p --> part --> cg
+```
+
+*A log you can **replay** is Kafka-shaped. A queue you **ack and forget** is SQS-shaped. Pick, then draw.*
+
+#### Requirements for a Message Queue
+
+**You use this when** the prompt is "design Kafka / SQS." Write **delivery** and **order**.
+
+**Functional:** publish; consume; ack; maybe delay, retry, DLQ. **Non-functional:** at-least-once (default); **ordering per key** if they asked; retention hours–days; high throughput. **Not** a database. **Not** exactly-once without an inbox (Distributed Systems).
+
+```mermaid
+flowchart TB
+  pub[Publish]
+  sub[Consume + ack]
+  g[Guarantee: at-least-once]
+```
+
+*If they wanted pub/sub fan-out to 50 teams, that is **groups** or a separate bus.*
+
+**Working rule:** **at-least-once, order scope (per key or none), retention.** Exactly-once is an effect in the consumer.
+
+#### Topics, Partitions, and Consumer Groups
+
+**You use this when** one queue is one disk and one consumer. **Partitions** are the parallelism unit. **Groups** share work.
+
+```mermaid
+flowchart TB
+  t[Topic]
+  t --> p0[P0]
+  t --> p1[P1]
+  t --> p2[P2]
+  g[Group G]
+  g --> c1[C1: P0]
+  g --> c2[C2: P1 P2]
+```
+
+*[Apache Kafka](https://kafka.apache.org/) / [Redpanda](https://www.redpanda.com/) / [Apache Pulsar](https://pulsar.apache.org/) / [Amazon MSK](https://aws.amazon.com/msk/) as the **shape**. [Amazon SQS](https://aws.amazon.com/sqs/) is competing consumers **without** a replay log. Key → partition hash so **one key is ordered**. More partitions than consumers. Rebalance when a consumer joins ([Kafka consumer groups](https://kafka.apache.org/documentation/#intro_consumers)).*
+
+**Walkthrough.** Replication of partitions: ISR (Kafka) — durability of the **log**, unlike the cache. Producer acks=`all` vs `1`. Consumer: pull ([Kafka](https://kafka.apache.org/)) vs push ([RabbitMQ](https://www.rabbitmq.com/), [SQS](https://aws.amazon.com/sqs/) long poll).
+
+**Working rule:** **partition for parallelism, key for order, group for competing consumers.** One partition is a global lock.
+
+#### Retention, Replay, and Dead-Letter Handling
+
+**You use this when** consume works and a bug **poisoned** 10k messages or a new service wants **yesterday**. Logs **retain**. Queues **delete on ack**. DLQ is **not** the main topic.
+
+```mermaid
+flowchart LR
+  ret[Retention: time or size]
+  replay[New group from offset]
+  poison[Fail N times]
+  poison --> dlq[DLQ]
+```
+
+*Kafka: `retention.ms`, compact for changelog topics. Replay: **new group id** or reset offset — the log is still there. SQS: visibility timeout, [redrive to DLQ](https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-dead-letter-queues.html) after N. Poison: do not block the partition forever — skip to DLQ. Schema: [Schema Registry](https://docs.confluent.io/platform/current/schema-registry/index.html) so replay still **decodes**.*
+
+**Walkthrough.** Backpressure: slow consumers lag; monitor **consumer lag** ([Burrow](https://github.com/linkedin/Burrow), [Kafka UI](https://github.com/provectus/kafka-ui), [AWS consumer lag](https://docs.aws.amazon.com/msk/)). Disk fills: retention is a **safety**, not infinite.
+
+**Working rule:** **retain so you can replay; DLQ so poison cannot stall a partition; lag is the SLO.** Deleting on ack is a queue; say if you cannot replay.
+
+### Design a Metrics System
+
+A metrics system is **time series**: ingest, aggregate, query, alert. The bottleneck is **cardinality**, not "Prometheus exists." Monitoring chapter taught the **use**. This interview **builds the store**.
+
+```mermaid
+flowchart LR
+  app[Apps]
+  scrape[Push or scrape]
+  tsdb[(TSDB)]
+  q[Query / alert]
+  app --> scrape --> tsdb --> q
+```
+
+*A bad label (`user_id`) explodes series. That is the dive. Pretty Grafana is not.*
+
+#### Requirements for a Metrics System
+
+**You use this when** the prompt is Datadog/Prometheus-shaped. Write **QPS of samples** and **query**.
+
+**Functional:** ingest samples; query range; dashboard; alert. **Non-functional:** millions of time series (or more); ingest delay seconds; query p99 for a dashboard; retain raw vs downsampled. **Not** logs (different volume). **Not** traces.
+
+```mermaid
+flowchart TB
+  in[Samples/s]
+  series[Series count]
+  ret[Retention]
+```
+
+*If they wanted full observability, still **shard metrics** first.*
+
+**Working rule:** **samples, series, retention.** A SQL table of `(ts, name, value)` will not last.
+
+#### Ingestion, Aggregation, and Cardinality
+
+**You use this when** every request creates a new series. **Cardinality** is unique label sets.
+
+```mermaid
+flowchart TB
+  m[metric{labels}]
+  m --> too{user_id label?}
+  too -->|yes| boom[Series explosion]
+  too -->|no| agg[Bounded series]
+```
+
+*Ingest: [Prometheus](https://prometheus.io/) scrape, [OpenTelemetry](https://opentelemetry.io/) OTLP, [StatsD](https://github.com/statsd/statsd) / [DogStatsD](https://docs.datadoghq.com/developers/dogstatsd/), [Carbon](https://graphite.readthedocs.io/). Store: [Prometheus](https://prometheus.io/) / [Mimir](https://grafana.com/oss/mimir/) / [Cortex](https://cortexmetrics.io/) / [Thanos](https://thanos.io/) / [VictoriaMetrics](https://victoriametrics.com/) / [InfluxDB](https://www.influxdata.com/) / [TimescaleDB](https://www.timescale.com/) / [Amazon Timestream](https://aws.amazon.com/timestream/) / [Datadog](https://www.datadoghq.com/) if you **rent**. Aggregation: increment in an **agent** ([Grafana Alloy](https://grafana.com/oss/alloy-opentelemetry-collector/), [otelcol](https://opentelemetry.io/docs/collector/)) so the TSDB sees counters, not raw events. **Drop** high-cardinality labels at ingest.*
+
+**Walkthrough.** Histograms: Monitoring extras (bucket explosion is still cardinality). Shard ingest by metric name or tenant. WAL on ingest so a scrape is not lost.
+
+**Working rule:** **bound labels; aggregate in the agent; shard ingest.** `user_id` as a label is an incident.
+
+#### Query Path, Downsampling, and Alerting
+
+**You use this when** ingest works and a 30-day graph **scans raw 10s samples**. Downsample. Alert off **the same store** or a **recording rule**.
+
+```mermaid
+flowchart LR
+  raw[Raw 15s]
+  raw --> down[5m / 1h rollups]
+  q[Query] --> raw
+  qlong[Long range] --> down
+  rec[Recording rules]
+  rec --> alert[Alertmanager / PagerDuty]
+```
+
+*Query: [PromQL](https://prometheus.io/docs/prometheus/latest/querying/basics/), [M3](https://m3db.io/), [Grafana](https://grafana.com/). Downsample: [Thanos downsample](https://thanos.io/tip/components/compact.md/), [Mimir](https://grafana.com/docs/mimir/latest/), [Datadog rollups](https://docs.datadoghq.com/dashboards/guide/query-to-the-graph/). Alerts: [Alertmanager](https://prometheus.io/docs/alerting/latest/alertmanager/), [PagerDuty](https://www.pagerduty.com/) — Monitoring already taught burn rates; here you **evaluate rules** against the TSDB, not against logs. Cache dashboard queries.*
+
+**Walkthrough.** Fan-out query to store shards, merge. Timeout and partial results: show "partial" rather than hang. Recording rules **precompute** expensive views (Monitoring extras).
+
+**Working rule:** **raw for recent, rollups for old, alerts on recorded series.** Graphing raw 13 months is a self-DoS.
+
+### Design a Payment System
+
+Payment Systems already taught ledgers, PSPs, and SCA. This interview is the **45-minute product**: a **charge path** you can draw. The bottleneck is still **exactly-once money**, not a new theory. Do not paste that chapter; **run the loop**.
+
+```mermaid
+flowchart LR
+  api[POST /payments]
+  idemp[(Idempotency + ledger)]
+  psp[PSP]
+  api --> idemp --> psp
+```
+
+*Your journal first (or with the PSP call in a saga). The PSP is rented. The unique key is the product.*
+
+#### Requirements for a Payment System
+
+**You use this when** the prompt is "design Stripe / checkout." Write **charge, refund, webhook**.
+
+**Functional:** charge a card (or a method); refund; webhooks to **you** from the PSP; payouts parked if marketplace. **Non-functional:** no double charge; ledger balances; PCI scope small; reconcile daily. **Not** a stock exchange.
+
+```mermaid
+flowchart TB
+  charge[Charge]
+  refund[Refund]
+  recon[Reconcile]
+```
+
+*Slice: one currency, one PSP, if they allow. Multi-currency is an extra heading in the foundations chapter — point at it, do not rebuild FX here.*
+
+**Working rule:** **one charge API, idempotency, a ledger, a PSP, a webhook.** Wallets as a view.
+
+#### Ledgers, Idempotency Keys, and Reconciliation
+
+**You use this when** `UPDATE users SET balance` is the money. **Double-entry journal** plus **idempotency key** plus **PSP ids**.
+
+```mermaid
+sequenceDiagram
+  participant C as Client
+  participant API
+  participant L as Ledger
+  participant P as PSP
+  C->>API: charge, Idempotency-Key
+  API->>L: insert intent (unique key)
+  API->>P: create payment
+  P-->>API: psp_id
+  API->>L: post journal
+```
+
+*[Stripe idempotency](https://docs.stripe.com/api/idempotent_requests), [TigerBeetle](https://tigerbeetle.com/), [Stripe Ledger](https://stripe.com/blog)-shaped, your [PostgreSQL](https://www.postgresql.org/) journal with unique `(idempotency_key)`. Reconciliation: PSP settlement file vs journal (Payment Systems). Do not skip the journal because Stripe "already stores it" — **your** books are how you refund six months later.*
+
+**Walkthrough.** Auth vs capture if they ask (foundations). Fail after PSP success, before journal: **reconcile** heals; still write an outbox. Exactly-once **effect** = unique key + unique `psp_object_id`.
+
+**Working rule:** **key, journal, PSP id, daily settle.** Balance integers without a journal will drift.
+
+#### PSPs, Webhooks, and Failure Handling
+
+**You use this when** the charge works in the happy path and the **webhook retries**. Webhooks are **at-least-once** and **out of order**.
+
+```mermaid
+flowchart TB
+  psp[PSP]
+  psp --> wh[Signed webhook]
+  wh --> ver[Verify HMAC]
+  ver --> idemp[Upsert by psp_id]
+  psp --> timeout[Your timeout]
+  timeout --> recon[Reconcile job]
+```
+
+*[Stripe](https://stripe.com/), [Adyen](https://www.adyen.com/), [Braintree](https://www.braintreepayments.com/), [Checkout.com](https://www.checkout.com/), [PayPal](https://www.paypal.com/). Verify signatures ([Stripe webhooks](https://docs.stripe.com/webhooks)). Retry storms: Payment extras. 3-D Secure: hosted page, **async** result. Failure: if your call timed out, **do not retry blindly** — retrieve by id or wait for the webhook + reconcile. PCI: [Stripe.js](https://docs.stripe.com/js) / [Elements](https://docs.stripe.com/payments/elements) so PAN never hits you.*
+
+**Working rule:** **verify, upsert by PSP id, reconcile timeouts; never double-POST because of a 504.** Foundations chapter owns FX, chargebacks, dunning — name them as parked.
+
+### Design an LLM Inference Platform
+
+AI and ML Systems already taught engines, KV cache, and safety. This interview is the **platform**: an API other apps call. The bottleneck is **streaming + batching + cost/safety**, not training.
+
+```mermaid
+flowchart LR
+  app[Caller]
+  gw[Gateway]
+  eng[Engine: vLLM-shaped]
+  app --> gw --> eng
+```
+
+*You serve tokens. Training is another team's job unless they ask. GPU Scheduling in foundations is the cluster; here is the **request path**.*
+
+#### Requirements for LLM Inference
+
+**You use this when** the prompt is "ChatGPT-shaped API" or "internal LLM platform." Write **TTFT**, **tokens/s**, **tenants**.
+
+**Functional:** chat completions; **stream** tokens; maybe embeddings parked. **Non-functional:** TTFT and ITL; multi-tenant quotas; safety filters; cost ceiling. **Not** a RAG product (that is retrieve-then-generate on **this** API). **Not** training.
+
+```mermaid
+flowchart TB
+  stream[SSE tokens]
+  slo[TTFT / ITL]
+  ten[Per-tenant budget]
+```
+
+*If they wanted RAG, add a retrieve box and keep this engine.*
+
+**Working rule:** **streaming API, two latency numbers, a quota.** A notebook is not a platform.
+
+#### Token Streaming, Batching, and KV Cache
+
+**You use this when** `predict()` still returns the whole string. Engines **prefill + decode**. **Continuous batching** keeps GPUs busy. **KV cache** is RAM.
+
+```mermaid
+flowchart LR
+  req[Requests]
+  sch[Scheduler]
+  kv[(KV cache pages)]
+  sch --> kv
+  sch --> sse[Token SSE]
+```
+
+*[vLLM](https://docs.vllm.ai/en/latest/), [TGI](https://huggingface.co/docs/text-generation-inference), [TensorRT-LLM](https://github.com/NVIDIA/TensorRT-LLM), [SGLang](https://github.com/sgl-project/sglang), [Triton](https://developer.nvidia.com/triton-inference-server), [Amazon SageMaker](https://aws.amazon.com/sagemaker/), [Vertex AI](https://cloud.google.com/vertex-ai), [Azure OpenAI](https://azure.microsoft.com/products/ai-services/openai-service) if you **rent** the model. Gateway: [NGINX](https://nginx.org/) / [Envoy](https://www.envoyproxy.io/) / [LiteLLM](https://www.litellm.ai/) / [OpenAI-compatible](https://platform.openai.com/docs/api-reference) surface. Idle timeouts must outlive the stream. Prefix caching: foundations extra — stable system prompt first.*
+
+**Walkthrough.** Backpressure: 429 when KV pool is full, **queue** with a max wait. Autoscaling: queue depth / GPU utilization, not CPU. Multi-model: separate pools so a 70B does not starve a 7B.
+
+**Working rule:** **continuous batch, stream tokens, bound the KV pool, 429 before swap.** Static `batch_size=32` is a DataLoader, not a server.
+
+#### Rate Limits, Safety, and Cost Controls
+
+**You use this when** the engine is fast and one tenant **fills the GPUs**. Quotas and **filters** sit **on the gateway**.
+
+```mermaid
+flowchart TB
+  in[Request]
+  in --> quota[Tokens / minute, concurrency]
+  quota --> infilter[Input guard]
+  infilter --> eng[Engine]
+  eng --> outfilter[Output guard]
+  outfilter --> bill[Meter tokens]
+```
+
+*Rate limits: Design a Rate Limiter, keyed by **tenant + model**. Safety: [NeMo Guardrails](https://github.com/NVIDIA/NeMo-Guardrails), [Llama Guard](https://www.llama.com/docs/model-cards-and-prompt-formats/llama-guard/), [OpenAI moderation](https://platform.openai.com/docs/guides/moderation)-shaped, allow/deny lists. Cost: meter **prompt + completion tokens** ([OpenTelemetry](https://opentelemetry.io/) gen-AI metrics, [Langfuse](https://langfuse.com/), [Helicone](https://www.helicone.ai/)); hard cap per night. Cache identical prompts. Distill/quantize as a **cheaper model** route, not a surprise quality drop — pin the model id.*
+
+**Walkthrough.** Fail closed on safety for a bank; fail open-with-log for an internal toy — **write it**. PII: strip in the gateway. Evals before promoting a model (foundations).
+
+**Working rule:** **quota, in-filter, engine, out-filter, meter.** The GPU must not be the only limiter, and the model must not be the only safety.
+
+### Summary: Infrastructure and Platform Problems
+
+Six primitives, **six dives**: a **KV store** **hashes, replicates, quorums**, then **hints, gossips, and Merkle-repairs**. A **distributed cache** **rings keys**, **expects misses**, and **warms replicas** so failover is not a stampede. A **message queue** **partitions for parallelism**, **keys for order**, **retains to replay**, and **DLQs poison**. A **metrics system** **bounds cardinality**, **rollups** old data, and **alerts on recorded series**. A **payment system** (interview) is **idempotency + ledger + PSP + signed webhooks**, pointing at the foundations chapter for FX and SCA. An **LLM platform** **streams**, **continuous-batches**, **bounds KV**, and **meters + filters at the gateway**. Draw the API in [Excalidraw](https://excalidraw.com/). Tools: [Cassandra](https://cassandra.apache.org/), [Redis Cluster](https://redis.io/docs/latest/operate/oss_and_stack/management/scaling/), [Kafka](https://kafka.apache.org/), [Prometheus](https://prometheus.io/), [Mimir](https://grafana.com/oss/mimir/), [Stripe](https://stripe.com/), [vLLM](https://docs.vllm.ai/en/latest/). No [CodeSandboxes](https://codesandbox.io/). Next is **Common Challenges and Debugging Tips**.
+
+## Common Challenges and Debugging Tips
+
+Infrastructure problems were the last **designs**. This chapter is what happens when the **45-minute loop** (or a real sketch) **falls over**. These are **room and sketch failures**, not company incidents. We stay tools-heavy. There are no [CodeSandboxes](https://codesandbox.io/) and no case studies. Draw the **recovery move** in [Excalidraw](https://excalidraw.com/). Additional Resources is next.
+
+The Interview Working Loop named the happy sequence. System Design Interviews named six traps. Here each trap gets a **fix you can write on the board in thirty seconds**.
+
+```mermaid
+flowchart TB
+  stuck[Stuck]
+  stuck --> huge[Prompt too big]
+  stuck --> math[Math was wrong]
+  stuck --> dive[Wrong dive]
+  stuck --> chg[Requirements moved]
+  stuck --> silent[Silence]
+  stuck --> spof[Missed SPOF]
+```
+
+*Name the failure, then a move. Interviewers score recovery.*
+
+### Challenge: The Prompt is Huge and the Clock is Short
+
+**You use this when** they said "design Google" and you are listing twenty products. Huge is not vague (vague needs questions). Huge needs a **slice**.
+
+```mermaid
+flowchart LR
+  huge[Huge prompt]
+  huge --> two[Two or three stories]
+  huge --> park[Parked list]
+  two --> confirm[Confirm]
+```
+
+*Write "today: upload + play" (YouTube-shaped) or "today: GET/PUT + node death" (KV). Put ads, DMs, and HR in a corner labeled **not today**.*
+
+**Walkthrough.** Steal When the Prompt is Vague or Huge. Use the clock extra: if minute 8 has no sentence, you are still huge. [Hello Interview](https://www.hellointerview.com/) prompts are often huge on purpose — slicing **is** the test. Confirm. If they wanted a different slice, they will say so.
+
+**Working rule:** **two stories, a parked list, a nod.** Boxes only after that.
+
+### Challenge: Estimates Were Wrong
+
+**You use this when** you said 10k QPS and they smile: it is 10M. Wrong math is recoverable. **Silent** wrong math is not.
+
+```mermaid
+flowchart TB
+  wrong[Off by 10-100x]
+  wrong --> say[Say it]
+  wrong --> lever[Change the box, not the handwriting]
+```
+
+*10k QPS: [PostgreSQL](https://www.postgresql.org/) + [Redis](https://redis.io/). 10M: partition, cache, maybe a log. You do not need a new personality. You need a **new store**.*
+
+**Walkthrough.** Recompute three lines (Working Loop). If disk would be 400TB of rows, **move blobs to [S3](https://aws.amazon.com/s3/)**. If QPS explodes, **add a cache or a partition key**. If they only wanted to see you **notice**, they will stop you. Keep the path; swap the box.
+
+**Working rule:** **announce the miss, change the store, keep the path.** Do not restart from a blank board unless the product changed.
+
+### Challenge: You Deep-Dived the Wrong Bottleneck
+
+**You use this when** minute 32 is Raft and the prompt was a news feed. Recovery is **name it and switch**, not "finish Raft first."
+
+```mermaid
+flowchart LR
+  wrong[Wrong box]
+  wrong --> admit[This is the wrong dive]
+  admit --> right[User-waiting path or node death]
+```
+
+*Product → the path the user waits on. Infra → failure of the primitive. The previous chapter's Pick the Right Deep Dives is the prevention. This is the **fix**.*
+
+**Walkthrough.** One sentence: "I went deep on consensus; the feed's problem is fan-out — I'll sketch hybrid fan-out for the remaining time." Draw **two boxes** of the right dive. A partial right dive plus a wrap beats a complete wrong paper. [Exponent](https://www.tryexponent.com/) / [interviewing.io](https://interviewing.io/) recordings: watch for this; it is common.
+
+**Working rule:** **say the miss, spend the rest of the dive budget on the right bottleneck.** Pride is not a scorecard column.
+
+### Challenge: The Interviewer Keeps Changing Requirements
+
+**You use this when** they added multi-region at minute 20, then E2EE, then "actually it's a cache." That is **collaboration**, not sabotage. Treat it as a **new NFR**.
+
+```mermaid
+sequenceDiagram
+  participant You
+  participant Int as Interviewer
+  Int->>You: also multi-region
+  You->>You: write it
+  You->>Int: what I will cut to fit
+```
+
+*Write the new constraint. **Cut** something you already drew (single-region primary, or the parked ML ranker). Confirm the new slice. Do not silently keep the old picture.*
+
+**Walkthrough.** If the change **invalidates** the dive, you are in the wrong-dive heading. If it is an add-on, a **one-box** extension (another region + async repl, or a [Cloudflare](https://www.cloudflare.com/) waiting room) plus a trade-off is enough. Push back only with a **number** ("that RPO=0 across oceans is another product").
+
+**Working rule:** **write the change, cut in public, extend one box.** Ignoring them is the failure mode from Interviews.
+
+### Challenge: You Went Silent at the Whiteboard
+
+**You use this when** you have been dragging [diagrams.net](https://www.diagrams.net/) for a minute with no words. Silence is a **collab miss**. Ten seconds of think is fine. Ninety is not.
+
+```mermaid
+flowchart TB
+  quiet[Quiet too long]
+  quiet --> because[I am putting X because Y]
+  because --> box[Draw]
+```
+
+*Steal Talking Out Loud: announce, draw, pause. If you are stuck, **say you are stuck** and ask which path they care about. That is signal.*
+
+**Walkthrough.** Remote: look at the [Zoom](https://zoom.us/) / [Meet](https://meet.google.com/) camera, then the board. Physical: narrate while the marker moves. If the tool is the problem, switch to **words** in a corner and draw later.
+
+**Working rule:** **a because every box, or a question.** Mime is not a working loop.
+
+### Challenge: Single Points of Failure You Missed
+
+**You use this when** the wrap starts and the picture is **one** [PostgreSQL](https://www.postgresql.org/), **one** AZ, **one** cache node, **one** Kafka broker drawn as a cylinder. SPOFs hide in **singletons you already drew**.
+
+```mermaid
+flowchart TB
+  pic[Your picture]
+  pic --> db[Single primary]
+  pic --> az[One AZ]
+  pic --> sess[Sticky sessions in memory]
+  pic --> cron[One cron]
+```
+
+*Walk the request. Each filled cylinder: is there **another**? Name replica, multi-AZ, [Redis](https://redis.io/) Cluster, a consumer group, a queue in front of the cron. You do not have to **redraw HA for every box** — name the **top two** SPOFs and the failover.*
+
+**Walkthrough.** Common misses: metadata service (Dropbox), matching engine (exchange — **intentional** singleton **per symbol**, with a replica), waiting room itself, the **ticket server** for IDs. Intentional singletons need a **failover sentence**. [AWS Well-Architected](https://aws.amazon.com/architecture/well-architected/) reliability pillar is a **checklist**, not a slide.
+
+**Working rule:** **finger-trace the path; name two SPOFs and how they fail over.** Silent singletons are the miss.
+
+### Debug Order When a Design Falls Apart
+
+**You use this when** the sketch is a mess and you have 12 minutes. **Do not add boxes.** Run a **short debug order**.
+
+```mermaid
+flowchart TB
+  d1[1. Sentence of scope still true?]
+  d2[2. Can they finger-trace a request?]
+  d3[3. Is the bottleneck the one they care about?]
+  d4[4. Two failures named?]
+  d1 --> d2 --> d3 --> d4
+```
+
+*If 1 is false, rewrite the sentence. If 2 is false, delete boxes until a path exists. If 3 is false, wrong-dive heading. If 4 is false, wrap. [Excalidraw](https://excalidraw.com/) frames: put this list in the margin at minute 0 as insurance.*
+
+**Walkthrough.** This is also how you debug a **real** design in a doc: scope, path, bottleneck, failure — then tools ([Grafana](https://grafana.com/) is for production; the board is for the loop). Do not start a new architecture from a blank frame unless scope died.
+
+**Working rule:** **scope, path, bottleneck, failures — in that order.** More logos are not a debug step.
+
+### A 30-Day System Design Practice Plan
+
+**You use this when** you want **reps**, not another blog. Thirty days is **a canvas a day**, not a memorized company.
+
+```mermaid
+flowchart LR
+  w1[Week 1: loop + warm-ups]
+  w2[Week 2: social + messaging]
+  w3[Week 3: marketplace + storage]
+  w4[Week 4: infra + timed mocks]
+  w1 --> w2 --> w3 --> w4
+```
+
+*Week 1: redraw the Working Loop; URL shortener, IDs, rate limiter, Pastebin on [Excalidraw](https://excalidraw.com/) **timed to 45**. Week 2: one social and one messaging. Week 3: one geo/marketplace and one storage/search. Week 4: one infra primitive and **two live mocks** ([interviewing.io](https://interviewing.io/), [Pramp](https://www.pramp.com/), [Hello Interview](https://www.hellointerview.com/) peer, a colleague). Record if you can. Watch **your** silence and wrong dives, not their logos.*
+
+**Walkthrough.** Daily: 45 minutes, **one** problem, wrap even if ugly. Tools: [Excalidraw](https://excalidraw.com/), [diagrams.net](https://www.diagrams.net/), [Mermaid](https://mermaid.js.org/) for notes only. Read foundations when a box is fuzzy (you already have those chapters). Do **not** schedule twenty company deep-reads — What Not to Memorize still applies. [Educative](https://www.educative.io/) / [ByteByteGo](https://bytebytego.com/) / [Grokking](https://www.designgurus.io/) as **prompt sources**, not answer keys.
+
+**Working rule:** **one timed canvas a day, mocks in week 4, no script.** If you cannot redraw last week's shortener blank, you memorized.
+
+### What Done Looks Like in a 45-Minute Loop
+
+**You use this when** you need a **definition of done** that is not "every box in this book." Done is a **board a peer could continue**.
+
+```mermaid
+flowchart TB
+  done[Done]
+  done --> s[Written scope + NFRs]
+  done --> p[Finger-traceable path]
+  done --> d[One real dive]
+  done --> w[Trade-off + two failures + parked]
+```
+
+*Junior: s + p. Senior: + d + w. Staff: + what not to build. The Interviews scorecard columns should each have **ink**.*
+
+**Walkthrough.** Minute 45: you can point at the sentence, the path, the bottleneck, a trade-off, two deaths. You cannot point at a complete Netflix Open Connect deployment **and** a matching engine **and** a CRDT. [CoderPad](https://coderpad.io/) / [Miro](https://miro.com/) export is a souvenir; the **conversation** is the artifact. If any column is empty, fill it instead of adding [Kubernetes](https://kubernetes.io/).
+
+**Working rule:** **four inks: scope, path, dive, wrap.** That is done. Additional Resources is where the tool list lives when you are not on a timer.
+
+### Summary: Common Challenges and Debugging Tips
+
+When the loop breaks: **slice** a huge prompt, **announce and swap stores** when math is wrong, **name and switch** a wrong dive, **write and cut** when requirements move, **speak a because** when you went quiet, **finger-trace SPOFs**. Debug order is **scope → path → bottleneck → failures**, not more logos. Practice is a **30-day timed canvas**, mocks in week four, [Excalidraw](https://excalidraw.com/) / [interviewing.io](https://interviewing.io/) / [Pramp](https://www.pramp.com/), not a script. **Done** is ink on scope, path, one dive, and a wrap. No [CodeSandboxes](https://codesandbox.io/). Next is **Additional Resources and Reading Materials**.
+
+## Additional Resources and Reading Materials
+
+Common Challenges was the **recovery moves**. This chapter is the **map of tools and reading** the earlier pages already pointed at. Nothing here is required to have finished the book. We stay tools-heavy. There are no [CodeSandboxes](https://codesandbox.io/) and no company case studies. Practice is still a canvas: [Excalidraw](https://excalidraw.com/) first.
+
+```mermaid
+flowchart LR
+  draw[Diagramming]
+  cloud[Cloud building blocks]
+  data[Datastores, caches, queues]
+  read[Further reading]
+```
+
+*Four lists. Use them when a box in a design needs a **name**. Do not start a design from this chapter.*
+
+### Recommended Tools and Software for System Design
+
+The Introduction's How We Practice already picked a **default canvas**. Foundations named products when a choice mattered. This heading is the **shelf**: diagramming, cloud, data. Skip anything you do not need this week.
+
+**Working rule:** **canvas first, product second.** A logo without a job is still not a design.
+
+#### Diagramming
+
+**You use this when** you need a surface. Live loops and homework use different tools.
+
+```mermaid
+flowchart TB
+  live[Live loop]
+  live --> ex[Excalidraw]
+  live --> handed[Whatever they handed you]
+  notes[Notes / this book]
+  notes --> mermaid[Mermaid]
+  notes --> dio[diagrams.net]
+```
+
+*Live: [Excalidraw](https://excalidraw.com/), [Excalidraw+](https://plus.excalidraw.com/), [tldraw](https://www.tldraw.com/), [FigJam](https://www.figma.com/figjam/), [Miro](https://miro.com/), [Lucidchart](https://www.lucidchart.com/), [Whimsical](https://whimsical.com/), [Creately](https://creately.com/), [diagrams.net](https://www.diagrams.net/) / [draw.io](https://www.drawio.com/), [Google Drawings](https://docs.google.com/drawings), [Microsoft Whiteboard](https://whiteboard.office.com/), [CoderPad](https://coderpad.io/) Draw, [eraser.io](https://www.eraser.io/). Notes: [Mermaid](https://mermaid.js.org/), [PlantUML](https://plantuml.com/), [Structurizr](https://structurizr.com/) / [C4 model](https://c4model.com/) if you want views later, [dbdiagram.io](https://dbdiagram.io/) for homework models. Icons: [AWS architecture icons](https://aws.amazon.com/architecture/icons/), [Google Cloud icons](https://cloud.google.com/icons), [Azure icons](https://learn.microsoft.com/en-us/azure/architecture/icons/), [CNCF logos](https://github.com/cncf/artwork). [IcePanel](https://icepanel.io/) / [Cloudcraft](https://www.cloudcraft.co/) for pretty cloud diagrams **after** the loop.*
+
+**Walkthrough.** Default in this book: [Excalidraw](https://excalidraw.com/). If [diagrams.net](https://www.diagrams.net/) is already open with AWS stencils, rectangles still beat a 3-minute icon search. [Mermaid](https://mermaid.js.org/) renders in GitHub and in these slides; it is **not** what most interviewers hand you.
+
+**Working rule:** **rectangles plus labels on whatever surface you were given.** Pretty is homework.
+
+#### Cloud Building Blocks
+
+**You use this when** the sketch needs compute, edge, or a managed envelope. Three clouds plus a few independents. Pick **one** per box.
+
+```mermaid
+flowchart LR
+  edge[DNS / CDN / WAF]
+  compute[VMs / K8s / functions]
+  obs[Logs / metrics / traces]
+```
+
+*DNS / LB / CDN: [Amazon Route 53](https://aws.amazon.com/route53/), [Amazon CloudFront](https://aws.amazon.com/cloudfront/), [Elastic Load Balancing](https://aws.amazon.com/elasticloadbalancing/), [Google Cloud DNS](https://cloud.google.com/dns), [Cloud CDN](https://cloud.google.com/cdn), [Cloud Load Balancing](https://cloud.google.com/load-balancing), [Azure DNS](https://azure.microsoft.com/products/dns), [Azure Front Door](https://azure.microsoft.com/products/frontdoor), [Azure Load Balancer](https://azure.microsoft.com/products/load-balancer), [Cloudflare](https://www.cloudflare.com/), [Fastly](https://www.fastly.com/), [Akamai](https://www.akamai.com/), [NS1](https://ns1.com/). Compute: [Amazon EC2](https://aws.amazon.com/ec2/), [Amazon EKS](https://aws.amazon.com/eks/), [AWS Fargate](https://aws.amazon.com/fargate/), [AWS Lambda](https://aws.amazon.com/lambda/), [Google Compute Engine](https://cloud.google.com/compute), [GKE](https://cloud.google.com/kubernetes-engine), [Cloud Run](https://cloud.google.com/run), [Cloud Functions](https://cloud.google.com/functions), [Azure VMs](https://azure.microsoft.com/products/virtual-machines), [AKS](https://azure.microsoft.com/products/kubernetes-service), [Azure Functions](https://azure.microsoft.com/products/functions), [Kubernetes](https://kubernetes.io/) anywhere, [Fly.io](https://fly.io/), [Render](https://render.com/). Gateways: [Amazon API Gateway](https://aws.amazon.com/api-gateway/), [Apigee](https://cloud.google.com/apigee), [Azure API Management](https://azure.microsoft.com/products/api-management), [Kong](https://konghq.com/), [NGINX](https://nginx.org/), [Envoy](https://www.envoyproxy.io/). Observability: [Amazon CloudWatch](https://aws.amazon.com/cloudwatch/), [Google Cloud Monitoring](https://cloud.google.com/monitoring), [Azure Monitor](https://azure.microsoft.com/products/monitor), [Datadog](https://www.datadoghq.com/), [Grafana](https://grafana.com/) / [Mimir](https://grafana.com/oss/mimir/) / [Loki](https://grafana.com/oss/loki/) / [Tempo](https://grafana.com/oss/tempo/), [Prometheus](https://prometheus.io/), [OpenTelemetry](https://opentelemetry.io/), [Honeycomb](https://www.honeycomb.io/), [Sentry](https://sentry.io/), [PagerDuty](https://www.pagerduty.com/). Secrets: [AWS KMS](https://aws.amazon.com/kms/), [Secrets Manager](https://aws.amazon.com/secrets-manager/), [Google Cloud KMS](https://cloud.google.com/kms), [Azure Key Vault](https://azure.microsoft.com/products/key-vault), [HashiCorp Vault](https://www.vaultproject.io/). Identity: [Amazon Cognito](https://aws.amazon.com/cognito/), [Auth0](https://auth0.com/), [Okta](https://www.okta.com/), [Keycloak](https://www.keycloak.org/).*
+
+**Walkthrough.** In a loop, **one** cloud's nouns are enough unless the prompt is multi-cloud. Managed vs run-your-own was Architectural Patterns.
+
+**Working rule:** **one product per job, same vendor unless you have a reason.** Three CDNs on one diagram is salad.
+
+#### Datastores, Caches, and Queues
+
+**You use this when** the path needs a **place for bytes**. Foundations already compared types. This is the **named shelf**.
+
+```mermaid
+flowchart TB
+  row[Rows]
+  doc[Documents / KV]
+  obj[Objects]
+  cache[Cache]
+  log[Log / queue]
+```
+
+*SQL: [PostgreSQL](https://www.postgresql.org/), [MySQL](https://www.mysql.com/), [Amazon Aurora](https://aws.amazon.com/rds/aurora/), [Amazon RDS](https://aws.amazon.com/rds/), [Cloud SQL](https://cloud.google.com/sql), [Azure Database](https://azure.microsoft.com/products/azure-sql), [CockroachDB](https://www.cockroachlabs.com/), [Google Cloud Spanner](https://cloud.google.com/spanner). KV / wide / doc: [Amazon DynamoDB](https://aws.amazon.com/dynamodb/), [Cassandra](https://cassandra.apache.org/), [ScyllaDB](https://www.scylladb.com/), [MongoDB](https://www.mongodb.com/), [Couchbase](https://www.couchbase.com/), [Bigtable](https://cloud.google.com/bigtable/), [FoundationDB](https://www.foundationdb.org/). Search: [OpenSearch](https://opensearch.org/), [Elasticsearch](https://www.elastic.co/elasticsearch), [Apache Solr](https://solr.apache.org/), [Vespa](https://vespa.ai/), [Typesense](https://typesense.org/), [Meilisearch](https://www.meilisearch.com/), [Algolia](https://www.algolia.com/). Vectors: [FAISS](https://faiss.ai/), [Milvus](https://milvus.io/), [Pinecone](https://www.pinecone.io/), [Weaviate](https://weaviate.io/), [Qdrant](https://qdrant.tech/), [pgvector](https://github.com/pgvector/pgvector). Objects: [Amazon S3](https://aws.amazon.com/s3/), [GCS](https://cloud.google.com/storage), [Azure Blob Storage](https://azure.microsoft.com/products/storage/blobs), [MinIO](https://min.io/). Cache: [Redis](https://redis.io/), [Memcached](https://memcached.org/), [Amazon ElastiCache](https://aws.amazon.com/elasticache/), [KeyDB](https://docs.keydb.dev/), [Dragonfly](https://www.dragonflydb.io/). Queues / streams: [Apache Kafka](https://kafka.apache.org/), [Redpanda](https://www.redpanda.com/), [Apache Pulsar](https://pulsar.apache.org/), [Amazon SQS](https://aws.amazon.com/sqs/), [Amazon Kinesis](https://aws.amazon.com/kinesis/), [Pub/Sub](https://cloud.google.com/pubsub), [Azure Service Bus](https://azure.microsoft.com/products/service-bus), [RabbitMQ](https://www.rabbitmq.com/), [NATS](https://nats.io/). Time series: [Prometheus](https://prometheus.io/), [VictoriaMetrics](https://victoriametrics.com/), [InfluxDB](https://www.influxdata.com/), [TimescaleDB](https://www.timescale.com/). Graph: [Neo4j](https://neo4j.com/), [Amazon Neptune](https://aws.amazon.com/neptune/).*
+
+**Walkthrough.** Default interview pair: [PostgreSQL](https://www.postgresql.org/) + [Redis](https://redis.io/) + [S3](https://aws.amazon.com/s3/) + [SQS](https://aws.amazon.com/sqs/) or [Kafka](https://kafka.apache.org/) when the user should not wait. Promote a store only when estimates say so.
+
+**Working rule:** **rows, blobs, cache, async — at most one product each until a bottleneck says otherwise.**
+
+### Further Reading and Industry Publications
+
+**You use this when** you want **depth after** a canvas, not a script before one. Prefer **primary manuals and public books** over a unique architecture per company name.
+
+```mermaid
+flowchart TB
+  books[Books]
+  sre[SRE / well-architected]
+  papers[Public papers / RFCs]
+  practice[Timed practice]
+```
+
+*Read to redraw, not to recite. Manuals and public books beat a unique architecture per company name.*
+
+Books (concepts, not scripts): [Designing Data-Intensive Applications](https://dataintensive.net/) (Kleppmann), [Database Internals](https://www.databass.dev/) (Petrov), [Understanding Distributed Systems](https://understandingdistributed.systems/) (Vitillo), [Software Engineering at Google](https://abseil.io/resources/swe-book), [Site Reliability Engineering](https://sre.google/sre-book/table-of-contents/) and the [SRE Workbook](https://sre.google/workbook/table-of-contents/). Cloud: [AWS Well-Architected](https://aws.amazon.com/architecture/well-architected/), [Google Cloud Architecture Framework](https://cloud.google.com/architecture/framework), [Azure Well-Architected](https://learn.microsoft.com/en-us/azure/well-architected/). Observability: [OpenTelemetry docs](https://opentelemetry.io/docs/). Queues: [Kafka documentation](https://kafka.apache.org/documentation/). Cache: [Redis docs](https://redis.io/docs/). Search: [Lucene](https://lucene.apache.org/) / [OpenSearch](https://opensearch.org/docs/latest/). Web: [MDN HTTP](https://developer.mozilla.org/en-US/docs/Web/HTTP), [IETF RFCs](https://www.rfc-editor.org/) as needed (HTTP, WebSocket, WebRTC). Practice: [interviewing.io](https://interviewing.io/), [Pramp](https://www.pramp.com/), [Hello Interview](https://www.hellointerview.com/), [Exponent](https://www.tryexponent.com/), [Karat](https://karat.com/). Prompt banks: [Educative](https://www.educative.io/), [ByteByteGo](https://bytebytego.com/), [System Design Primer](https://github.com/donnemartin/system-design-primer) as a **checklist of topics**, not text to copy. This book was **inspired by** those lists; it does not copy them.
+
+**Walkthrough.** After a weak KV loop, read Dynamo-shaped material and Cassandra's documented architecture — then **redraw blank**. After a weak feed loop, redraw hybrid fan-out without opening a company blog. [StaffEng](https://staffeng.com/) and [Engineering Ladders](https://www.engineeringladders.com/) for **scope**, not for boxes.
+
+**Working rule:** **read to redraw, not to recite.** If the page is a company tour, close it and open [Excalidraw](https://excalidraw.com/).
+
+### Summary: Additional Resources and Reading Materials
+
+The shelf is **diagramming** ([Excalidraw](https://excalidraw.com/), [diagrams.net](https://www.diagrams.net/), [Miro](https://miro.com/), [FigJam](https://www.figma.com/figjam/), [Mermaid](https://mermaid.js.org/)), **cloud blocks** (one DNS/CDN/LB, one compute, one gateway, one observability per sketch), and **data** ([PostgreSQL](https://www.postgresql.org/), [Redis](https://redis.io/), [S3](https://aws.amazon.com/s3/), [Kafka](https://kafka.apache.org/) / [SQS](https://aws.amazon.com/sqs/), search and vectors when the prompt needs them). Further reading is **DDIA**, **SRE books**, **Well-Architected**, vendor **docs**, and **timed mocks** — not company scripts, not [CodeSandboxes](https://codesandbox.io/). The book ends here: foundations, an optional interview add-on, applied designs, then this map. Go draw.
