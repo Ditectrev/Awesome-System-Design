@@ -694,6 +694,14 @@ We are so thankful for every contribution, which makes sure we can deliver top-n
     - [Cloud Building Blocks](#cloud-building-blocks)
     - [Datastores, Caches, and Queues](#datastores-caches-and-queues)
   - [Further Reading and Industry Publications](#further-reading-and-industry-publications)
+  - [One Cloud Per Sketch](#one-cloud-per-sketch)
+  - [Open Source vs Managed Services](#open-source-vs-managed-services)
+  - [A Default Interview Stack](#a-default-interview-stack)
+  - [Papers Worth Redrawing](#papers-worth-redrawing)
+  - [Icon Sets and C4 Views](#icon-sets-and-c4-views)
+  - [Practice Platforms vs Answer Keys](#practice-platforms-vs-answer-keys)
+  - [How This Book Maps to DDIA](#how-this-book-maps-to-ddia)
+  - [Keeping a Personal Diagram Library](#keeping-a-personal-diagram-library)
   - [Summary: Additional Resources and Reading Materials](#summary-additional-resources-and-reading-materials)
 
 ## Introduction to System Design
@@ -13226,6 +13234,164 @@ Books (concepts, not scripts): [Designing Data-Intensive Applications](https://d
 
 **Working rule:** **read to redraw, not to recite.** If the page is a company tour, close it and open [Excalidraw](https://excalidraw.com/).
 
+### One Cloud Per Sketch
+
+**You use this when** Cloud Building Blocks listed three clouds and your canvas now has [Amazon S3](https://aws.amazon.com/s3/) next to [Cloud SQL](https://cloud.google.com/sql) next to [Azure Front Door](https://azure.microsoft.com/products/frontdoor). Three vendors on one path is salad unless the prompt is multi-cloud.
+
+```mermaid
+flowchart TB
+  prompt[Prompt]
+  prompt --> one{One cloud?}
+  one -->|yes| aws[AWS nouns]
+  one -->|yes| gcp[GCP nouns]
+  one -->|yes| azure[Azure nouns]
+  one -->|edge only| cf[Cloudflare / Fastly]
+  one -->|no, mixed| salad[Logo salad]
+```
+
+*Pick **one** cloud's nouns for compute, store, queue, and observability. An independent edge ([Cloudflare](https://www.cloudflare.com/), [Fastly](https://www.fastly.com/)) can sit in front of any of them. Mixing three clouds on one sketch is not depth.*
+
+**Walkthrough.** Default in a loop: **AWS nouns** unless they said [Google Cloud](https://cloud.google.com/) or [Azure](https://azure.microsoft.com/). One path: [Amazon Route 53](https://aws.amazon.com/route53/) → [Amazon CloudFront](https://aws.amazon.com/cloudfront/) or [Cloudflare](https://www.cloudflare.com/) → [Elastic Load Balancing](https://aws.amazon.com/elasticloadbalancing/) → [Amazon EC2](https://aws.amazon.com/ec2/) / [AWS Lambda](https://aws.amazon.com/lambda/) → [Amazon RDS](https://aws.amazon.com/rds/) / [Amazon S3](https://aws.amazon.com/s3/) / [Amazon ElastiCache](https://aws.amazon.com/elasticache/) / [Amazon SQS](https://aws.amazon.com/sqs/) → [Amazon CloudWatch](https://aws.amazon.com/cloudwatch/). GCP twin: [Cloud DNS](https://cloud.google.com/dns) → [Cloud CDN](https://cloud.google.com/cdn) → [Cloud Load Balancing](https://cloud.google.com/load-balancing) → [GCE](https://cloud.google.com/compute) / [Cloud Run](https://cloud.google.com/run) → [Cloud SQL](https://cloud.google.com/sql) / [GCS](https://cloud.google.com/storage) / [Memorystore](https://cloud.google.com/memorystore) / [Pub/Sub](https://cloud.google.com/pubsub) → [Cloud Monitoring](https://cloud.google.com/monitoring). Azure twin: [Azure DNS](https://azure.microsoft.com/products/dns) → [Azure Front Door](https://azure.microsoft.com/products/frontdoor) → [Azure Load Balancer](https://azure.microsoft.com/products/load-balancer) → [Azure VMs](https://azure.microsoft.com/products/virtual-machines) / [Azure Functions](https://azure.microsoft.com/products/functions) → [Azure Database](https://azure.microsoft.com/products/azure-sql) / [Blob Storage](https://azure.microsoft.com/products/storage/blobs) / [Azure Cache for Redis](https://azure.microsoft.com/products/cache) / [Service Bus](https://azure.microsoft.com/products/service-bus) → [Azure Monitor](https://azure.microsoft.com/products/monitor). **Independents** that may sit beside any cloud: [Cloudflare](https://www.cloudflare.com/), [Fastly](https://www.fastly.com/), [Akamai](https://www.akamai.com/), [Auth0](https://auth0.com/), [Datadog](https://www.datadoghq.com/). If they ask "why not GCP?" say "same jobs, I am using one vendor's names so the path stays readable" — that is a trade-off, not ignorance.
+
+**Working rule:** **one cloud's nouns per sketch unless the prompt is multi-cloud.** An extra CDN in front is an edge choice, not a second cloud.
+
+### Open Source vs Managed Services
+
+**You use this when** Managed Building Blocks vs Running Your Own already named the fork and you still need the **product pair** you write on the box. Open source is a product you **run**. Managed is the same job with an **envelope** (backups, patches, multi-AZ) you **buy**.
+
+```mermaid
+flowchart LR
+  job[Job on the path]
+  job --> oss[Run the OSS]
+  job --> managed[Buy the envelope]
+```
+
+*Same job. Two products. In a 45-minute loop, managed is the default unless the prompt **is** the OSS system.*
+
+**Walkthrough.** Rows: [PostgreSQL](https://www.postgresql.org/) you run vs [Amazon RDS](https://aws.amazon.com/rds/) / [Amazon Aurora](https://aws.amazon.com/rds/aurora/) / [Cloud SQL](https://cloud.google.com/sql) / [Azure Database for PostgreSQL](https://azure.microsoft.com/products/postgresql) / [Neon](https://neon.tech/) / [Supabase](https://supabase.com/). Cache: [Redis](https://redis.io/) vs [Amazon ElastiCache](https://aws.amazon.com/elasticache/) / [Memorystore](https://cloud.google.com/memorystore) / [Azure Cache for Redis](https://azure.microsoft.com/products/cache) / [Redis Cloud](https://redis.io/cloud/). Log: [Apache Kafka](https://kafka.apache.org/) vs [Amazon MSK](https://aws.amazon.com/msk/) / [Confluent Cloud](https://www.confluent.io/confluent-cloud/) / [Redpanda](https://www.redpanda.com/) Cloud. Objects: [MinIO](https://min.io/) vs [Amazon S3](https://aws.amazon.com/s3/) / [GCS](https://cloud.google.com/storage) / [Azure Blob Storage](https://azure.microsoft.com/products/storage/blobs). Orchestration: [Kubernetes](https://kubernetes.io/) vs [Amazon EKS](https://aws.amazon.com/eks/) / [GKE](https://cloud.google.com/kubernetes-engine) / [AKS](https://azure.microsoft.com/products/kubernetes-service). Metrics: [Prometheus](https://prometheus.io/) + [Grafana](https://grafana.com/) vs [Amazon CloudWatch](https://aws.amazon.com/cloudwatch/) / [Google Cloud Monitoring](https://cloud.google.com/monitoring) / [Datadog](https://www.datadoghq.com/). Search: [OpenSearch](https://opensearch.org/) vs [Amazon OpenSearch Service](https://aws.amazon.com/opensearch-service/). **Interview:** say "managed [PostgreSQL](https://www.postgresql.org/) unless we are designing the store." **Homework / Design a Message Queue:** you **are** designing the OSS; managed is then the wrap-up ("or buy [MSK](https://aws.amazon.com/msk/)"). Do not run [Kafka](https://kafka.apache.org/) and also draw [Amazon SQS](https://aws.amazon.com/sqs/) for the same job.
+
+**Working rule:** **name the job, then pick run-it or buy-the-envelope.** Two products for one job is salad. Designing the primitive is the one time you skip the envelope.
+
+### A Default Interview Stack
+
+**You use this when** Datastores, Caches, and Queues named the shelf and you still freeze on **which** box to draw first. This heading is **one boring path** you can defend in 45 minutes. Promote a box only when estimates say so.
+
+```mermaid
+flowchart LR
+  client[Client]
+  cdn[CDN]
+  lb[Load balancer]
+  app[Stateless app]
+  pg[(PostgreSQL)]
+  redis[(Redis)]
+  s3[(S3)]
+  q[SQS]
+  client --> cdn --> lb --> app
+  app --> pg
+  app --> redis
+  app --> s3
+  app -.-> q
+```
+
+*Client → CDN → LB → stateless app → [PostgreSQL](https://www.postgresql.org/). [Redis](https://redis.io/) beside reads. [Amazon S3](https://aws.amazon.com/s3/) for blobs. [Amazon SQS](https://aws.amazon.com/sqs/) when the user should not wait. That is the whole default.*
+
+**Walkthrough.** Canvas: [Excalidraw](https://excalidraw.com/). Edge: [Amazon CloudFront](https://aws.amazon.com/cloudfront/) or [Cloudflare](https://www.cloudflare.com/). LB: [Elastic Load Balancing](https://aws.amazon.com/elasticloadbalancing/) or [NGINX](https://nginx.org/). App: stateless replicas on [Amazon EC2](https://aws.amazon.com/ec2/) / [Amazon EKS](https://aws.amazon.com/eks/) / [AWS Lambda](https://aws.amazon.com/lambda/) — pick **one**. Rows: [PostgreSQL](https://www.postgresql.org/) ([Amazon RDS](https://aws.amazon.com/rds/) if you want the envelope). Cache: [Redis](https://redis.io/) ([Amazon ElastiCache](https://aws.amazon.com/elasticache/)). Blobs: [Amazon S3](https://aws.amazon.com/s3/). Async: [Amazon SQS](https://aws.amazon.com/sqs/); step up to [Apache Kafka](https://kafka.apache.org/) / [Amazon MSK](https://aws.amazon.com/msk/) when many consumers need the same log. Observability: [Amazon CloudWatch](https://aws.amazon.com/cloudwatch/) or [Prometheus](https://prometheus.io/) + [Grafana](https://grafana.com/) + [OpenTelemetry](https://opentelemetry.io/). Auth if asked: [Amazon Cognito](https://aws.amazon.com/cognito/) / [Auth0](https://auth0.com/) / sessions in [Redis](https://redis.io/). Search / vectors / graph stay **off** the default until the prompt names them. This stack is **AWS-shaped** on purpose (One Cloud Per Sketch). Swap the nouns, keep the jobs.
+
+**Working rule:** **start boring; promote on a number.** A unique architecture you cannot defend loses to [PostgreSQL](https://www.postgresql.org/) plus [Redis](https://redis.io/) plus a because.
+
+### Papers Worth Redrawing
+
+**You use this when** Further Reading listed books and you still want a **short public paper** as a picture, not a recitation. These are **diagrams to redraw blank**. They are not company case studies and not a script for minute one.
+
+```mermaid
+flowchart LR
+  paper[Public paper]
+  paper --> boxes[Boxes on a blank canvas]
+  boxes --> keep[Levers you can name]
+  paper --> skip[Recitation]
+```
+
+*Read, close the PDF, redraw. If you cannot draw it without the paper, you memorized a tour.*
+
+**Walkthrough.** **Quorum / hinted handoff:** the public [Dynamo paper](https://www.allthingsdistributed.com/2007/10/amazons_dynamo.html) — then Design a Key-Value Store. **Wide-column / tablets / SSTables:** [Bigtable](https://research.google.com/archive/bigtable.html) — then Databases + LSM Trees. **Chunkservers + a small master:** [The Google File System](https://research.google.com/archive/gfs.html) — then chunk vs metadata (Design Dropbox is a different problem; do not paste GFS onto it). **Leader, log, elections:** [Raft](https://raft.github.io/) ([the paper](https://raft.github.io/raft.pdf)) — then Consensus and Leader Election. **Partitioned log + consumer groups:** [Kafka design](https://kafka.apache.org/documentation/#design) — then Design a Message Queue. **Map then reduce:** [MapReduce](https://research.google.com/archive/mapreduce.html) — then Batch vs Stream. **CRDTs:** [crdt.tech](https://crdt.tech/) — then Design Google Docs. Optional and denser: [Spanner](https://research.google.com/archive/spanner.html) if clocks still hurt — do not open a junior loop with TrueTime. Indexes of public talks: [Papers We Love](https://paperswelove.org/), [USENIX](https://www.usenix.org/). After a paper, redraw on [Excalidraw](https://excalidraw.com/) with **this book's nouns**, not the paper's cluster names.
+
+**Working rule:** **paper → blank canvas → levers.** A unique architecture recited from a PDF is still a tour.
+
+### Icon Sets and C4 Views
+
+**You use this when** Diagramming listed icon packs and you still hunt a perfect stencil mid-loop. **Live:** rectangles. **Homework:** [C4 model](https://c4model.com/) views plus icons **after** the path is labeled.
+
+```mermaid
+flowchart TB
+  live[Live loop]
+  live --> rect[Rectangles plus labels]
+  hw[Homework]
+  hw --> c4[C4: context, container, component]
+  hw --> icons[Cloud / CNCF icons]
+```
+
+*C4 is four zoom levels, not four tools. Icons are a legend for a finished path. Neither belongs in the first five minutes.*
+
+**Walkthrough.** **C4** ([c4model.com](https://c4model.com/)): **context** (people + one system), **container** (apps, stores, queues — this book's usual sketch), **component** (inside one container; skip in a 45-minute loop), **code** (almost never here). Draw C4 in [Structurizr](https://structurizr.com/) / [Structurizr DSL](https://docs.structurizr.com/dsl), [IcePanel](https://icepanel.io/), [C4-PlantUML](https://github.com/plantuml-stdlib/C4-PlantUML), or [Mermaid](https://mermaid.js.org/syntax/c4.html) C4. **Icons:** [AWS architecture icons](https://aws.amazon.com/architecture/icons/), [Google Cloud icons](https://cloud.google.com/icons), [Azure architecture icons](https://learn.microsoft.com/en-us/azure/architecture/icons/), [CNCF artwork](https://github.com/cncf/artwork) inside [diagrams.net](https://www.diagrams.net/) / [draw.io](https://www.drawio.com/) / [Cloudcraft](https://www.cloudcraft.co/) / [IcePanel](https://icepanel.io/). Live loop still [Excalidraw](https://excalidraw.com/) rectangles — Diagramming Under Time Pressure already said so. A box labeled `object store` beats an unlabeled [Amazon S3](https://aws.amazon.com/s3/) stencil. If you use icons, **one set** (One Cloud Per Sketch).
+
+**Working rule:** **path first, C4 zoom second, icons last.** A stencil with no job is still salad.
+
+### Practice Platforms vs Answer Keys
+
+**You use this when** Further Reading listed practice sites and you are **reading endings** instead of **running the loop**. A **platform** is a timed canvas with a human (or a clock). An **answer key** is a finished unique architecture. Keys are checklists of **topics**, not scripts.
+
+```mermaid
+flowchart TB
+  prep[Prep]
+  prep --> timed[Timed blank canvas]
+  prep --> key[Answer key]
+  timed --> signal[Signal: path plus trade-offs]
+  key --> script[Script: a unique architecture]
+```
+
+*Mocks score the conversation. Keys name topics to practice. Reciting a key is What Not to Memorize.*
+
+**Walkthrough.** **Timed platforms:** [interviewing.io](https://interviewing.io/), [Pramp](https://www.pramp.com/), [Hello Interview](https://www.hellointerview.com/), [Exponent](https://www.tryexponent.com/), [Karat](https://karat.com/) — 45 minutes, shared [Excalidraw](https://excalidraw.com/) / [CoderPad](https://coderpad.io/) / [FigJam](https://www.figma.com/figjam/). Book a mock in week four of the 30-day plan. **Topic catalogs** (not scripts): [Educative](https://www.educative.io/), [ByteByteGo](https://bytebytego.com/), [System Design Primer](https://github.com/donnemartin/system-design-primer), [awesome-system-design-resources](https://github.com/ashishps1/awesome-system-design-resources). Use them to pick **tomorrow's prompt**, then close the tab and draw. If a page is a company tour, it is an answer key — close it (Further Reading's working rule). Record yourself on [interviewing.io](https://interviewing.io/) / a phone and watch **silence and skipped wrap-up**, not whether your boxes match a blog.
+
+**Working rule:** **timed blank canvas beats a memorized unique architecture.** A key is a topic list. It is not the loop.
+
+### How This Book Maps to DDIA
+
+**You use this when** Further Reading named [Designing Data-Intensive Applications](https://dataintensive.net/) and you want **which chapter of this book** a DDIA part feeds. DDIA is **why the store works**. This book is **the canvas**. They are not copies of each other.
+
+```mermaid
+flowchart LR
+  ddia[DDIA: how data systems work]
+  book[This book: how you draw them]
+  ddia --> depth[Read a part]
+  depth --> book
+  book --> sketch[Redraw the path]
+```
+
+*[DDIA](https://dataintensive.net/) for depth after a weak loop. This book for the request path, the tools, and the 45-minute sequence. Do not recite Kleppmann in minute one.*
+
+**Walkthrough.** DDIA reliability / scalability / maintainability → Large-Scale Systems. Data models, storage engines, encoding → Databases and Storage, API schemas, LSM vs B-Trees. Replication, partitioning, transactions → Databases (and Design a Key-Value Store). The trouble with distributed systems, consistency, consensus → Distributed Systems, Raft in Papers Worth Redrawing. Batch and streams → Architectural Patterns plus Message Queues. This book then adds what DDIA is not trying to be: **Caching**, **Security**, **Monitoring**, **Payments**, **AI/ML**, the **optional interview add-on**, and **applied Design X** sketches. After a DDIA chapter, redraw the matching heading on [Excalidraw](https://excalidraw.com/) with **this book's product names** ([PostgreSQL](https://www.postgresql.org/), [Apache Kafka](https://kafka.apache.org/), [Redis](https://redis.io/)) — not a unique architecture from the book's examples. [Database Internals](https://www.databass.dev/) is the storage-engine zoom; [Understanding Distributed Systems](https://understandingdistributed.systems/) is the shorter distributed zoom.
+
+**Working rule:** **DDIA for why; this book for the canvas.** If you cannot draw the path without quoting the book, you are reciting.
+
+### Keeping a Personal Diagram Library
+
+**You use this when** How We Practice named [Excalidraw](https://excalidraw.com/) and your downloads folder is twenty untitled PNGs. A **library** is **named files you can reopen**. It is not a folder of company tours.
+
+```mermaid
+flowchart TB
+  pattern[One pattern]
+  pattern --> file["Named .excalidraw or .mmd"]
+  file --> redraw[Redraw from blank]
+  file --> rust[Stale screenshot]
+```
+
+*One file per pattern. Redraw blank on a timer. A screenshot you cannot recreate is rust.*
+
+**Walkthrough.** Store: a private [GitHub](https://github.com/) repo, [Excalidraw+](https://plus.excalidraw.com/), [diagrams.net](https://www.diagrams.net/) files in [Google Drive](https://www.google.com/drive/), or [Obsidian](https://obsidian.md/) / [Notion](https://www.notion.com/) pages that embed [Mermaid](https://mermaid.js.org/). Folders that match this book: `request-path`, `cache-aside`, `fan-out`, `outbox`, `quorum`, `rate-limit`, `upload-to-s3`. Name the file after the **job**, not a company. After a mock, export the [Excalidraw](https://excalidraw.com/) / [CoderPad](https://coderpad.io/) board into the right folder and write three lines: what you clarified, which box you promoted, which failure you named. **Do not** paste answer keys into the library (Practice Platforms vs Answer Keys). Once a month, pick a file, hide it, redraw in 15 minutes. If you cannot, delete the file — it was a tour. [PlantUML](https://plantuml.com/) / [Structurizr](https://structurizr.com/) belong here for homework C4, not for live loops.
+
+**Working rule:** **named pattern, blank redraw, delete rust.** The library is muscle. It is not a script.
+
 ### Summary: Additional Resources and Reading Materials
 
-The shelf is **diagramming** ([Excalidraw](https://excalidraw.com/), [diagrams.net](https://www.diagrams.net/), [Miro](https://miro.com/), [FigJam](https://www.figma.com/figjam/), [Mermaid](https://mermaid.js.org/)), **cloud blocks** (one DNS/CDN/LB, one compute, one gateway, one observability per sketch), and **data** ([PostgreSQL](https://www.postgresql.org/), [Redis](https://redis.io/), [S3](https://aws.amazon.com/s3/), [Kafka](https://kafka.apache.org/) / [SQS](https://aws.amazon.com/sqs/), search and vectors when the prompt needs them). Further reading is **DDIA**, **SRE books**, **Well-Architected**, vendor **docs**, and **timed mocks** — not company scripts, not [CodeSandboxes](https://codesandbox.io/). The book ends here: foundations, an optional interview add-on, applied designs, then this map. Go draw.
+The shelf is **diagramming** ([Excalidraw](https://excalidraw.com/), [diagrams.net](https://www.diagrams.net/), [Miro](https://miro.com/), [FigJam](https://www.figma.com/figjam/), [Mermaid](https://mermaid.js.org/)), **cloud blocks** (one DNS/CDN/LB, one compute, one gateway, one observability per sketch), and **data** ([PostgreSQL](https://www.postgresql.org/), [Redis](https://redis.io/), [S3](https://aws.amazon.com/s3/), [Kafka](https://kafka.apache.org/) / [SQS](https://aws.amazon.com/sqs/), search and vectors when the prompt needs them). Further reading is **DDIA**, **SRE books**, **Well-Architected**, vendor **docs**, and **timed mocks** — not company scripts, not [CodeSandboxes](https://codesandbox.io/). Extras (short pictures): **one cloud per sketch**, **open source vs managed**, a **default interview stack**, **papers you redraw**, **C4 plus icons after the path**, **practice platforms vs answer keys**, **how this book maps to DDIA**, a **personal diagram library**. The book ends here: foundations, an optional interview add-on, applied designs, then this map. Go draw.

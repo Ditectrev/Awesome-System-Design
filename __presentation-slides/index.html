@@ -15604,6 +15604,228 @@ flowchart TB
 
 ---
 
+### One Cloud Per Sketch <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### One Cloud Per Sketch <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  prompt[Prompt]
+  prompt --> one{One cloud?}
+  one -->|yes| aws[AWS nouns]
+  one -->|yes| gcp[GCP nouns]
+  one -->|yes| azure[Azure nouns]
+  one -->|edge only| cf[Cloudflare / Fastly]
+  one -->|no, mixed| salad[Logo salad]
+```
+
+*Pick one cloud's nouns. An independent edge can sit in front. Mixing three clouds is not depth.*
+
+---
+
+### One Cloud Per Sketch <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when Cloud Building Blocks listed three clouds and the canvas mixed them <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Default AWS nouns, or the GCP / Azure twin; [Cloudflare](https://www.cloudflare.com/) / [Fastly](https://www.fastly.com/) may sit in front of any <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: one cloud's nouns per sketch unless the prompt is multi-cloud <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Open Source vs Managed Services <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Open Source vs Managed Services <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  job[Job on the path]
+  job --> oss[Run the OSS]
+  job --> managed[Buy the envelope]
+```
+
+*Same job. Two products. Managed is the interview default unless you are designing the primitive.*
+
+---
+
+### Open Source vs Managed Services <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when managed vs run-your-own still needs the product pair on the box <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [PostgreSQL](https://www.postgresql.org/) vs [Amazon RDS](https://aws.amazon.com/rds/); [Kafka](https://kafka.apache.org/) vs [Amazon MSK](https://aws.amazon.com/msk/); [Redis](https://redis.io/) vs [ElastiCache](https://aws.amazon.com/elasticache/) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: name the job, then pick run-it or buy-the-envelope <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### A Default Interview Stack <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### A Default Interview Stack <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  client[Client]
+  cdn[CDN]
+  lb[Load balancer]
+  app[Stateless app]
+  pg[(PostgreSQL)]
+  redis[(Redis)]
+  s3[(S3)]
+  q[SQS]
+  client --> cdn --> lb --> app
+  app --> pg
+  app --> redis
+  app --> s3
+  app -.-> q
+```
+
+*Client → CDN → LB → app → PostgreSQL. Redis, S3, SQS when the path needs them.*
+
+---
+
+### A Default Interview Stack <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when the shelf is full and you freeze on which box to draw first <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [Excalidraw](https://excalidraw.com/), [CloudFront](https://aws.amazon.com/cloudfront/) / [Cloudflare](https://www.cloudflare.com/), [PostgreSQL](https://www.postgresql.org/), [Redis](https://redis.io/), [S3](https://aws.amazon.com/s3/), [SQS](https://aws.amazon.com/sqs/) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: start boring; promote on a number <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Papers Worth Redrawing <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Papers Worth Redrawing <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  paper[Public paper]
+  paper --> boxes[Boxes on a blank canvas]
+  boxes --> keep[Levers you can name]
+  paper --> skip[Recitation]
+```
+
+*Read, close the PDF, redraw. A unique architecture recited from a paper is still a tour.*
+
+---
+
+### Papers Worth Redrawing <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when books are not enough and you want a short public paper as a picture <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [Dynamo](https://www.allthingsdistributed.com/2007/10/amazons_dynamo.html), [Bigtable](https://research.google.com/archive/bigtable.html), [GFS](https://research.google.com/archive/gfs.html), [Raft](https://raft.github.io/), [Kafka design](https://kafka.apache.org/documentation/#design), [MapReduce](https://research.google.com/archive/mapreduce.html), [crdt.tech](https://crdt.tech/) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: paper → blank canvas → levers <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Icon Sets and C4 Views <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Icon Sets and C4 Views <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  live[Live loop]
+  live --> rect[Rectangles plus labels]
+  hw[Homework]
+  hw --> c4[C4: context, container, component]
+  hw --> icons[Cloud / CNCF icons]
+```
+
+*C4 is four zoom levels. Icons are a legend for a finished path. Neither is the first five minutes.*
+
+---
+
+### Icon Sets and C4 Views <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when icon packs are on the shelf and you still hunt a stencil mid-loop <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* [C4 model](https://c4model.com/), [Structurizr](https://structurizr.com/), [IcePanel](https://icepanel.io/); [AWS](https://aws.amazon.com/architecture/icons/) / [GCP](https://cloud.google.com/icons) / [Azure](https://learn.microsoft.com/en-us/azure/architecture/icons/) / [CNCF](https://github.com/cncf/artwork) icons for homework <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: path first, C4 zoom second, icons last <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Practice Platforms vs Answer Keys <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Practice Platforms vs Answer Keys <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  prep[Prep]
+  prep --> timed[Timed blank canvas]
+  prep --> key[Answer key]
+  timed --> signal[Signal: path plus trade-offs]
+  key --> script[Script: a unique architecture]
+```
+
+*Mocks score the conversation. Keys name topics. Reciting a key is not the loop.*
+
+---
+
+### Practice Platforms vs Answer Keys <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when practice sites are a pile of endings instead of a clock <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Timed: [interviewing.io](https://interviewing.io/), [Pramp](https://www.pramp.com/), [Hello Interview](https://www.hellointerview.com/), [Exponent](https://www.tryexponent.com/), [Karat](https://karat.com/). Catalogs: [Educative](https://www.educative.io/), [ByteByteGo](https://bytebytego.com/), [Primer](https://github.com/donnemartin/system-design-primer) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: timed blank canvas beats a memorized unique architecture <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### How This Book Maps to DDIA <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### How This Book Maps to DDIA <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart LR
+  ddia[DDIA: how data systems work]
+  book[This book: how you draw them]
+  ddia --> depth[Read a part]
+  depth --> book
+  book --> sketch[Redraw the path]
+```
+
+*DDIA for why. This book for the canvas. Do not recite Kleppmann in minute one.*
+
+---
+
+### How This Book Maps to DDIA <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when [DDIA](https://dataintensive.net/) is on the shelf and you want which chapter of this book it feeds <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Storage / replication / transactions → Databases; distributed trouble → Distributed Systems; batch and streams → Queues; this book also has cache, security, monitoring, payments, AI, interviews, Design X <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: DDIA for why; this book for the canvas <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
+### Keeping a Personal Diagram Library <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+---
+
+### Keeping a Personal Diagram Library <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+```mermaid
+flowchart TB
+  pattern[One pattern]
+  pattern --> file[Named file]
+  file --> redraw[Redraw from blank]
+  file --> rust[Stale screenshot]
+```
+
+*One file per pattern. Redraw blank on a timer. A screenshot you cannot recreate is rust.*
+
+---
+
+### Keeping a Personal Diagram Library <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* You use this when How We Practice named [Excalidraw](https://excalidraw.com/) and downloads is twenty untitled PNGs <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Private [GitHub](https://github.com/) / [Excalidraw+](https://plus.excalidraw.com/) / [Obsidian](https://obsidian.md/) / [Notion](https://www.notion.com/); folders named after jobs, not companies <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Working rule: named pattern, blank redraw, delete rust <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+
+---
+
 ### Summary: Additional Resources and Reading Materials <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
 
 ---
@@ -15612,6 +15834,7 @@ flowchart TB
 
 * The shelf is diagramming ([Excalidraw](https://excalidraw.com/), [diagrams.net](https://www.diagrams.net/), [Miro](https://miro.com/), [FigJam](https://www.figma.com/figjam/), [Mermaid](https://mermaid.js.org/)), cloud … <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
 * Further reading is DDIA, SRE books, Well-Architected, vendor docs, and timed mocks — not company scripts, not [CodeSandboxes](https://codesandbox.io/). <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Extras: one cloud, open vs managed, default stack, papers to redraw, C4 plus icons, practice vs keys, DDIA map, personal library <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
 * The book ends here: foundations, an optional interview add-on, applied designs, then this map. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
 * Go draw. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
         </textarea>
