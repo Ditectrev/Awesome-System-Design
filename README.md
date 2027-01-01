@@ -708,6 +708,8 @@ We are so thankful for every contribution, which makes sure we can deliver top-n
 
 System design is how you choose components, contracts, and operational qualities so a product still works as load, data, and failure grow. This chapter defines the skill, names the problem it solves, separates it from software design and architecture, and shows the building blocks and canvases we will keep naming. We then show how the rest of this book is organized: foundations first, then an optional interview add-on, then applied designs such as Design Netflix and Design Twitter. The next chapter is Large-Scale Systems: Scalability, Availability, Reliability, and Performance.
 
+Read the figure **left to right**. It is **one click** — a browser or app asking for a page — not a [Kubernetes](https://kubernetes.io/) cluster and not a process diagram. **Solid** arrows are the hop the user still waits on: Client → DNS → load balancer → service → datastore or cache. The **dotted** arrow is a queue of background work they do **not** wait for (email, thumbnails, a worker after the response).
+
 ```mermaid
 flowchart LR
   client[Client]
@@ -717,13 +719,13 @@ flowchart LR
   store[(Datastore)]
   cache[(Cache)]
   q[Queue]
-  client --> dns --> lb --> app
-  app --> store
-  app --> cache
-  app -.-> q
+  client -->|"user waits"| dns --> lb --> app
+  app -->|"user waits"| store
+  app -->|"user waits"| cache
+  app -.->|"does not wait"| q
 ```
 
-*A system is a request path plus the async fork, not a process. Draw this in [Excalidraw](https://excalidraw.com/) before you name [Kubernetes](https://kubernetes.io/).*
+*Solid arrows: the user is still waiting. Dotted queue: work continues after the click. Draw this in [Excalidraw](https://excalidraw.com/) before you name [Kubernetes](https://kubernetes.io/).*
 
 
 ### What is System Design?
@@ -1036,31 +1038,33 @@ The later optional chapter **Clarify Functional and Non-Functional Requirements*
 
 ### The Request Path You Always Draw
 
-**You use this when** someone asks "what is the system?" and you are tempted to open with a product logo. The answer is a **path**: who talks to whom, in order, for one request.
+**You use this when** someone asks "what is the system?" and you are tempted to open with a product logo. The answer is a **path**: who talks to whom, in order, for **one click**. That is the same left-to-right picture as the first figure in this chapter — not a [Kubernetes](https://kubernetes.io/) cluster.
 
 ```mermaid
 flowchart LR
-  user[User]
+  client[Client]
   dns[DNS]
   cdn[CDN / edge]
   lb[Load balancer]
   app[Stateless app]
-  cache[Cache]
+  cache[(Cache)]
   db[(Datastore)]
-  user --> dns --> cdn --> lb --> app
-  app --> cache
-  app --> db
+  q[Queue]
+  client -->|"user waits"| dns --> cdn --> lb --> app
+  app -->|"user waits"| cache
+  app -->|"user waits"| db
+  app -.->|"does not wait"| q
 ```
 
-*One read. Name every hop. Later chapters own the hops; this heading owns the habit of drawing them in this order.*
+*Same click as the opener, with the edge hop named. Solid: the user waits. Dotted queue: they do not. Later chapters own the hops; this heading owns the habit of drawing them in this order.*
 
-**Walkthrough.** A browser (or mobile app) asks DNS for a name ([Amazon Route 53](https://aws.amazon.com/route53/), [Cloudflare DNS](https://www.cloudflare.com/application-services/products/dns/)). The name often points at an edge ([Cloudflare](https://www.cloudflare.com/), [Amazon CloudFront](https://aws.amazon.com/cloudfront/)). The edge forwards to a load balancer ([AWS Elastic Load Balancing](https://aws.amazon.com/elasticloadbalancing/), [NGINX](https://nginx.org/), [Envoy](https://www.envoyproxy.io/)). The balancer picks a **stateless** replica. That replica looks in a cache ([Redis](https://redis.io/), [Memcached](https://memcached.org/)) and, on miss, in a datastore ([PostgreSQL](https://www.postgresql.org/), [Amazon DynamoDB](https://aws.amazon.com/dynamodb/)). Writes may fork to a queue ([Apache Kafka](https://kafka.apache.org/), [Amazon SQS](https://aws.amazon.com/sqs/)) so the user is not held hostage by email or thumbnails.
+**Walkthrough.** A browser (or mobile app) — the **Client** on the opener — asks DNS for a name ([Amazon Route 53](https://aws.amazon.com/route53/), [Cloudflare DNS](https://www.cloudflare.com/application-services/products/dns/)). The name often points at an edge ([Cloudflare](https://www.cloudflare.com/), [Amazon CloudFront](https://aws.amazon.com/cloudfront/)). If it does not, skip the CDN box; the opener did. The edge forwards to a load balancer ([AWS Elastic Load Balancing](https://aws.amazon.com/elasticloadbalancing/), [NGINX](https://nginx.org/), [Envoy](https://www.envoyproxy.io/)). The balancer picks a **stateless** replica — the **Service** box on the opener. That replica looks in a cache ([Redis](https://redis.io/), [Memcached](https://memcached.org/)) and, on miss, in a datastore ([PostgreSQL](https://www.postgresql.org/), [Amazon DynamoDB](https://aws.amazon.com/dynamodb/)). Those are the **solid** hops the user still waits on. Writes may fork to a queue ([Apache Kafka](https://kafka.apache.org/), [Amazon SQS](https://aws.amazon.com/sqs/)) so the user is not held hostage by email or thumbnails. That **dotted** fork is the same Queue as the first figure: background work they do **not** wait for.
 
-You do not need every hop on day one. You **do** need to know which hop you skipped and why. Skipping DNS is how failover TTLs surprise you. Skipping the cache is how you "fix" load by adding app replicas that all hammer the same primary.
+You do not need every hop on day one. You **do** need to know which hop you skipped and why. Skipping DNS is how failover TTLs surprise you. Skipping the cache is how you "fix" load by adding app replicas that all hammer the same primary. Skipping the dotted queue is how a thumbnail job holds the click open.
 
 Draw this in [Excalidraw](https://excalidraw.com/). Networking, Caching, Databases, and Message Queues are the chapters that fill the boxes. This chapter is the empty path you will reuse.
 
-**Working rule:** one request, left to right, every hop named. If you cannot say what a miss does at a hop, that hop is decoration.
+**Working rule:** one request, left to right, every hop named. Solid arrows are the hop the user waits on. The dotted queue is background. If you cannot say what a miss does at a hop, that hop is decoration.
 
 ### Trade-offs You Will Keep Making
 

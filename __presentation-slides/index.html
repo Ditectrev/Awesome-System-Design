@@ -40,13 +40,28 @@
 ```mermaid
 flowchart LR
   client[Client]
+  dns[DNS]
   lb[Load balancer]
   app[Service]
   store[(Datastore)]
-  client --> lb --> app --> store
+  cache[(Cache)]
+  q[Queue]
+  client -->|"user waits"| dns --> lb --> app
+  app -->|"user waits"| store
+  app -->|"user waits"| cache
+  app -.->|"does not wait"| q
 ```
 
-*System design is the working path: components, contracts, operational qualities. Draw it in Excalidraw.*
+*Solid arrows: the user is still waiting. Dotted queue: work continues after the click. One click, left to right — not Kubernetes.*
+
+---
+
+## Introduction to System Design <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
+
+* One click, read left to right — not a [Kubernetes](https://kubernetes.io/) cluster <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Solid arrows: hops the user still waits on (Client → DNS → load balancer → service → datastore or cache) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Dotted queue: background work they do not wait for (email, thumbnails, a worker) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Draw this in [Excalidraw](https://excalidraw.com/) before you name a product <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
 
 ---
 
@@ -101,13 +116,13 @@ flowchart LR
   store[(Datastore)]
   cache[(Cache)]
   q[Queue]
-  client --> dns --> lb --> app
-  app --> store
-  app --> cache
-  app -.-> q
+  client -->|"user waits"| dns --> lb --> app
+  app -->|"user waits"| store
+  app -->|"user waits"| cache
+  app -.->|"does not wait"| q
 ```
 
-*A system is a request path plus the async fork — not a process and not a logo collage.*
+*Solid arrows: the user is still waiting. Dotted queue: work continues after the click. One click, left to right — not a process and not a logo collage.*
 
 ---
 
@@ -514,26 +529,29 @@ flowchart TB
 
 ```mermaid
 flowchart LR
-  user[User]
+  client[Client]
   dns[DNS]
   cdn[CDN / edge]
   lb[Load balancer]
   app[Stateless app]
-  cache[Cache]
+  cache[(Cache)]
   db[(Datastore)]
-  user --> dns --> cdn --> lb --> app
-  app --> cache
-  app --> db
+  q[Queue]
+  client -->|"user waits"| dns --> cdn --> lb --> app
+  app -->|"user waits"| cache
+  app -->|"user waits"| db
+  app -.->|"does not wait"| q
 ```
 
-*One read. Name every hop. Later chapters own the hops; this heading owns the habit of drawing them in this order.*
+*Same click as the opener, with the edge hop named. Solid: the user waits. Dotted queue: they do not.*
 
 ---
 
 ### The Request Path You Always Draw <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
 
 * You use this when someone asks "what is the system?" and you are tempted to open with a product logo. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
-* One read. Name every hop. Later chapters own the hops; this heading owns the habit of drawing them in this order. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Same click as the opener, left to right — not a [Kubernetes](https://kubernetes.io/) cluster. CDN is an extra hop; skip it if the opener did. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Solid arrows: hops the user waits on. Dotted queue: background they do not wait for. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
 * Working rule: one request, left to right, every hop named. If you cannot say what a miss does at a hop, that hop is decoration. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
 
 ---
