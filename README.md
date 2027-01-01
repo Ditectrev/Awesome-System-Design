@@ -732,7 +732,7 @@ flowchart LR
 
 **System design** is the work of choosing components, contracts, and operational qualities so a product can meet its requirements as load, data, and failure grow. A system is not one process. It is clients, DNS, load balancing, application services, datastores, caches, asynchronous pipelines, and the telemetry that tells you the path is sick.
 
-The job on a product team is not to "use the cloud." The job is to wrap a request path you can test, operate, and change: who calls, what the contract is, where data lives, and what happens when a box dies.
+The job on a product team is not to "use the cloud." The job is to wrap a request path you can test, operate, and change: who calls, what the contract is, where data lives, and what happens if a service or database goes down.
 
 ```mermaid
 flowchart TB
@@ -760,7 +760,7 @@ A few words we will keep using:
 - Not a logo collage. Naming [Kubernetes](https://kubernetes.io/) without a request path is not a design. "Reads go through [Redis](https://redis.io/) with a 30-second TTL because the feed is read-heavy and a slightly stale post is acceptable" is a design.
 - Not a coding exercise. You may sketch a tiny interface or a schema. You will not implement a service in this book. There are no [CodeSandboxes](https://codesandbox.io/). You practice by drawing, estimating, and naming real products on purpose.
 
-System design is trade-offs under constraints. "Put [Redis](https://redis.io/) and [Apache Kafka](https://kafka.apache.org/) everywhere" is not a design. The rest of this book trains the sentence that picks.
+System design is trade-offs under constraints. "Put [Redis](https://redis.io/) and [Apache Kafka](https://kafka.apache.org/) everywhere" is not a design. The rest of this book trains you to pick one option and say why.
 
 ### What Problem System Design Solves
 
