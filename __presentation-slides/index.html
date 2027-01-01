@@ -52,7 +52,7 @@ flowchart LR
   app -.->|"does not wait"| q
 ```
 
-*Solid arrows: the user is still waiting. Dotted queue: work continues after the click. One click, left to right — not a process diagram.*
+*A typical system design. The chart can be created using [Excalidraw](https://excalidraw.com/).*
 
 ---
 
@@ -61,7 +61,7 @@ flowchart LR
 * One click, read left to right — not a process diagram <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
 * Solid arrows: hops the user still waits on (Client → DNS → load balancer → service → datastore or cache) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
 * Dotted queue: background work they do not wait for (email, thumbnails, a worker) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
-* Draw this in [Excalidraw](https://excalidraw.com/) before you name a product <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* The chart can be created using [Excalidraw](https://excalidraw.com/) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
 
 ---
 

@@ -725,7 +725,7 @@ flowchart LR
   app -.->|"does not wait"| q
 ```
 
-*Solid arrows: the user is still waiting. Dotted queue: work continues after the click. Draw this in [Excalidraw](https://excalidraw.com/) before you name a product.*
+*A typical system design. The chart can be created using [Excalidraw](https://excalidraw.com/).*
 
 
 ### What is System Design?
