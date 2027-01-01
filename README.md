@@ -708,7 +708,7 @@ We are so thankful for every contribution, which makes sure we can deliver top-n
 
 System design is how you choose components, contracts, and operational qualities so a product still works as load, data, and failure grow. This chapter defines the skill, names the problem it solves, separates it from software design and architecture, and shows the building blocks and canvases we will keep naming. We then show how the rest of this book is organized: foundations first, then an optional interview add-on, then applied designs such as Design Netflix and Design Twitter. The next chapter is Large-Scale Systems: Scalability, Availability, Reliability, and Performance.
 
-Read the figure **left to right**. It is **one click** — a browser or app asking for a page — not a [Kubernetes](https://kubernetes.io/) cluster and not a process diagram. **Solid** arrows are the hop the user still waits on: Client → DNS → load balancer → service → datastore or cache. The **dotted** arrow is a queue of background work they do **not** wait for (email, thumbnails, a worker after the response).
+Read the figure **left to right**. It is **one click** — a browser or app asking for a page — not a process diagram. **Solid** arrows are the hop the user still waits on: Client → DNS → load balancer → service → datastore or cache. The **dotted** arrow is a queue of background work they do **not** wait for (email, thumbnails, a worker after the response).
 
 ```mermaid
 flowchart LR
@@ -725,7 +725,7 @@ flowchart LR
   app -.->|"does not wait"| q
 ```
 
-*Solid arrows: the user is still waiting. Dotted queue: work continues after the click. Draw this in [Excalidraw](https://excalidraw.com/) before you name [Kubernetes](https://kubernetes.io/).*
+*Solid arrows: the user is still waiting. Dotted queue: work continues after the click. Draw this in [Excalidraw](https://excalidraw.com/) before you name a product.*
 
 
 ### What is System Design?
@@ -1038,7 +1038,7 @@ The later optional chapter **Clarify Functional and Non-Functional Requirements*
 
 ### The Request Path You Always Draw
 
-**You use this when** someone asks "what is the system?" and you are tempted to open with a product logo. The answer is a **path**: who talks to whom, in order, for **one click**. That is the same left-to-right picture as the first figure in this chapter — not a [Kubernetes](https://kubernetes.io/) cluster.
+**You use this when** someone asks "what is the system?" and you are tempted to open with a product logo. The answer is a **path**: who talks to whom, in order, for **one click**. That is the same left-to-right picture as the first figure in this chapter.
 
 ```mermaid
 flowchart LR
