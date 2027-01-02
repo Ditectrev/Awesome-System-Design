@@ -744,7 +744,7 @@ flowchart TB
   c --> k --> q
 ```
 
-*Three words on every sketch: a box, a promise, a quality. A logo without those three is a collage.*
+*Components, contracts, and operational qualities. The chart can be created using [Excalidraw](https://excalidraw.com/).*
 
 
 A few words we will keep using:
@@ -757,7 +757,7 @@ A few words we will keep using:
 **What system design is not:**
 
 - Not software design inside one service. Classes, modules, and in-process APIs matter. They are a different skill. We separate the three layers in System Design vs Software Design vs Architecture.
-- Not a logo collage. Naming [Kubernetes](https://kubernetes.io/) without a request path is not a design. "Reads go through [Redis](https://redis.io/) with a 30-second TTL because the feed is read-heavy and a slightly stale post is acceptable" is a design.
+- Not a list of product names. A design names the request path and why a product is on it. "Reads go through [Redis](https://redis.io/) with a 30-second TTL because the feed is read-heavy and a slightly stale post is acceptable" is a design.
 - Not a coding exercise. You may sketch a tiny interface or a schema. You will not implement a service in this book. There are no [CodeSandboxes](https://codesandbox.io/). You practice by drawing, estimating, and naming real products on purpose.
 
 System design is trade-offs under constraints. "Put [Redis](https://redis.io/) and [Apache Kafka](https://kafka.apache.org/) everywhere" is not a design. The rest of this book trains you to pick one option and say why.
@@ -775,7 +775,7 @@ Without system design, a product is one process on one machine that only the hap
    - A single disk fills. A single primary cannot take every write. Blobs do not belong in a row store.
    - You choose [PostgreSQL](https://www.postgresql.org/) versus a cache versus object storage on purpose. Databases and Storage and Caching and Content Delivery Networks are those chapters.
 3. **Failure**
-   - Disks, processes, racks, and regions die. A dependency hangs. A deploy goes bad.
+   - Disks, processes, racks, and regions go down. A dependency hangs. A deploy goes bad.
    - System design is redundancy, failover, timeouts, and the telemetry that tells you the path is sick — not a wish that hardware will be kind.
 4. **Latency versus correctness**
    - Users feel tail latency. Finance and inventory feel stale writes.
@@ -788,7 +788,7 @@ Without system design, a product is one process on one machine that only the hap
 
 - **A request you can trace.** Client → edge → load balancer → service → store, plus the async fork. Networking, Protocols, and Web Concepts is that path on the wire.
 - **A place data lives on purpose.** Rows, blobs, caches, and logs are different jobs. Mixing them is how designs rot.
-- **A failure story.** What dies, what still serves, what you postpone. Distributed Systems is why that story is surprising.
+- **A failure story.** What goes down, what still serves, what you postpone. Distributed Systems is why that story is surprising.
 - **A way to operate it.** Logs, metrics, traces. Monitoring and Observability is the chapter.
 
 A bigger virtual machine is not system design by itself. It is one lever. When that lever runs out, you need the rest of this book.
@@ -797,12 +797,12 @@ A bigger virtual machine is not system design by itself. It is one lever. When t
 flowchart TB
   load[Load: more than one instance]
   data[Data: more than one disk]
-  fail[Failure: disks and regions die]
+  fail[Failure: disks and regions go down]
   lat[Latency vs correctness]
   change[Change: version the contract]
 ```
 
-*The daily problems. If you cannot point at which one you are solving, you are decorating the sketch.*
+*Five problems system design is for: load, data, failure, latency versus correctness, and change. The chart can be created using [Excalidraw](https://excalidraw.com/).*
 
 
 ### System Design vs Software Design vs Architecture
@@ -817,7 +817,7 @@ flowchart TB
   sw --> sys --> arch
 ```
 
-*Name the layer before you pick a box. A clean module layout does not make a feed scale. A [Kubernetes](https://kubernetes.io/) cluster does not make a schema right.*
+*Software design, system design, and architecture as three layers. The chart can be created using [Excalidraw](https://excalidraw.com/).*
 
 
 **1. Software design — inside one service**
@@ -828,7 +828,7 @@ flowchart TB
 
 **2. System design — the working path between services**
 
-- Components, contracts, and operational qualities. The unit is a request path: who calls, what is stored, what is cached, what is async, what happens when a replica dies.
+- Components, contracts, and operational qualities. The unit is a request path: who calls, what is stored, what is cached, what is async, what happens if a replica goes down.
 - You choose products on purpose: [PostgreSQL](https://www.postgresql.org/) versus [Redis](https://redis.io/), a queue versus [Apache Kafka](https://kafka.apache.org/), [NGINX](https://nginx.org/) or a cloud load balancer as the front door.
 - This book is that layer. Foundations teach the levers. Applied designs at the end (Design a URL Shortener, Design Twitter, Design Netflix) use them on a full path.
 
@@ -837,7 +837,7 @@ flowchart TB
 - Domains, bounded contexts, which system owns which data, which team owns which path, what you will not build this year.
 - Architectural Patterns, Microservices, and Cloud-Native Architecture is where monoliths, events, and [Kubernetes](https://kubernetes.io/) live. Architecture is the map. System design is how a request walks that map today.
 
-**Working rule:** when we say software design, we mean inside one service. When we say system design, we mean the path and its qualities. When we say architecture, we mean the long-lived map those paths sit on. A clean module layout does not make a feed scale. A [Kubernetes](https://kubernetes.io/) cluster does not make a schema right. Name the layer you are in before you pick a box.
+**Working rule:** when we say software design, we mean inside one service. When we say system design, we mean the path and its qualities. When we say architecture, we mean the long-lived map those paths sit on. A modules question is software design. A load, cache, or failover question is system design. A domains-and-ownership question is architecture. Say which of those three jobs you are doing before you name a product.
 
 ### Qualities You Design For
 
@@ -847,7 +847,7 @@ The qualities we will spend the next chapter on:
 
 - **Scalability.** The path still works as load and data grow. Vertical scaling is a bigger box. Horizontal scaling is more boxes. They are not the same, and performance is not a synonym for either.
 - **Availability.** The path answers when a user asks. Nines, sequence versus parallel, high availability versus fault tolerance.
-- **Fault tolerance.** What happens when a component dies: single points of failure, failover, active-active versus active-passive.
+- **Fault tolerance.** What happens if a service or database goes down: single points of failure, failover, active-active versus active-passive.
 - **Reliability.** The path is correct over time, not only up. Availability versus reliability; SLA, SLO, and SLI.
 - **Performance.** Latency, throughput, bandwidth, tail percentiles, and the numbers worth memorizing so estimates are not fiction.
 - **Disaster recovery.** RPO, RTO, backups, multi-region. A second process in one rack is not a region story.
@@ -866,12 +866,12 @@ flowchart LR
   dr -.->|trade-off| perf
 ```
 
-*You cannot maximize all of them. Write the qualities that matter for this path, then pick.*
+*Qualities of a path, and the trade-offs between them. The chart can be created using [Excalidraw](https://excalidraw.com/).*
 
 
 ### Building Blocks You Will Name
 
-We teach these later. We link them now so "the cloud" is not a fog. Name a product when the choice matters. A box labeled "database" is fine on the first sketch; a box labeled [PostgreSQL](https://www.postgresql.org/) that you cannot explain is worse than the unlabeled box.
+We teach these later. We link them now so "the cloud" is not a fog. Name a product when the choice matters. On the first sketch, "database" is enough if you have not yet chosen one. Label it [PostgreSQL](https://www.postgresql.org/) when you can say why that store and not a cache or object storage.
 
 ```mermaid
 flowchart LR
@@ -888,7 +888,7 @@ flowchart LR
   compute --> obs
 ```
 
-*Building blocks you will keep naming. An unlabeled "database" beats a [PostgreSQL](https://www.postgresql.org/) box you cannot explain.*
+*Building blocks you will keep naming. The chart can be created using [Excalidraw](https://excalidraw.com/).*
 
 
 #### Cloud and Compute
@@ -899,7 +899,7 @@ flowchart LR
 - **When we send you here:** when a later chapter names a managed building block (object storage, a load balancer, a managed queue) and you need a product you can point at.
 - **What they are not:** not a reason to draw every product in the catalog. Reciting [AWS](https://aws.amazon.com/) names without a why is weaker than naming "blob store" and the trade-off.
 
-**[Kubernetes](https://kubernetes.io/)** is how many teams run containers. Official site: [kubernetes.io](https://kubernetes.io/). Docs: [Kubernetes documentation](https://kubernetes.io/docs/). It is a later chapter (Cloud-Native Architecture), not a default first box. A request path that cannot be explained without a cluster is usually a path you have not designed yet.
+**[Kubernetes](https://kubernetes.io/)** is how many teams run containers. Official site: [kubernetes.io](https://kubernetes.io/). Docs: [Kubernetes documentation](https://kubernetes.io/docs/). We cover it in Cloud-Native Architecture. For a first sketch, name the request path — who calls, what is stored, what is cached — without assuming a particular way to run the containers.
 
 **[NGINX](https://nginx.org/)** and **[Envoy](https://www.envoyproxy.io/)** are reverse proxies you can put in front of application servers. Cloud load balancers are the hosted equivalent. Load Balancing in Networking, Protocols, and Web Concepts is the chapter. For a first sketch, "load balancer" plus who it health-checks is enough.
 
@@ -929,7 +929,7 @@ This book is tools-heavy and has no code snippets, so it has no [CodeSandboxes](
 
 - A web browser.
 - A canvas: [Excalidraw](https://excalidraw.com/) by default, [diagrams.net](https://www.diagrams.net/) for notes.
-- No paid cloud plan. No [Kubernetes](https://kubernetes.io/) cluster. No local database to install.
+- You do not need a paid cloud plan, a [Kubernetes](https://kubernetes.io/) cluster, or a local database to follow this book.
 
 **The canvases we will keep naming:**
 
@@ -967,7 +967,7 @@ Use the icon sets in [diagrams.net](https://www.diagrams.net/) when you write no
 1. Read the chapter (this README is the lesson).
 2. Redraw the picture in [Excalidraw](https://excalidraw.com/) (or [diagrams.net](https://www.diagrams.net/) for notes).
 3. Name real products only when the choice matters: [Redis](https://redis.io/) versus [PostgreSQL](https://www.postgresql.org/), [Apache Kafka](https://kafka.apache.org/) versus a simpler queue, [Cloudflare](https://www.cloudflare.com/) as an edge, [Prometheus](https://prometheus.io/) plus [Grafana](https://grafana.com/) or [Datadog](https://www.datadoghq.com/) as telemetry.
-4. Change one constraint (load, data size, a region dying) and redraw. That is the skill. Timed 45-minute practice waits until the optional interview add-on.
+4. Change one constraint (load, data size, a region going down) and redraw. That is the skill. Timed 45-minute practice waits until the optional interview add-on.
 
 ```mermaid
 flowchart LR
@@ -1022,13 +1022,13 @@ flowchart TB
   subgraph nfn [Non-functional]
     n1[p99 redirect under 50 ms]
     n2[99.9 percent available]
-    n3[Writes durable across one AZ death]
+    n3[Writes durable if one AZ goes down]
   end
-  fn --> sketch[Boxes]
+  fn --> sketch[The sketch]
   nfn --> sketch
 ```
 
-*Functional names the verbs. NFRs name the numbers. Boxes come third.*
+*Functional requirements, non-functional requirements, then the sketch. The chart can be created using [Excalidraw](https://excalidraw.com/).*
 
 **Walkthrough.** A URL shortener that "works" is not a design. `POST /links` returns a code, `GET /{code}` redirects — that is functional (API Design will write the contract). p99 redirect under 50 ms, 99.9% availability, RPO of 0 for the mapping, 10 k QPS — those are NFRs (Large-Scale Systems will give you the vocabulary). If the interviewer (or your tech spec) only listed verbs, **you** invent the NFRs and say them out loud. Wrong numbers are cheaper than missing numbers.
 
@@ -1056,7 +1056,7 @@ flowchart LR
   app -.->|"does not wait"| q
 ```
 
-*Same click as the opener, with the edge hop named. Solid: the user waits. Dotted queue: they do not. Later chapters own the hops; this heading owns the habit of drawing them in this order.*
+*A typical request path, with the edge hop named. The chart can be created using [Excalidraw](https://excalidraw.com/).*
 
 **Walkthrough.** A browser (or mobile app) — the **Client** on the opener — asks DNS for a name ([Amazon Route 53](https://aws.amazon.com/route53/), [Cloudflare DNS](https://www.cloudflare.com/application-services/products/dns/)). The name often points at an edge ([Cloudflare](https://www.cloudflare.com/), [Amazon CloudFront](https://aws.amazon.com/cloudfront/)). If it does not, skip the CDN box; the opener did. The edge forwards to a load balancer ([AWS Elastic Load Balancing](https://aws.amazon.com/elasticloadbalancing/), [NGINX](https://nginx.org/), [Envoy](https://www.envoyproxy.io/)). The balancer picks a **stateless** replica — the **Service** box on the opener. That replica looks in a cache ([Redis](https://redis.io/), [Memcached](https://memcached.org/)) and, on miss, in a datastore ([PostgreSQL](https://www.postgresql.org/), [Amazon DynamoDB](https://aws.amazon.com/dynamodb/)). Those are the **solid** hops the user still waits on. Writes may fork to a queue ([Apache Kafka](https://kafka.apache.org/), [Amazon SQS](https://aws.amazon.com/sqs/)) so the user is not held hostage by email or thumbnails. That **dotted** fork is the same Queue as the first figure: background work they do **not** wait for.
 
@@ -1068,7 +1068,7 @@ Draw this in [Excalidraw](https://excalidraw.com/). Networking, Caching, Databas
 
 ### Trade-offs You Will Keep Making
 
-**You use this when** two options both work and you need a **criterion**, not a brand preference. System design is not collecting patterns. It is picking one side of a trade-off and surviving the other side.
+**You use this when** two options both work and you need a **criterion**, not a brand preference. System design is not collecting patterns. It is picking one side of a trade-off and surviving the other side. Naming a product is not a trade-off. A trade-off names two options and why you picked one, such as eventual consistency because an extra 80 ms round trip would miss the p99 latency target.
 
 ```mermaid
 flowchart LR
@@ -1080,7 +1080,7 @@ flowchart LR
   c --> pick
 ```
 
-*A trade-off has two options and one criterion. "We use Kubernetes" is not a trade-off. "We pick eventual consistency because a 80 ms WAN RTT would break the p99" is.*
+*A trade-off: two options, one criterion, then a pick. The chart can be created using [Excalidraw](https://excalidraw.com/).*
 
 **Walkthrough.** Recurring pairs you will meet in later chapters (do not solve them here — **name** them):
 
@@ -1115,9 +1115,9 @@ flowchart TB
   end
 ```
 
-*The app process can die. The store keeps the session. That is the default first sketch in this book.*
+*Stateless app replicas in front of a shared store. The chart can be created using [Excalidraw](https://excalidraw.com/).*
 
-**Walkthrough.** A replica that holds the only copy of a login session in RAM is **stateful**, even if you called it "the API." Kill it and those users bounce to a replica that does not know them. Fixes, in order: put the session in [Redis](https://redis.io/) / [Amazon ElastiCache](https://aws.amazon.com/elasticache/), put files in [Amazon S3](https://aws.amazon.com/s3/), put rows in [PostgreSQL](https://www.postgresql.org/). Sticky sessions on [AWS Elastic Load Balancing](https://aws.amazon.com/elasticloadbalancing/) or [NGINX](https://nginx.org/) are a **migration crutch** (Networking). Architectural Patterns will call the same idea Twelve-Factor / disposable processes.
+**Walkthrough.** A replica that holds the only copy of a login session in RAM is **stateful**, even if you called it "the API." If that replica goes down, those users bounce to a replica that does not know them. Fixes, in order: put the session in [Redis](https://redis.io/) / [Amazon ElastiCache](https://aws.amazon.com/elasticache/), put files in [Amazon S3](https://aws.amazon.com/s3/), put rows in [PostgreSQL](https://www.postgresql.org/). Sticky sessions on [AWS Elastic Load Balancing](https://aws.amazon.com/elasticloadbalancing/) or [NGINX](https://nginx.org/) are a **migration crutch** (Networking). Architectural Patterns will call the same idea Twelve-Factor / disposable processes.
 
 **State you should not pretend is stateless:** uploads in local disk, WebSocket connection maps without a pub/sub ([Redis](https://redis.io/) Pub/Sub, [Apache Kafka](https://kafka.apache.org/)), leader-only jobs without a lock (Distributed Systems). **State that belongs on the box:** a local LRU ([Caffeine](https://github.com/ben-manes/caffeine)) that may vanish — that is a cache, not the record.
 
@@ -1154,7 +1154,7 @@ Design consequences:
 
 ### Summary: Introduction to System Design
 
-System design is choosing components, contracts, and operational qualities so a path still works as load, data, and failure grow — not software design inside one service, not an architecture map, and not a cloud-logo collage. The problems it solves are load, data, failure, latency versus correctness, and change. The building blocks you will keep naming are products such as [Amazon Web Services (AWS)](https://aws.amazon.com/), [Google Cloud](https://cloud.google.com/), [Microsoft Azure](https://azure.microsoft.com/), [PostgreSQL](https://www.postgresql.org/), [Redis](https://redis.io/), [Apache Kafka](https://kafka.apache.org/), and [Cloudflare](https://www.cloudflare.com/). Practice on [Excalidraw](https://excalidraw.com/), keep [diagrams.net](https://www.diagrams.net/) for notes, and treat [Miro](https://miro.com/), [FigJam](https://www.figma.com/figjam/), and [CoderPad](https://coderpad.io/) as tools you may be handed. Extras after the working loop: functional vs non-functional lists, the request path, trade-offs, stateless vs stateful, and concurrency vs parallelism. This book is foundations first, then an optional interview add-on, then applied designs. Next is **Large-Scale Systems: Scalability, Availability, Reliability, and Performance**.
+System design is choosing components, contracts, and operational qualities so a path still works as load, data, and failure grow — not software design inside one service, not an architecture map, and not a list of product names without a request path. The problems it solves are load, data, failure, latency versus correctness, and change. The building blocks you will keep naming are products such as [Amazon Web Services (AWS)](https://aws.amazon.com/), [Google Cloud](https://cloud.google.com/), [Microsoft Azure](https://azure.microsoft.com/), [PostgreSQL](https://www.postgresql.org/), [Redis](https://redis.io/), [Apache Kafka](https://kafka.apache.org/), and [Cloudflare](https://www.cloudflare.com/). Practice on [Excalidraw](https://excalidraw.com/), keep [diagrams.net](https://www.diagrams.net/) for notes, and treat [Miro](https://miro.com/), [FigJam](https://www.figma.com/figjam/), and [CoderPad](https://coderpad.io/) as tools you may be handed. Extras after the working loop: functional vs non-functional lists, the request path, trade-offs, stateless vs stateful, and concurrency vs parallelism. This book is foundations first, then an optional interview add-on, then applied designs. Next is **Large-Scale Systems: Scalability, Availability, Reliability, and Performance**.
 
 ## Large-Scale Systems: Scalability, Availability, Reliability, and Performance
 

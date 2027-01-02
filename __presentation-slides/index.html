@@ -90,8 +90,8 @@ flowchart LR
 ### What is System Design? <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
 
 * Not software design inside one service <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
-* Not a logo collage <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
-* Naming [Kubernetes](https://kubernetes.io/) without a request path is not a design <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Not a list of product names <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* A design names the request path and why a product is on it <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
 * A [Redis](https://redis.io/) TTL plus a reason is a design <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
 * Not a coding exercise; no [CodeSandboxes](https://codesandbox.io/) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
 
@@ -122,7 +122,7 @@ flowchart LR
   app -.->|"does not wait"| q
 ```
 
-*Solid arrows: the user is still waiting. Dotted queue: work continues after the click. One click, left to right — not a process and not a logo collage.*
+*A typical system design. The chart can be created using [Excalidraw](https://excalidraw.com/).*
 
 ---
 
@@ -144,7 +144,7 @@ flowchart LR
 
 * One instance cannot take every request <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
 * A single disk fills; blobs do not belong in a row store <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
-* Disks, processes, racks, and regions die <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Disks, processes, racks, and regions go down <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
 * Users feel tail latency; finance feels stale writes <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
 * A contract you can version is how you change without starting over <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
 
@@ -171,7 +171,7 @@ flowchart TB
   change[Change]
 ```
 
-*The daily problems. A bigger VM is one lever, not the skill.*
+*Five problems system design is for: load, data, failure, latency versus correctness, and change. The chart can be created using [Excalidraw](https://excalidraw.com/).*
 
 ---
 
@@ -212,7 +212,7 @@ flowchart TB
 * Architecture: domains, ownership, what you will not build this year <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
 * Monoliths, events, and [Kubernetes](https://kubernetes.io/) live there later <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
 * Architecture is the map; system design is how a request walks it today <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
-* Name the layer before you pick a box <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Say which of those three jobs you are doing before you name a product <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
 
 ---
 
@@ -226,7 +226,7 @@ flowchart TB
   sw --> sys --> arch
 ```
 
-*Name the layer before you pick a box.*
+*Software design, system design, and architecture as three layers. The chart can be created using [Excalidraw](https://excalidraw.com/).*
 
 ---
 
@@ -247,7 +247,7 @@ flowchart TB
 
 * Scalability: vertical vs horizontal <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
 * Availability: nines, sequence vs parallel <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
-* Fault tolerance: what dies, what still serves <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Fault tolerance: what happens if a service or database goes down; what still serves <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
 * Reliability: correct over time; SLA, SLO, SLI <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
 * Performance: latency, throughput, tail percentiles <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
 * Disaster recovery: RPO, RTO, multi-region <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
@@ -274,7 +274,7 @@ flowchart LR
   dr[Disaster recovery]
 ```
 
-*You cannot maximize all of them. Write the qualities that matter for this path, then pick.*
+*Qualities of a path, and the trade-offs between them. The chart can be created using [Excalidraw](https://excalidraw.com/).*
 
 ---
 
@@ -286,7 +286,7 @@ flowchart LR
 
 * We teach them later; we link them now <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
 * Name a product when the choice matters <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
-* An unlabeled "database" beats a [PostgreSQL](https://www.postgresql.org/) box you cannot explain <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* On the first sketch, "database" is enough if you have not yet chosen one <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
 
 ---
 
@@ -305,7 +305,7 @@ flowchart LR
 
 #### Cloud and Compute <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
 
-* [Kubernetes](https://kubernetes.io/) is later, not a default first box <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* We cover [Kubernetes](https://kubernetes.io/) in Cloud-Native Architecture <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
 * Docs: [Kubernetes documentation](https://kubernetes.io/docs/) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
 * [NGINX](https://nginx.org/) and [Envoy](https://www.envoyproxy.io/) as reverse proxies <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
 * First sketch: load balancer plus who it health-checks <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
@@ -366,7 +366,7 @@ flowchart LR
   obs[Telemetry]
 ```
 
-*Name a product when the choice matters. An unlabeled database beats a logo you cannot explain.*
+*Building blocks you will keep naming. The chart can be created using [Excalidraw](https://excalidraw.com/).*
 
 ---
 
@@ -503,20 +503,20 @@ flowchart TB
   subgraph nfn [Non-functional]
     n1[p99 redirect under 50 ms]
     n2[99.9 percent available]
-    n3[Writes durable across one AZ death]
+    n3[Writes durable if one AZ goes down]
   end
-  fn --> sketch[Boxes]
+  fn --> sketch[The sketch]
   nfn --> sketch
 ```
 
-*Functional names the verbs. NFRs name the numbers. Boxes come third.*
+*Functional requirements, non-functional requirements, then the sketch. The chart can be created using [Excalidraw](https://excalidraw.com/).*
 
 ---
 
 ### Functional vs Non-Functional Requirements <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
 
 * You use this when you are about to draw boxes and have not yet written what must be true. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
-* Functional names the verbs. NFRs name the numbers. Boxes come third. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Functional requirements name what the path does. NFRs name how well, with numbers. Then you sketch. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
 * Working rule: two lists before the first cylinder. Verbs on the left. Qualities with units on the right. If an NFR has no number, it is a wish. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
 
 ---
@@ -543,7 +543,7 @@ flowchart LR
   app -.->|"does not wait"| q
 ```
 
-*Same click as the opener, with the edge hop named. Solid: the user waits. Dotted queue: they do not.*
+*A typical request path, with the edge hop named. The chart can be created using [Excalidraw](https://excalidraw.com/).*
 
 ---
 
@@ -572,14 +572,14 @@ flowchart LR
   c --> pick
 ```
 
-*A trade-off has two options and one criterion. "We use Kubernetes" is not a trade-off. "We pick eventual consistency because a 80 ms WAN RTT would break the p99" is.*
+*A trade-off: two options, one criterion, then a pick. The chart can be created using [Excalidraw](https://excalidraw.com/).*
 
 ---
 
 ### Trade-offs You Will Keep Making <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
 
 * You use this when two options both work and you need a criterion, not a brand preference. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
-* A trade-off has two options and one criterion. "We use Kubernetes" is not a trade-off. "We pick eventual consistency… <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Naming a product is not a trade-off. A trade-off names two options and why you picked one. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
 * [Excalidraw](https://excalidraw.com/) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
 * Working rule: every extra box costs a failure mode. Add it when you can name the criterion. Remove it when you cannot. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
 
@@ -605,14 +605,14 @@ flowchart TB
   end
 ```
 
-*The app process can die. The store keeps the session. That is the default first sketch in this book.*
+*Stateless app replicas in front of a shared store. The chart can be created using [Excalidraw](https://excalidraw.com/).*
 
 ---
 
 ### Stateless vs Stateful at the First Sketch <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
 
 * You use this when you are about to draw a second app replica and have not said where session, cart, upload, or leader lives. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
-* The app process can die. The store keeps the session. That is the default first sketch in this book. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* If the app replica goes down, the store keeps the session. That is the default first sketch in this book. <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
 * Working rule: if a replica restart must not lose a user-visible fact, that fact is not in the replica. Draw the store. If losing it is OK,… <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
 
 ---
@@ -654,7 +654,7 @@ flowchart TB
 
 ### Summary: Introduction to System Design <!-- .slide: data-transition="zoom" data-transition-speed="slow" -->
 
-* Components, contracts, and qualities — not a logo collage <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
+* Components, contracts, and qualities — not a list of product names without a request path <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
 * Problems: load, data, failure, latency vs correctness, change <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
 * Not software design inside one service; not the architecture map <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
 * Building blocks: [AWS](https://aws.amazon.com/), [Google Cloud](https://cloud.google.com/), [Azure](https://azure.microsoft.com/), [PostgreSQL](https://www.postgresql.org/), [Redis](https://redis.io/), [Apache Kafka](https://kafka.apache.org/), [Cloudflare](https://www.cloudflare.com/) <!-- .element: class="fragment custom blur highlight-current-blue fade-up" -->
